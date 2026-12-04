@@ -1,0 +1,161 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/benchmarks"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn catalog() -> Array[Problem]
+
+pub fn run(Problem, BenchmarkAlgorithm, UInt64, dimension? : Int32, budget_per_dimension? : Int32, transformation? : Transformation, noise? : NoiseOptions) -> RunRecord raise BenchmarkError
+
+pub fn summarize(ArrayView[RunRecord]) -> Summary raise BenchmarkError
+
+pub fn transformation(Problem, UInt64, dimension? : Int32, shift? : Bool, rotate? : Bool) -> Transformation? raise BenchmarkError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror BenchmarkError {
+  InvalidInput(String)
+  NumericalFailure(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum BenchmarkAlgorithm {
+  Bfgs
+  Lbfgs
+  DifferentialEvolution
+  ParticleSwarm
+  PatternSearch
+  NelderMead
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct HistoryEntry {
+  evaluation : Int32
+  seconds : Double
+  best_value : Double
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NoiseDistribution {
+  Gaussian
+  Uniform
+  Laplace
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct NoiseOptions {
+  distribution : NoiseDistribution
+  standard_deviation : Double
+  seed : UInt64
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct ObservedPoint {
+  evaluation : Int32
+  point : ScoredPoint
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Problem {
+  Sphere
+  Ellipsoid
+  Rosenbrock
+  Zakharov
+  DixonPrice
+  Quartic
+  DifferentPowers
+  CoshBowl
+  LogCosh
+  Trid
+  Booth
+  Matyas
+  Beale
+  Himmelblau
+  ThreeHumpCamel
+  PowellSingular
+  Rastrigin
+  Ackley
+  Griewank
+  Levy
+  Easom
+  Qing
+  Brown
+  Alpine
+  Schwefel222
+  LinearFit
+  ExponentialFit
+  LogisticFit
+  GaussianFit
+  RidgeRegression
+  PoissonLikelihood
+  SpringChain
+  CoupledQp
+  SimplexQp
+  DiskLinear
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct RunRecord {
+  problem : Problem
+  algorithm : BenchmarkAlgorithm
+  seed : UInt64
+  dimension : Int32
+  budget : Int32
+  evaluations : Int32
+  gradient_calls : Int32
+  derivative_mode : String
+  transformation : Transformation?
+  noise : NoiseOptions?
+  noise_stream_seed : UInt64?
+  noise_draws : Int32
+  observed_best : ObservedPoint?
+  recommendation : ScoredPoint?
+  validation_evaluations : Int32
+  reference_value : Double
+  target_value : Double
+  best_value : Double?
+  best_x : Array[Double]?
+  hit_evaluation : Int32?
+  hit_seconds : Double?
+  seconds : Double
+  history : Array[HistoryEntry]
+  termination : String
+  error : String?
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct ScoredPoint {
+  x : Array[Double]
+  observed_value : Double
+  true_value : Double
+  feasible : Bool
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct Summary {
+  runs : Int32
+  successes : Int32
+  errors : Int32
+  success_rate : Double
+  ert_evaluations : Double?
+  ert_seconds : Double?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Transformation {
+  version : Int32
+  seed : UInt64
+  shift_enabled : Bool
+  rotation_enabled : Bool
+  shift : Array[Double]
+  rotation : Array[Array[Double]]
+}
+
+// Type aliases
+
+// Traits

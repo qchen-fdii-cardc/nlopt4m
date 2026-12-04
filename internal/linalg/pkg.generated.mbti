@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/linalg"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> Array[Double] raise LinearAlgebraError
+
+pub fn pseudoinverse_solve(ArrayView[Array[Double]], ArrayView[Double], relative_tolerance? : Double, max_sweeps? : Int32) -> Array[Double] raise LinearAlgebraError
+
+pub fn symmetric_eigen(ArrayView[Array[Double]], max_sweeps? : Int32) -> (Array[Double], Array[Array[Double]]) raise LinearAlgebraError
+
+pub fn symmetric_eigenvalues(ArrayView[Array[Double]], max_sweeps? : Int32) -> Array[Double] raise LinearAlgebraError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror LinearAlgebraError {
+  InvalidInput(String)
+  Singular
+  NonFinite(String)
+  NonConvergent
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,10 @@
+import {
+  "qchen-fdii-cardc/nlopt4m",
+  "moonbitlang/core/math",
+  "moonbitlang/core/random",
+  "moonbitlang/core/bench",
+}
+
+import {
+  "moonbitlang/core/json",
+} for "test"

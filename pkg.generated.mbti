@@ -6,19 +6,39 @@ import {
 }
 
 // Values
+pub fn augmented_lagrangian((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, initial_penalty? : Double) -> ConstrainedSolution raise
+
 pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
 
-pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm) -> Solution raise
+pub fn equality_constrained_quadratic(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double]) -> QuadraticSolution raise OptimizeError
 
-pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> ScalarSolution raise
+pub fn levenberg_marquardt((ArrayView[Double]) -> (Array[Double], Array[Array[Double]]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_damping? : Double, minimum_damping? : Double, acceptance_ratio? : Double, max_damping_trials? : Int32) -> Solution raise
+
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm, line_search? : LineSearch) -> Solution raise
+
+pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : ScalarMethod) -> ScalarSolution raise
 
 pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : LineSearch) -> NewtonCgSolution raise
 
 pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, inertia? : Double, cognitive? : Double, social? : Double, velocity_limit? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
 
 pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
 pub fn projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> Solution raise
+
+pub fn quadratic_minimize(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> QuadraticSolution raise OptimizeError
+
+pub fn sqp_with_restoration((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_subproblem_iterations? : Int32, max_subproblem_evaluations? : Int32, max_restoration_iterations? : Int32, restoration_damping? : Double, restoration_reduction? : Double) -> SqpSolution raise
+
+pub fn strong_wolfe(Double, ArrayView[Double], ArrayView[Double], (Double) -> (Double, Array[Double]) raise, sufficient_decrease? : Double, curvature? : Double, initial_step? : Double, maximum_step? : Double, max_evaluations? : Int32) -> WolfeStep raise
+
+pub fn trust_region((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double) -> TrustRegionSolution raise
+
+pub fn trust_region_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double, cg_tolerance? : Double, max_cg_iterations? : Int32) -> TrustRegionCgSolution raise
+
+pub fn trust_region_subproblem(ArrayView[Double], ArrayView[Array[Double]], Double) -> TrustRegionStep raise OptimizeError
 
 // Errors
 #derive(@debug.Debug)
@@ -43,6 +63,30 @@ pub(all) enum Algorithm {
 }
 
 #derive(@debug.Debug)
+pub(all) struct ConstrainedEvaluation {
+  value : Double
+  gradient : Array[Double]
+  constraints : Constraints
+}
+
+#derive(@debug.Debug)
+pub(all) struct ConstrainedSolution {
+  solution : Solution
+  equality_multipliers : Array[Double]
+  inequality_multipliers : Array[Double]
+  constraint_violation : Double
+  complementarity : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct Constraints {
+  equalities : Array[Double]
+  inequalities : Array[Double]
+  equality_jacobian : Array[Array[Double]]
+  inequality_jacobian : Array[Array[Double]]
+}
+
+#derive(@debug.Debug)
 pub(all) struct GlobalSolution {
   x : Array[Double]
   value : Double
@@ -51,6 +95,40 @@ pub(all) struct GlobalSolution {
   seed : UInt64
   diversity : Double
   termination : SearchTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LineSearch {
+  Armijo
+  StrongWolfe
+}
+
+#derive(@debug.Debug)
+pub(all) struct NewtonCgSolution {
+  solution : Solution
+  hessian_products : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct QuadraticSolution {
+  solution : Solution
+  equality_multipliers : Array[Double]
+  inequality_multipliers : Array[Double]
+  constraint_violation : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct RestorationEvent {
+  iteration : Int32
+  initial_violation : Double
+  final_violation : Double
+  iterations : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScalarMethod {
+  GoldenSection
+  Parabolic
 }
 
 #derive(@debug.Debug)
@@ -99,11 +177,48 @@ pub(all) struct Solution {
   termination : Termination
 }
 
+#derive(@debug.Debug)
+pub(all) struct SqpSolution {
+  constrained : ConstrainedSolution
+  restoration : Array[RestorationEvent]
+  subproblem_evaluations : Int32
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Termination {
   GradientTolerance
+  KktTolerance
   MaxIterations
   MaxEvaluations
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionCgSolution {
+  solution : Solution
+  hessian_products : Int32
+  radius : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionSolution {
+  solution : Solution
+  hessian_evaluations : Int32
+  radius : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionStep {
+  step : Array[Double]
+  value : Double
+  multiplier : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct WolfeStep {
+  alpha : Double
+  value : Double
+  gradient : Array[Double]
+  evaluations : Int32
 }
 
 // Type aliases

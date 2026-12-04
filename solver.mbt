@@ -1,16 +1,19 @@
 ///|
-/// Why an optimization run stopped. Only `GradientTolerance` is convergence.
+/// Why an optimization run stopped. Tolerance reasons indicate stationarity.
 #derive(Debug, Eq)
 pub(all) enum Termination {
   GradientTolerance
+  KktTolerance
   MaxIterations
   MaxEvaluations
 }
 
 ///|
-/// A completed optimization run. `iterations` counts accepted steps;
+/// A completed optimization run. `iterations` counts algorithm iterations
+/// (accepted steps for line-search methods);
 /// `evaluations` counts every objective callback, including rejected trials.
-/// `gradient_norm` is projected for bounded projected-gradient runs.
+/// `gradient_norm` is projected for bounded projected-gradient runs and
+/// column-scaled for Levenberg-Marquardt.
 #derive(Debug)
 pub(all) struct Solution {
   x : Array[Double]
@@ -74,7 +77,8 @@ fn evaluate(
 
 ///|
 /// Minimize a differentiable function using the selected local method and
-/// Armijo backtracking. The default is steepest descent. The callback returns
+/// Armijo backtracking by default, optionally using strong Wolfe. The default
+/// algorithm is steepest descent. The callback returns
 /// the value and analytic gradient at `x`.
 /// Initial points and callback results must be finite, and the gradient must
 /// have the same dimension as `initial`. Callback errors are propagated.
@@ -99,6 +103,7 @@ pub fn minimize(
   max_iterations~ : Int32 = 5000,
   max_evaluations~ : Int32 = 10000,
   algorithm~ : Algorithm = SteepestDescent,
+  line_search~ : LineSearch = Armijo,
 ) -> Solution raise {
   if initial.is_empty() {
     raise OptimizeError::InvalidInput("initial point must not be empty")
@@ -200,77 +205,66 @@ pub fn minimize(
         "descent slope is not representable",
       )
     }
-    let mut step = 1.0
-    let mut accepted = false
-    for _ in 0..<64 {
-      if evaluations >= max_evaluations {
-        return {
-          x,
-          value,
-          gradient_norm: norm,
-          iterations,
-          evaluations,
-          termination: MaxEvaluations,
-        }
+    let count = Ref(evaluations)
+    let trial = local_line_search(
+      objective,
+      x[:],
+      value,
+      gradient[:],
+      direction[:],
+      slope,
+      line_search,
+      count,
+      max_evaluations,
+    )
+    evaluations = count.val
+    guard trial is Some((candidate, trial_value, trial_gradient, trial_norm)) else {
+      return {
+        x,
+        value,
+        gradient_norm: norm,
+        iterations,
+        evaluations,
+        termination: MaxEvaluations,
       }
-      let candidate = x.mapi((i, coordinate) => coordinate + step * direction[i])
-      if candidate.any(coordinate => !coordinate.is_finite()) {
-        raise OptimizeError::NumericalFailure("trial point is not finite")
-      }
-      if candidate == x {
-        raise OptimizeError::LineSearchFailed
-      }
-      let (trial_value, trial_gradient, trial_norm) = evaluate(
-        objective,
+    }
+    if algorithm is Lbfgs(memory) {
+      lbfgs_remember(
+        history,
+        memory,
+        x[:],
+        gradient[:],
         candidate[:],
+        trial_gradient[:],
       )
-      evaluations += 1
-      if trial_value < value && trial_value <= value - 1.0e-4 * step * slope {
-        if algorithm is Lbfgs(memory) {
-          lbfgs_remember(
-            history,
-            memory,
-            x[:],
-            gradient[:],
-            candidate[:],
-            trial_gradient[:],
-          )
-        }
-        if inverse is Some(matrix) {
-          inverse = Some(
-            quasi_newton_update(
-              matrix,
-              x[:],
-              gradient[:],
-              candidate[:],
-              trial_gradient[:],
-              algorithm,
-            ),
-          )
-        }
-        if algorithm is FletcherReeves {
-          let ratio = trial_norm / norm
-          let beta = ratio * ratio
-          if (iterations + 1) % x.length() == 0 || !beta.is_finite() {
-            cg_direction = None
-          } else {
-            cg_direction = Some(
-              trial_gradient.mapi((i, g) => -g + beta * direction[i]),
-            )
-          }
-        }
-        x = candidate
-        value = trial_value
-        gradient = trial_gradient
-        norm = trial_norm
-        iterations += 1
-        accepted = true
-        break
+    }
+    if inverse is Some(matrix) {
+      inverse = Some(
+        quasi_newton_update(
+          matrix,
+          x[:],
+          gradient[:],
+          candidate[:],
+          trial_gradient[:],
+          algorithm,
+        ),
+      )
+    }
+    if algorithm is FletcherReeves {
+      let ratio = trial_norm / norm
+      let beta = ratio * ratio
+      if (iterations + 1) % x.length() == 0 || !beta.is_finite() {
+        cg_direction = None
+      } else {
+        cg_direction = Some(
+          trial_gradient.mapi((i, g) => -g + beta * direction[i]),
+        )
       }
-      step *= 0.5
     }
-    if !accepted {
-      raise OptimizeError::LineSearchFailed
-    }
+    x = candidate
+    value = trial_value
+    gradient = trial_gradient
+    norm = trial_norm
+    iterations += 1
   }
 }

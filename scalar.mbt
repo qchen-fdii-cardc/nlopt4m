@@ -9,6 +9,14 @@ pub(all) enum ScalarTermination {
 }
 
 ///|
+/// Scalar interval-search method.
+#derive(Debug, Eq)
+pub(all) enum ScalarMethod {
+  GoldenSection
+  Parabolic
+}
+
+///|
 /// Best evaluated point and remaining interval. When an original endpoint is
 /// best, the reported interval is extended to include it.
 #derive(Debug)
@@ -57,7 +65,7 @@ fn scalar_result(
 
 ///|
 /// Minimize a continuous unimodal scalar function on a closed finite interval
-/// by golden-section search. Both endpoints are candidates. `IntervalTolerance`
+/// by golden-section search or safeguarded parabolic interpolation. Both endpoints are candidates. `IntervalTolerance`
 /// describes the reduced interval before any extension to include the best
 /// endpoint, not an unconditional global-optimality proof.
 /// The interval test uses `absolute_tolerance + relative_tolerance *
@@ -79,6 +87,7 @@ pub fn minimize_scalar(
   relative_tolerance~ : Double = 1.4901161193847656e-8,
   max_iterations~ : Int32 = 5000,
   max_evaluations~ : Int32 = 10000,
+  algorithm~ : ScalarMethod = GoldenSection,
 ) -> ScalarSolution raise {
   if !lower.is_finite() ||
     !upper.is_finite() ||
@@ -99,6 +108,12 @@ pub fn minimize_scalar(
   }
   if max_iterations < 0 || max_evaluations < 1 {
     raise OptimizeError::InvalidInput("invalid iteration or evaluation limit")
+  }
+  if algorithm is Parabolic {
+    return scalar_parabolic(
+      objective, lower, upper, absolute_tolerance, relative_tolerance, max_iterations,
+      max_evaluations,
+    )
   }
   let mut a = lower
   let mut b = upper

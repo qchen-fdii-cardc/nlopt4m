@@ -4,6 +4,7 @@ pub(all) suberror LinearAlgebraError {
   InvalidInput(String)
   Singular
   NonFinite(String)
+  NonConvergent
 }
 
 ///|

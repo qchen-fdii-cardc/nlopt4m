@@ -5,10 +5,12 @@ An early-stage, pure MoonBit nonlinear optimization library, inspired by
 to NLopt and does not yet provide nlopt4r or NLopt solver/API parity.
 
 Currently it provides local, unconstrained gradient and quasi-Newton methods
-with Armijo backtracking and an analytic gradient, bounded derivative-free
+with Armijo backtracking or opt-in strong-Wolfe search and an analytic gradient, bounded derivative-free
 coordinate pattern search and Nelder-Mead, bounded projected gradient, seeded
-differential evolution and particle swarm, and scalar golden-section search.
-It has no native dependencies.
+differential evolution and particle swarm, adaptive QR Levenberg-Marquardt,
+convex quadratic programming with linear constraints, nonlinear augmented
+Lagrangian and SQP with feasibility restoration, and scalar golden-section
+and safeguarded parabolic search. It has no native dependencies.
 
 ```mbt check
 ///|
@@ -38,13 +40,28 @@ Steepest descent is the default. Normalized gradient, Fletcher-Reeves,
 BFGS, limited-memory BFGS, DFP, SR1 and convex Broyden updates are also
 available. Dense quasi-Newton methods require quadratic space; L-BFGS uses
 linear space per stored update. Both safeguard unreliable updates/directions.
+Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
+products. A dense spectral trust-region solver and its quadratic subproblem
+support indefinite Hessians, including the hard case.
 
 ## Development and release
 
 Run `moon check --target all`, `moon test --target all`, and `moon fmt`.
 Run `moon bench --target native --release` for the current sphere
-microbenchmarks. These are not yet equivalent to nlopt4r's seeded benchmark
-catalog, target-hit histories, or ERT reports.
+microbenchmarks. A preliminary seeded benchmark runner with the 35-problem
+catalog and a six-problem smoke suite is available
+with `moon run benchmarks/cmd --target native --release`; it emits JSONL and
+`-- --summary` emits grouped evaluation-based ERT instead. Use `-- --catalog`
+to run all 35 problems, optionally combined with `--summary`. Each problem
+uses six algorithms and three seeds. Add `--shift` and/or `--rotate` to create
+recorded affine instances using a fixed instance seed independent of solver
+seeds. The transformation and solver random streams differ from Rust's; saved
+coefficients are required for exact instance replay. The runner does not yet
+match nlopt4r's timing or reporting schema. Add for example
+`--noise gaussian --noise-level 0.01 --noise-seed 17` for independent
+observation noise; `uniform` and `laplace` are also supported. Noise streams
+are deterministic but do not match Rust's. Target hits use noise-free values,
+and noisy recommendations are scored separately outside the solver budget.
 Before publishing, confirm the module namespace in `moon.mod` belongs to your
 Mooncakes account, authenticate with `moon login`, and run
 `moon publish --dry-run`. Publishing is a separate, deliberate action.
