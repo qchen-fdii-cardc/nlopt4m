@@ -1,0 +1,40 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> Solution raise
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror OptimizeError {
+  InvalidInput(String)
+  InvalidEvaluation(String)
+  NumericalFailure(String)
+  LineSearchFailed
+}
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Solution {
+  x : Array[Double]
+  value : Double
+  gradient_norm : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : Termination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Termination {
+  GradientTolerance
+  MaxIterations
+  MaxEvaluations
+}
+
+// Type aliases
+
+// Traits
