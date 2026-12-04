@@ -1,6 +1,6 @@
 ///|
-/// Evaluation-based expected running time. `ert_evaluations` is absent if no
-/// run hit the target; failed runs contribute their spent evaluations.
+/// Expected running time in evaluations and seconds. Both ERT values are
+/// absent if no run hit the target; failed runs contribute their total cost.
 #derive(Debug, ToJson)
 pub(all) struct Summary {
   runs : Int32

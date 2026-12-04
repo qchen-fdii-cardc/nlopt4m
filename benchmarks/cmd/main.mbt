@@ -10,27 +10,38 @@ fn select_problems(full_catalog : Bool) -> Array[@benchmarks.Problem] {
 fn main raise {
   let args = @env.args()
   let summary_only = args.contains("--summary")
-  let problems = select_problems(args.contains("--catalog"))
-  let shift = args.contains("--shift")
-  let rotate = args.contains("--rotate")
+  let problems = selected_problems(args[:])
+  let shift = switch_value(args[:], "--shift")
+  let rotate = switch_value(args[:], "--rotate")
   let noise = noise_options(args[:])
-  let algorithms : Array[@benchmarks.BenchmarkAlgorithm] = [
-    Bfgs,
-    Lbfgs,
-    DifferentialEvolution,
-    ParticleSwarm,
-    PatternSearch,
-    NelderMead,
-  ]
+  let algorithms = selected_algorithms(args[:])
+  let seeds = selected_seeds(args[:])
+  let dimension = match option_value(args[:], "--dimension") {
+    Some(text) => @string.parse_int(text[:])
+    None => 4
+  }
+  let budget = match option_value(args[:], "--budget-per-dimension") {
+    Some(text) => @string.parse_int(text[:])
+    None => 1000
+  }
+  let instance_seed = match option_value(args[:], "--instance-seed") {
+    Some(text) => @string.parse_uint64(text[:])
+    None => 0UL
+  }
+  if dimension < 1 || dimension > 128 || budget < 1 {
+    raise @benchmarks.BenchmarkError::InvalidInput("invalid dimension or evaluation budget")
+  }
   for problem in problems {
-    let instance = @benchmarks.transformation(problem, 0UL, shift~, rotate~)
+    let instance = @benchmarks.transformation(problem, instance_seed, dimension~, shift~, rotate~)
     for algorithm in algorithms {
       let records = []
-      for seed in [0UL, 1UL, 2UL] {
+      for seed in seeds {
         let record = @benchmarks.run(
           problem,
           algorithm,
           seed,
+          dimension~,
+          budget_per_dimension=budget,
           transformation?=instance,
           noise?,
         )

@@ -84,7 +84,7 @@ fn sample_start(state : Ref[UInt64]) -> Double {
 }
 
 ///|
-/// Run one deterministic benchmark from the catalog.
+/// Run one seeded benchmark from the catalog, with monotonic elapsed times.
 /// The initial point uses SplitMix64 as in nlopt4r. Global solver streams use
 /// MoonBit's seed expansion and therefore do not match Rust bit-for-bit.
 /// Evaluations outside the benchmark box are not counted as feasible hits.

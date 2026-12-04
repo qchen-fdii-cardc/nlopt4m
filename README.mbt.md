@@ -51,13 +51,14 @@ Run `moon bench --target native --release` for the current sphere
 microbenchmarks. A preliminary seeded benchmark runner with the 35-problem
 catalog and a six-problem smoke suite is available
 with `moon run benchmarks/cmd --target native --release`; it emits JSONL and
-`-- --summary` emits grouped evaluation-based ERT instead. Use `-- --catalog`
+`-- --summary` emits grouped evaluation and elapsed-time ERT instead. Use `-- --catalog`
 to run all 35 problems, optionally combined with `--summary`. Each problem
 uses six algorithms and three seeds. Add `--shift` and/or `--rotate` to create
 recorded affine instances using a fixed instance seed independent of solver
 seeds. The transformation and solver random streams differ from Rust's; saved
-coefficients are required for exact instance replay. The runner does not yet
-match nlopt4r's timing or reporting schema. Add for example
+coefficients are required for exact instance replay. Timings use a monotonic
+clock; the runner does not yet match nlopt4r's reporting schema or environment
+metadata. Add for example
 `--noise gaussian --noise-level 0.01 --noise-seed 17` for independent
 observation noise; `uniform` and `laplace` are also supported. Noise streams
 are deterministic but do not match Rust's. Target hits use noise-free values,
