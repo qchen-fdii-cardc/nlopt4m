@@ -6,7 +6,19 @@ import {
 }
 
 // Values
-pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> Solution raise
+pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
+
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm) -> Solution raise
+
+pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> ScalarSolution raise
+
+pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, inertia? : Double, cognitive? : Double, social? : Double, velocity_limit? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
+
+pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> Solution raise
 
 // Errors
 #derive(@debug.Debug)
@@ -18,6 +30,65 @@ pub(all) suberror OptimizeError {
 }
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Algorithm {
+  SteepestDescent
+  NormalizedGradient
+  FletcherReeves
+  Bfgs
+  Lbfgs(Int32)
+  Dfp
+  Sr1
+  Broyden(Double)
+}
+
+#derive(@debug.Debug)
+pub(all) struct GlobalSolution {
+  x : Array[Double]
+  value : Double
+  generations : Int32
+  evaluations : Int32
+  seed : UInt64
+  diversity : Double
+  termination : SearchTermination
+}
+
+#derive(@debug.Debug)
+pub(all) struct ScalarSolution {
+  x : Double
+  value : Double
+  lower : Double
+  upper : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : ScalarTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScalarTermination {
+  IntervalTolerance
+  Stagnated
+  MaxIterations
+  MaxEvaluations
+}
+
+#derive(@debug.Debug)
+pub(all) struct SearchSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : SearchTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SearchTermination {
+  TargetReached
+  Stagnated
+  MaxIterations
+  MaxEvaluations
+}
+
 #derive(@debug.Debug)
 pub(all) struct Solution {
   x : Array[Double]
