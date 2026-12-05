@@ -8,6 +8,7 @@ fn upstream_record(record : @benchmarks.RunRecord) -> Json {
   guard @json.to_json(record) is Object(fields) else {
     abort("benchmark record must serialize as an object")
   }
+  fields.remove("initialization")
   fields["schema_version"] = Json::number(3.0)
   fields["problem"] = Json::string(record.problem.id())
   fields["group"] = Json::string("\{Repr(record.problem.group())}")
@@ -28,18 +29,11 @@ fn upstream_record(record : @benchmarks.RunRecord) -> Json {
     "profile": Json::string("unavailable"),
     "revision": Json::string("unavailable"),
   })
-  for key in [
-    "best_value",
-    "best_x",
-    "hit_evaluation",
-    "hit_seconds",
-    "error",
-    "transformation",
-    "noise",
-    "noise_stream_seed",
-    "observed_best",
-    "recommendation",
-  ] {
+  for
+    key in [
+      "best_value", "best_x", "hit_evaluation", "hit_seconds", "error", "transformation",
+      "noise", "noise_stream_seed", "observed_best", "recommendation",
+    ] {
     if !fields.contains(key) {
       fields[key] = Json::null()
     }
@@ -66,6 +60,27 @@ fn upstream_record(record : @benchmarks.RunRecord) -> Json {
   }
   if record.noise_stream_seed is Some(seed) {
     fields["noise_stream_seed"] = unsigned_number(seed)
+  }
+  Json::object(fields)
+}
+
+///|
+fn upstream_summary(record : @benchmarks.RunRecord, summary : @benchmarks.Summary) -> Json {
+  guard upstream_record(record) is Object(record_fields) &&
+    @json.to_json(summary) is Object(fields) else {
+    abort("benchmark summary must serialize as an object")
+  }
+  for key in [
+    "problem", "algorithm", "dimension", "budget", "target_value",
+    "environment", "transformation", "noise", "derivative_mode",
+  ] {
+    fields[key] = record_fields[key]
+  }
+  if !fields.contains("ert_evaluations") {
+    fields["ert_evaluations"] = Json::null()
+  }
+  if !fields.contains("ert_seconds") {
+    fields["ert_seconds"] = Json::null()
   }
   Json::object(fields)
 }

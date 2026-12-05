@@ -152,6 +152,8 @@ pub fn trust_region_cg(
   acceptance_ratio~ : Double = 0.1,
   cg_tolerance~ : Double = 0.1,
   max_cg_iterations~ : Int32 = 100,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> TrustRegionCgSolution raise {
   if initial.is_empty() ||
     initial.any(value => !value.is_finite()) ||
@@ -174,6 +176,8 @@ pub fn trust_region_cg(
       "invalid trust-region options or initial point",
     )
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let products = Ref(0)
   let (solution, radius) = trust_region_run(
     objective,
@@ -184,6 +188,8 @@ pub fn trust_region_cg(
     initial_radius,
     max_radius,
     acceptance_ratio,
+    step_tolerance,
+    value_tolerance,
     (x, gradient, radius) => {
       let (step, boundary) = steihaug_step(
         hessian_vector, x, gradient, radius, cg_tolerance, max_cg_iterations, products,
@@ -206,6 +212,8 @@ fn trust_region_run(
   initial_radius : Double,
   max_radius : Double,
   acceptance_ratio : Double,
+  step_tolerance : Tolerance?,
+  value_tolerance : Tolerance?,
   model : (ArrayView[Double], ArrayView[Double], Double) -> (
     Array[Double],
     Double,
@@ -223,6 +231,7 @@ fn trust_region_run(
   let mut evaluations = 1
   let mut iterations = 0
   let mut radius = initial_radius
+  let mut stagnation : Termination? = None
   for ;; {
     let termination = if norm <= gradient_tolerance {
       Some(GradientTolerance)
@@ -231,7 +240,7 @@ fn trust_region_run(
     } else if evaluations >= max_evaluations {
       Some(MaxEvaluations)
     } else {
-      None
+      stagnation
     }
     if termination is Some(termination) {
       return (
@@ -278,6 +287,20 @@ fn trust_region_run(
       }
     }
     if ratio > acceptance_ratio && trial_value < value {
+      stagnation = if trial_norm <= gradient_tolerance ||
+        iterations + 1 >= max_iterations ||
+        evaluations >= max_evaluations {
+        None
+      } else {
+        stagnation_reason(
+          x[:],
+          value,
+          candidate[:],
+          trial_value,
+          step_tolerance,
+          value_tolerance,
+        )
+      }
       x = candidate
       value = trial_value
       gradient = trial_gradient

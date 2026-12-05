@@ -93,6 +93,8 @@ pub fn newton_cg(
   cg_tolerance~ : Double = 0.1,
   max_cg_iterations~ : Int32 = 100,
   line_search~ : LineSearch = Armijo,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> NewtonCgSolution raise {
   if initial.is_empty() ||
     initial.any(value => !value.is_finite()) ||
@@ -108,6 +110,8 @@ pub fn newton_cg(
       "invalid Newton-CG options or initial point",
     )
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let mut x = initial.to_owned()
   let (initial_value, initial_gradient, initial_norm) = evaluate(
     objective,
@@ -118,6 +122,7 @@ pub fn newton_cg(
   let mut norm = initial_norm
   let mut evaluations = 1
   let mut iterations = 0
+  let mut stagnation : Termination? = None
   let products = Ref(0)
   for ;; {
     let termination = if norm <= gradient_tolerance {
@@ -127,7 +132,7 @@ pub fn newton_cg(
     } else if evaluations >= max_evaluations {
       Some(MaxEvaluations)
     } else {
-      None
+      stagnation
     }
     if termination is Some(termination) {
       return {
@@ -185,6 +190,20 @@ pub fn newton_cg(
         },
         hessian_products: products.val,
       }
+    }
+    stagnation = if trial_norm <= gradient_tolerance ||
+      iterations + 1 >= max_iterations ||
+      evaluations >= max_evaluations {
+      None
+    } else {
+      stagnation_reason(
+        x[:],
+        value,
+        candidate[:],
+        trial_value,
+        step_tolerance,
+        value_tolerance,
+      )
     }
     x = candidate
     value = trial_value

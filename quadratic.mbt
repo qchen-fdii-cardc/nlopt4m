@@ -39,7 +39,11 @@ pub fn equality_constrained_quadratic(
   equality_rhs : ArrayView[Double],
 ) -> QuadraticSolution raise OptimizeError {
   equality_quadratic_inner(
-    hessian, linear, equalities, equality_rhs, allow_indefinite=false,
+    hessian,
+    linear,
+    equalities,
+    equality_rhs,
+    allow_indefinite=false,
   )
 }
 
@@ -52,7 +56,11 @@ fn equality_quadratic_inner(
   allow_indefinite~ : Bool,
 ) -> QuadraticSolution raise OptimizeError {
   validate_quadratic(
-    hessian, linear, equalities, equality_rhs, allow_indefinite~,
+    hessian,
+    linear,
+    equalities,
+    equality_rhs,
+    allow_indefinite~,
   )
   let n = linear.length()
   let m = equality_rhs.length()

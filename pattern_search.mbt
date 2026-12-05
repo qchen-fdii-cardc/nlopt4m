@@ -7,6 +7,25 @@ pub(all) enum SearchTermination {
   Stagnated
   MaxIterations
   MaxEvaluations
+  Cancelled
+}
+
+///|
+/// An observer's instruction after a successful objective evaluation.
+#derive(Debug, Eq)
+pub(all) enum SearchControl {
+  Continue
+  Stop
+}
+
+///|
+/// A checked value-only evaluation, after updating the best-so-far value.
+#derive(Debug)
+pub(all) struct SearchEvent {
+  x : Array[Double]
+  value : Double
+  best_value : Double
+  evaluations : Int32
 }
 
 ///|

@@ -37,6 +37,7 @@ pub(all) struct RunRecord {
   evaluations : Int32
   gradient_calls : Int32
   derivative_mode : String
+  initialization : String
   transformation : Transformation?
   noise : NoiseOptions?
   noise_stream_seed : UInt64?
@@ -85,8 +86,10 @@ fn sample_start(state : Ref[UInt64]) -> Double {
 
 ///|
 /// Run one seeded benchmark from the catalog, with monotonic elapsed times.
-/// The initial point uses SplitMix64 as in nlopt4r. Global solvers use
-/// Rust-compatible seed expansion and sampling.
+/// The initial point uses SplitMix64 as in nlopt4r's benchmark runner.
+/// `reference_start=true` uses the ChaCha8 initial point from its native
+/// NLopt comparison harness instead. Global solvers use Rust-compatible
+/// seed expansion and sampling for their own populations.
 /// Evaluations outside the benchmark box are not counted as feasible hits.
 /// A supplied transformation is validated and copied into the run record;
 /// nonlinear feasibility is evaluated in base coordinates.
@@ -101,6 +104,7 @@ pub fn run(
   budget_per_dimension~ : Int32 = 1000,
   transformation? : Transformation,
   noise? : NoiseOptions,
+  reference_start~ : Bool = false,
 ) -> RunRecord raise BenchmarkError {
   let (n, lo, hi) = problem_parameters(problem, dimension)
   if budget_per_dimension <= 0 || budget_per_dimension > 2147483647 / n {
@@ -152,7 +156,16 @@ pub fn run(
   let lower = Array::make(n, lo)
   let upper = Array::make(n, hi)
   let rng = Ref(seed)
-  let start = [ for _ in 0..<n => lo + (hi - lo) * sample_start(rng) ]
+  let start = if reference_start {
+    let random = instance_rng(seed)
+    [
+      for _ in 0..<n => lo + (hi - lo) * random.double()
+    ]
+  } else {
+    [
+      for _ in 0..<n => lo + (hi - lo) * sample_start(rng)
+    ]
+  }
   let started = @bench.monotonic_clock_start()
   let measured : Measurements = {
     evaluations: 0,
@@ -380,6 +393,14 @@ pub fn run(
       "noise-free-analytic-gradient/noisy-values"
     } else {
       "analytic-forward-chain-rule"
+    },
+    initialization: if algorithm is DifferentialEvolution ||
+      algorithm is ParticleSwarm {
+      "population"
+    } else if reference_start {
+      "reference-chacha8"
+    } else {
+      "benchmark-splitmix64"
     },
     transformation: instance,
     noise,

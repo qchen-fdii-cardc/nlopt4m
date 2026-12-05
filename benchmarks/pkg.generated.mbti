@@ -9,7 +9,7 @@ import {
 // Values
 pub fn catalog() -> Array[Problem]
 
-pub fn run(Problem, BenchmarkAlgorithm, UInt64, dimension? : Int32, budget_per_dimension? : Int32, transformation? : Transformation, noise? : NoiseOptions) -> RunRecord raise BenchmarkError
+pub fn run(Problem, BenchmarkAlgorithm, UInt64, dimension? : Int32, budget_per_dimension? : Int32, transformation? : Transformation, noise? : NoiseOptions, reference_start? : Bool) -> RunRecord raise BenchmarkError
 
 pub fn summarize(ArrayView[RunRecord]) -> Summary raise BenchmarkError
 
@@ -122,6 +122,7 @@ pub(all) struct RunRecord {
   evaluations : Int32
   gradient_calls : Int32
   derivative_mode : String
+  initialization : String
   transformation : Transformation?
   noise : NoiseOptions?
   noise_stream_seed : UInt64?

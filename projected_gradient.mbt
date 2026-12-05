@@ -43,6 +43,8 @@ pub fn projected_gradient(
   gradient_tolerance~ : Double = 1.0e-6,
   max_iterations~ : Int32 = 5000,
   max_evaluations~ : Int32 = 10000,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> Solution raise {
   if !gradient_tolerance.is_finite() || gradient_tolerance <= 0.0 {
     raise OptimizeError::InvalidInput(
@@ -52,6 +54,8 @@ pub fn projected_gradient(
   if max_iterations < 0 || max_evaluations < 1 {
     raise OptimizeError::InvalidInput("invalid iteration or evaluation limit")
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let (lo, hi, _) = validate_box(initial, lower, upper)
   let mut x = initial.to_owned()
   let (initial_value, initial_gradient, _) = evaluate(objective, x[:])
@@ -61,6 +65,7 @@ pub fn projected_gradient(
   let mut norm = gradient_norm(projected[:])
   let mut iterations = 0
   let mut evaluations = 1
+  let mut stagnation : Termination? = None
   for ;; {
     let termination = if norm <= gradient_tolerance {
       Some(GradientTolerance)
@@ -69,7 +74,7 @@ pub fn projected_gradient(
     } else if evaluations >= max_evaluations {
       Some(MaxEvaluations)
     } else {
-      None
+      stagnation
     }
     if termination is Some(termination) {
       return {
@@ -119,11 +124,32 @@ pub fn projected_gradient(
       let (trial_value, trial_gradient, _) = evaluate(objective, candidate[:])
       evaluations += 1
       if trial_value < value && trial_value <= value - 1.0e-4 * decrease {
+        let next_projected = projected_gradient_at(
+          candidate[:],
+          trial_gradient[:],
+          lo[:],
+          hi[:],
+        )
+        let next_norm = gradient_norm(next_projected[:])
+        stagnation = if next_norm <= gradient_tolerance ||
+          iterations + 1 >= max_iterations ||
+          evaluations >= max_evaluations {
+          None
+        } else {
+          stagnation_reason(
+            x[:],
+            value,
+            candidate[:],
+            trial_value,
+            step_tolerance,
+            value_tolerance,
+          )
+        }
         x = candidate
         value = trial_value
         gradient = trial_gradient
-        projected = projected_gradient_at(x[:], gradient[:], lo[:], hi[:])
-        norm = gradient_norm(projected[:])
+        projected = next_projected
+        norm = next_norm
         iterations += 1
         accepted = true
         break

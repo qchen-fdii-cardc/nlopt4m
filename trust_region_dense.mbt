@@ -34,6 +34,8 @@ pub fn trust_region(
   initial_radius~ : Double = 1.0,
   max_radius~ : Double = 1000.0,
   acceptance_ratio~ : Double = 0.1,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> TrustRegionSolution raise {
   if initial.is_empty() ||
     initial.any(value => !value.is_finite()) ||
@@ -52,6 +54,8 @@ pub fn trust_region(
       "invalid dense trust-region options or initial point",
     )
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let hessians = Ref(0)
   let (solution, radius) = trust_region_run(
     objective,
@@ -62,6 +66,8 @@ pub fn trust_region(
     initial_radius,
     max_radius,
     acceptance_ratio,
+    step_tolerance,
+    value_tolerance,
     (x, gradient, radius) => {
       if hessians.val == 2147483647 {
         raise OptimizeError::NumericalFailure(

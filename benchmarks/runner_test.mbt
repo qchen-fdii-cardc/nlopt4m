@@ -42,16 +42,40 @@ test "population benchmark traces match upstream seeded runs" {
   )
   assert_eq(de.evaluations, 60)
   assert_eq(pso.evaluations, 60)
-  assert_eq(
-    de.history.map(entry => entry.evaluation),
-    [1, 2, 27, 38, 46, 56],
-  )
-  assert_eq(
-    pso.history.map(entry => entry.evaluation),
-    [1, 2, 27, 38, 45, 55],
-  )
+  assert_eq(de.history.map(entry => entry.evaluation), [1, 2, 27, 38, 46, 56])
+  assert_eq(pso.history.map(entry => entry.evaluation), [1, 2, 27, 38, 45, 55])
   assert_true((de.best_value.unwrap() - 0.26118823250046513).abs() < 1.0e-12)
   assert_true((pso.best_value.unwrap() - 0.636597970506132).abs() < 1.0e-12)
+}
+
+///|
+test "native reference initialization uses the Rust ChaCha8 stream" {
+  let reference = @benchmarks.run(
+    Sphere,
+    Lbfgs,
+    0UL,
+    dimension=2,
+    budget_per_dimension=30,
+    reference_start=true,
+  )
+  let ordinary = @benchmarks.run(
+    Sphere,
+    Lbfgs,
+    0UL,
+    dimension=2,
+    budget_per_dimension=30,
+  )
+  assert_eq(reference.initialization, "reference-chacha8")
+  assert_true(
+    (reference.history[0].best_value - 4.4873858347495865).abs() < 1.0e-12,
+  )
+  assert_true(reference.history[0].best_value != ordinary.history[0].best_value)
+  try @benchmarks.summarize([reference, ordinary]) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected incompatible initializations to be rejected")
+  }
 }
 
 ///|
@@ -65,6 +89,7 @@ test "ERT charges failures and represents no successes as absent" {
     evaluations: 20,
     gradient_calls: 20,
     derivative_mode: "analytic-forward-chain-rule",
+    initialization: "benchmark-splitmix64",
     transformation: None,
     noise: None,
     noise_stream_seed: None,
@@ -100,6 +125,17 @@ test "ERT charges failures and represents no successes as absent" {
   assert_eq(summary.ert_evaluations, Some(110.0))
   assert_true((summary.ert_seconds.unwrap() - 1.1).abs() < 1.0e-12)
   assert_true(@benchmarks.summarize([b]).ert_evaluations is None)
+  let early_error = {
+    ..b,
+    evaluations: 0,
+    error: Some("initialization failed"),
+    termination: "Error",
+    best_value: None,
+    best_x: None,
+  }
+  let with_error = @benchmarks.summarize([a, early_error])
+  assert_eq(with_error.errors, 1)
+  assert_eq(with_error.ert_evaluations, Some(10.0))
   let incompatible = { ..b, budget: 101, }
   try @benchmarks.summarize([a, incompatible]) catch {
     @benchmarks.BenchmarkError::InvalidInput(_) => ()

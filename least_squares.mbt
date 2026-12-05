@@ -103,6 +103,8 @@ pub fn levenberg_marquardt(
   minimum_damping~ : Double = 1.0e-15,
   acceptance_ratio~ : Double = 1.0e-4,
   max_damping_trials~ : Int32 = 40,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> Solution raise {
   if initial.is_empty() || initial.any(value => !value.is_finite()) {
     raise OptimizeError::InvalidInput(
@@ -123,6 +125,8 @@ pub fn levenberg_marquardt(
     max_damping_trials < 1 {
     raise OptimizeError::InvalidInput("invalid least-squares options")
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let n = initial.length()
   let mut x = initial.to_owned()
   let mut current = evaluate_residuals(objective, x[:], None)
@@ -133,6 +137,7 @@ pub fn levenberg_marquardt(
   let mut evaluations = 1
   let mut iterations = 0
   let mut damping = initial_damping
+  let mut stagnation : Termination? = None
   for ;; {
     let termination = if current.gradient_norm <= gradient_tolerance {
       Some(GradientTolerance)
@@ -141,7 +146,7 @@ pub fn levenberg_marquardt(
     } else if evaluations >= max_evaluations {
       Some(MaxEvaluations)
     } else {
-      None
+      stagnation
     }
     if termination is Some(termination) {
       return {
@@ -214,6 +219,20 @@ pub fn levenberg_marquardt(
         )
       }
       if ratio > acceptance_ratio && trial.value < current.value {
+        stagnation = if trial.gradient_norm <= gradient_tolerance ||
+          iterations + 1 >= max_iterations ||
+          evaluations >= max_evaluations {
+          None
+        } else {
+          stagnation_reason(
+            x[:],
+            current.value,
+            candidate[:],
+            trial.value,
+            step_tolerance,
+            value_tolerance,
+          )
+        }
         x = candidate
         current = trial
         let multiplier = if ratio >= 1.0 {

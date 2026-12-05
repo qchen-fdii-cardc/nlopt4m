@@ -29,10 +29,7 @@ fn PopulationRandom::double(self : PopulationRandom) -> Double {
 }
 
 ///|
-fn PopulationRandom::int(
-  self : PopulationRandom,
-  limit~ : Int32,
-) -> Int32 {
+fn PopulationRandom::int(self : PopulationRandom, limit~ : Int32) -> Int32 {
   match self {
     Moon(random) => random.int(limit~)
     Rust(random) => random.int(limit~)
@@ -160,6 +157,8 @@ fn random_donors(
 /// reaching a target does not certify a global optimum. The seed initializes
 /// MoonBit's ChaCha8 generator by default. Set `rust_compatible_rng=true` to
 /// use the Rust crate's seed expansion and sampling instead.
+/// The optional observer can stop after any successful evaluation; cancellation
+/// takes precedence over a target or budget reached at the same evaluation.
 ///
 /// ```mbt check
 /// test {
@@ -187,6 +186,7 @@ pub fn differential_evolution(
   rust_compatible_rng~ : Bool = false,
   initial_population? : Array[Array[Double]],
   target_value? : Double,
+  observer? : (SearchEvent) -> SearchControl raise,
 ) -> GlobalSolution raise {
   validate_search_limits(max_generations, max_evaluations, target_value)
   if population_size < 4 ||
@@ -216,7 +216,10 @@ pub fn differential_evolution(
     best: population[0].copy(),
     best_value: first,
     evaluations: 1,
+    observer,
+    cancelled: false,
   }
+  run.observe(population[0][:], first)
   let values = [first]
   if run.stop() is Some(reason) {
     return global_result(run, 0, seed, population[:1], widths[:], reason)

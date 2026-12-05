@@ -12,7 +12,11 @@ fn validate_arguments(
     }
     started = true
     match arg {
-      "--catalog" | "--summary" | "--csv" | "--upstream-records" => i += 1
+      "--catalog"
+      | "--summary"
+      | "--csv"
+      | "--upstream-records"
+      | "--reference-start" => i += 1
       "--shift" | "--rotate" => {
         i += 1
         if i < args.length() && !args[i].has_prefix("--") {

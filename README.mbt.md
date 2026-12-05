@@ -40,12 +40,17 @@ Steepest descent is the default. Normalized gradient, Fletcher-Reeves,
 BFGS, limited-memory BFGS, DFP, SR1 and convex Broyden updates are also
 available. Dense quasi-Newton methods require quadratic space; L-BFGS uses
 linear space per stored update. Both safeguard unreliable updates/directions.
+Local minimization also supports opt-in mixed absolute/relative step and
+objective stagnation tolerances; these stops do not certify convergence.
 Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
 products. A dense spectral trust-region solver and its quadratic subproblem
 support indefinite Hessians, including the hard case.
 Equality-constrained Newton-Lagrange and stabilized Lagrangian SQP are
 available through `equality_newton`; they use a supplied exact Lagrangian
 Hessian and reject inequality constraints.
+Population solvers optionally report successful evaluations to an observer
+that can cancel a run. `EvaluationContext` also provides checked value-only
+budgets, observation, and best-point recovery for custom solvers.
 
 ## Development and release
 
@@ -73,6 +78,11 @@ The embedded record remains nlopt4m's partial schema, not nlopt4r's schema.
 `--upstream-records` emits the nlopt4r record shape in
 JSONL, or in CSV when combined with `--csv`. Environment fields that cannot
 be collected portably are marked unavailable; `rustc` is marked not applicable.
+Combined with `--summary`, it emits upstream-shaped summaries as JSONL.
+Use `--reference-start` to match the initial-point stream of nlopt4r's
+native NLopt comparison harness instead of its regular benchmark runner.
+The upstream record schema cannot record this choice, so keep those runs
+separate from ordinary benchmark records when summarizing them in nlopt4r.
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish.
 Before publishing, confirm the module namespace in `moon.mod` belongs to your

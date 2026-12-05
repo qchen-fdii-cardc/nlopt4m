@@ -25,7 +25,8 @@ fn kkt_merit(
 /// The Hessian callback receives the current point and equality multipliers,
 /// using `L = f - mu'h`. `LagrangeSqp` stabilizes the Hessian with `A'A / 3.1`.
 /// Inequality constraints are rejected. Objective callbacks, including rejected
-/// line-search trials, share the evaluation budget.
+/// line-search trials, share the evaluation budget. KKT convergence does not
+/// certify that the stationary point is a minimum.
 ///
 /// ```mbt check
 /// test {
@@ -48,13 +49,17 @@ fn kkt_merit(
 /// ```
 pub fn equality_newton(
   objective : (ArrayView[Double]) -> ConstrainedEvaluation raise,
-  lagrangian_hessian : (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise,
+  lagrangian_hessian : (ArrayView[Double], ArrayView[Double]) -> Array[
+    Array[Double],
+  ] raise,
   initial : ArrayView[Double],
   algorithm~ : EqualityNewtonMethod = NewtonLagrange,
   gradient_tolerance~ : Double = 1.0e-6,
   feasibility_tolerance~ : Double = 1.0e-6,
   max_iterations~ : Int32 = 100,
   max_evaluations~ : Int32 = 10000,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> ConstrainedSolution raise {
   if initial.is_empty() ||
     initial.any(value => !value.is_finite()) ||
@@ -66,6 +71,8 @@ pub fn equality_newton(
     max_evaluations < 1 {
     raise OptimizeError::InvalidInput("invalid equality Newton options")
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let mut x = initial.to_owned()
   let mut state = constrained_evaluate(objective, x[:], None)
   let count = state.constraints.equalities.length()
@@ -76,6 +83,7 @@ pub fn equality_newton(
   }
   let mut mu = Array::make(count, 0.0)
   let mut evaluations = 1
+  let mut previous : (Array[Double], Double)? = None
   let stabilization = match algorithm {
     NewtonLagrange => 0.0
     LagrangeSqp => 1.0 / 3.1
@@ -93,7 +101,13 @@ pub fn equality_newton(
     if report.solution.gradient_norm <= gradient_tolerance &&
       report.constraint_violation <= feasibility_tolerance {
       return constrained_report(
-        x, state, mu, [], iteration, evaluations, KktTolerance,
+        x,
+        state,
+        mu,
+        [],
+        iteration,
+        evaluations,
+        KktTolerance,
       )
     }
     if iteration == max_iterations {
@@ -101,8 +115,37 @@ pub fn equality_newton(
     }
     if evaluations >= max_evaluations {
       return constrained_report(
-        x, state, mu, [], iteration, evaluations, MaxEvaluations,
+        x,
+        state,
+        mu,
+        [],
+        iteration,
+        evaluations,
+        MaxEvaluations,
       )
+    }
+    if previous is Some((old_x, old_value)) &&
+      stagnation_reason(
+        old_x[:],
+        old_value,
+        x[:],
+        state.value,
+        step_tolerance,
+        value_tolerance,
+      )
+      is Some(reason) {
+      return constrained_report(
+        x,
+        state,
+        mu,
+        [],
+        iteration,
+        evaluations,
+        reason,
+      )
+    }
+    if step_tolerance is Some(_) || value_tolerance is Some(_) {
+      previous = Some((x.copy(), state.value))
     }
     let hessian = lagrangian_hessian(x[:], mu[:])
     let jacobian = state.constraints.equality_jacobian
@@ -143,7 +186,13 @@ pub fn equality_newton(
     for _ in 0..<64 {
       if evaluations >= max_evaluations {
         return constrained_report(
-          x, state, mu, [], iteration, evaluations, MaxEvaluations,
+          x,
+          state,
+          mu,
+          [],
+          iteration,
+          evaluations,
+          MaxEvaluations,
         )
       }
       let trial_x = x.mapi((i, value) => value + alpha * direction[i])

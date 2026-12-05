@@ -1,11 +1,14 @@
 ///|
-/// Why an optimization run stopped. Tolerance reasons indicate stationarity.
+/// Why an optimization run stopped. Stagnation and limit stops do not certify
+/// stationarity.
 #derive(Debug, Eq)
 pub(all) enum Termination {
   GradientTolerance
   KktTolerance
   MaxIterations
   MaxEvaluations
+  ObjectiveStagnation
+  StepStagnation
 }
 
 ///|
@@ -85,6 +88,7 @@ fn evaluate(
 ///
 /// The returned point is a copy; `initial` is not modified. A budget exit is
 /// not convergence. The method is local and does not handle constraints.
+/// Optional step and objective tolerances report stagnation, not convergence.
 ///
 /// ```mbt check
 /// test {
@@ -104,6 +108,8 @@ pub fn minimize(
   max_evaluations~ : Int32 = 10000,
   algorithm~ : Algorithm = SteepestDescent,
   line_search~ : LineSearch = Armijo,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> Solution raise {
   if initial.is_empty() {
     raise OptimizeError::InvalidInput("initial point must not be empty")
@@ -116,6 +122,8 @@ pub fn minimize(
   if max_iterations < 0 || max_evaluations < 1 {
     raise OptimizeError::InvalidInput("invalid iteration or evaluation limit")
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   if algorithm is Broyden(phi) {
     if !phi.is_finite() || phi < 0.0 || phi > 1.0 {
       raise OptimizeError::InvalidInput("Broyden weight must be in [0, 1]")
@@ -139,6 +147,7 @@ pub fn minimize(
   let mut norm = initial_norm
   let mut iterations = 0
   let mut evaluations = 1
+  let mut stagnation : Termination? = None
   let mut inverse : Array[Array[Double]]? = None
   let mut cg_direction : Array[Double]? = None
   let history : Array[LbfgsPair] = []
@@ -150,7 +159,7 @@ pub fn minimize(
     } else if evaluations >= max_evaluations {
       Some(MaxEvaluations)
     } else {
-      None
+      stagnation
     }
     if termination is Some(termination) {
       return {
@@ -227,6 +236,20 @@ pub fn minimize(
         evaluations,
         termination: MaxEvaluations,
       }
+    }
+    stagnation = if trial_norm <= gradient_tolerance ||
+      iterations + 1 >= max_iterations ||
+      evaluations >= max_evaluations {
+      None
+    } else {
+      stagnation_reason(
+        x[:],
+        value,
+        candidate[:],
+        trial_value,
+        step_tolerance,
+        value_tolerance,
+      )
     }
     if algorithm is Lbfgs(memory) {
       lbfgs_remember(

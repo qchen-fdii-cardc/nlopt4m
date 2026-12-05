@@ -105,6 +105,8 @@ pub fn sqp_with_restoration(
   max_restoration_iterations~ : Int32 = 100,
   restoration_damping~ : Double = 1.0e-3,
   restoration_reduction~ : Double = 0.1,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> SqpSolution raise {
   if initial.is_empty() ||
     initial.any(value => !value.is_finite()) ||
@@ -124,6 +126,8 @@ pub fn sqp_with_restoration(
     restoration_reduction >= 1.0 {
     raise OptimizeError::InvalidInput("invalid SQP options or initial point")
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let mut x = initial.to_owned()
   let mut state = constrained_evaluate(objective, x[:], None)
   let counts = (
@@ -137,6 +141,7 @@ pub fn sqp_with_restoration(
   let evaluations = Ref(1)
   let subproblem_evaluations = Ref(0)
   let events : Array[RestorationEvent] = []
+  let mut previous : (Array[Double], Double)? = None
   for iteration in 0..<=max_iterations {
     let report = constrained_report(
       x,
@@ -185,6 +190,33 @@ pub fn sqp_with_restoration(
         restoration: events,
         subproblem_evaluations: subproblem_evaluations.val,
       }
+    }
+    if previous is Some((old_x, old_value)) &&
+      stagnation_reason(
+        old_x[:],
+        old_value,
+        x[:],
+        state.value,
+        step_tolerance,
+        value_tolerance,
+      )
+      is Some(reason) {
+      return {
+        constrained: constrained_report(
+          x,
+          state,
+          mu,
+          lambda,
+          iteration,
+          evaluations.val,
+          reason,
+        ),
+        restoration: events,
+        subproblem_evaluations: subproblem_evaluations.val,
+      }
+    }
+    if step_tolerance is Some(_) || value_tolerance is Some(_) {
+      previous = Some((x.copy(), state.value))
     }
     let remaining = max_subproblem_evaluations - subproblem_evaluations.val
     if remaining <= 0 {

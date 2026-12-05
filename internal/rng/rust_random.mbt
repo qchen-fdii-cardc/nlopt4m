@@ -27,7 +27,7 @@ pub fn rust_chacha8(seed : UInt64) -> RustChaCha8 {
       },
     )
   }
-  { key, block: Array::make(16, 0U), index: 16, counter: 0UL }
+  { key, block: Array::make(16, 0U), index: 16, counter: 0UL, }
 }
 
 ///|

@@ -12,6 +12,27 @@ priv struct ValueSearch {
   mut best : Array[Double]
   mut best_value : Double
   mut evaluations : Int32
+  observer : ((SearchEvent) -> SearchControl raise)?
+  mut cancelled : Bool
+}
+
+///|
+fn ValueSearch::observe(
+  self : ValueSearch,
+  x : ArrayView[Double],
+  value : Double,
+) -> Unit raise {
+  if self.observer is Some(observer) {
+    let control = observer({
+      x: x.to_owned(),
+      value,
+      best_value: self.best_value,
+      evaluations: self.evaluations,
+    })
+    if control is Stop {
+      self.cancelled = true
+    }
+  }
 }
 
 ///|
@@ -22,12 +43,15 @@ fn ValueSearch::evaluate(self : ValueSearch, x : Array[Double]) -> Double raise 
     self.best = x.copy()
     self.best_value = value
   }
+  self.observe(x[:], value)
   value
 }
 
 ///|
 fn ValueSearch::stop(self : ValueSearch) -> SearchTermination? {
-  if self.target_value is Some(target) && self.best_value <= target {
+  if self.cancelled {
+    Some(Cancelled)
+  } else if self.target_value is Some(target) && self.best_value <= target {
     Some(TargetReached)
   } else if self.evaluations >= self.max_evaluations {
     Some(MaxEvaluations)
@@ -109,6 +133,8 @@ pub fn nelder_mead(
     best: start.copy(),
     best_value: first,
     evaluations: 1,
+    observer: None,
+    cancelled: false,
   }
   if run.stop() is Some(reason) {
     return run.result(0, reason)

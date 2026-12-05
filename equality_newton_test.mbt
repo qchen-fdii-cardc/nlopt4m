@@ -3,8 +3,7 @@ test "exact-Hessian equality methods converge on nonlinear constraints" {
   for algorithm in [@nlopt4m.NewtonLagrange, @nlopt4m.LagrangeSqp] {
     let result = @nlopt4m.equality_newton(
       x => {
-        value: (x[0] - 1.0) * (x[0] - 1.0) +
-        (x[1] - 1.0) * (x[1] - 1.0),
+        value: (x[0] - 1.0) * (x[0] - 1.0) + (x[1] - 1.0) * (x[1] - 1.0),
         gradient: [2.0 * (x[0] - 1.0), 2.0 * (x[1] - 1.0)],
         constraints: {
           equalities: [x[0] * x[0] + x[1] * x[1] - 1.0],
@@ -25,7 +24,9 @@ test "exact-Hessian equality methods converge on nonlinear constraints" {
     assert_true(result.solution.termination is KktTolerance)
     assert_true((result.solution.x[0] - 1.0 / 2.0.sqrt()).abs() < 1.0e-8)
     assert_true((result.solution.x[1] - 1.0 / 2.0.sqrt()).abs() < 1.0e-8)
-    assert_true((result.equality_multipliers[0] - (1.0 - 2.0.sqrt())).abs() < 1.0e-8)
+    assert_true(
+      (result.equality_multipliers[0] - (1.0 - 2.0.sqrt())).abs() < 1.0e-8,
+    )
   }
 }
 
@@ -41,7 +42,10 @@ test "exact-Hessian method handles indefinite Hessians and strict budgets" {
       inequality_jacobian: [],
     },
   }
-  let hessian : (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise = (_, _) => [[2.0, 0.0], [0.0, -2.0]]
+  let hessian : (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise = (
+    _,
+    _,
+  ) => [[2.0, 0.0], [0.0, -2.0]]
   let result = @nlopt4m.equality_newton(objective, hessian, [2.0, 3.0])
   assert_true(result.solution.termination is KktTolerance)
   assert_true(result.solution.x.all(value => value.abs() < 1.0e-8))

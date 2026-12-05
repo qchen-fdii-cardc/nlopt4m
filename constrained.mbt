@@ -191,6 +191,8 @@ pub fn augmented_lagrangian(
   max_evaluations~ : Int32 = 10000,
   max_inner_iterations~ : Int32 = 1000,
   initial_penalty~ : Double = 2.0,
+  step_tolerance? : Tolerance,
+  value_tolerance? : Tolerance,
 ) -> ConstrainedSolution raise {
   if initial.is_empty() ||
     initial.any(v => !v.is_finite()) ||
@@ -207,6 +209,8 @@ pub fn augmented_lagrangian(
       "invalid augmented Lagrangian options or initial point",
     )
   }
+  validate_tolerance(step_tolerance)
+  validate_tolerance(value_tolerance)
   let mut x = initial.to_owned()
   let mut state = constrained_evaluate(objective, x[:], None)
   let counts = (
@@ -218,6 +222,7 @@ pub fn augmented_lagrangian(
   let mut penalty = initial_penalty
   let mut previous_residual = 0.0
   let evaluations = Ref(1)
+  let mut previous : (Array[Double], Double)? = None
   for iteration in 0..<=max_iterations {
     let current = constrained_report(
       x,
@@ -254,6 +259,29 @@ pub fn augmented_lagrangian(
         evaluations.val,
         MaxEvaluations,
       )
+    }
+    if previous is Some((old_x, old_value)) &&
+      stagnation_reason(
+        old_x[:],
+        old_value,
+        x[:],
+        state.value,
+        step_tolerance,
+        value_tolerance,
+      )
+      is Some(reason) {
+      return constrained_report(
+        x,
+        state,
+        mu,
+        lambda,
+        iteration,
+        evaluations.val,
+        reason,
+      )
+    }
+    if step_tolerance is Some(_) || value_tolerance is Some(_) {
+      previous = Some((x.copy(), state.value))
     }
     let inner = minimize(
       point => {

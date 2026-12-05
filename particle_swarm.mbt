@@ -8,6 +8,8 @@
 /// The returned best point includes partial initialization and generations;
 /// reaching a target does not certify a global optimum. Set
 /// `rust_compatible_rng=true` for Rust-compatible random sampling.
+/// The optional observer can stop after any successful evaluation; cancellation
+/// takes precedence over a target or budget reached at the same evaluation.
 ///
 /// ```mbt check
 /// test {
@@ -37,6 +39,7 @@ pub fn particle_swarm(
   rust_compatible_rng~ : Bool = false,
   initial_population? : Array[Array[Double]],
   target_value? : Double,
+  observer? : (SearchEvent) -> SearchControl raise,
 ) -> GlobalSolution raise {
   validate_search_limits(max_generations, max_evaluations, target_value)
   if population_size < 2 ||
@@ -70,7 +73,10 @@ pub fn particle_swarm(
     best: population[0].copy(),
     best_value: first,
     evaluations: 1,
+    observer,
+    cancelled: false,
   }
+  run.observe(population[0][:], first)
   let values = [first]
   if run.stop() is Some(reason) {
     return global_result(run, 0, seed, population[:1], widths[:], reason)

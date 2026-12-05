@@ -13,9 +13,10 @@ fn main raise {
   let summary_only = args.contains("--summary")
   let csv = args.contains("--csv")
   let upstream = args.contains("--upstream-records")
-  if (csv || upstream) && summary_only {
+  let reference_start = args.contains("--reference-start")
+  if csv && summary_only {
     raise @benchmarks.BenchmarkError::InvalidInput(
-      "--csv and --upstream-records cannot be combined with --summary",
+      "--csv cannot be combined with --summary",
     )
   }
   let problems = selected_problems(args[:])
@@ -64,6 +65,7 @@ fn main raise {
           budget_per_dimension=budget,
           transformation?=instance,
           noise?,
+          reference_start~,
         )
         if record.error is Some(_) {
           errors += 1
@@ -84,14 +86,18 @@ fn main raise {
       }
       if summary_only {
         let summary = @benchmarks.summarize(records[:])
-        let output : Json = {
-          "problem": @json.ToJson::to_json(problem),
-          "algorithm": @json.ToJson::to_json(algorithm),
-          "dimension": @json.ToJson::to_json(records[0].dimension),
-          "budget": @json.ToJson::to_json(records[0].budget),
-          "transformation": @json.ToJson::to_json(instance),
-          "noise": @json.ToJson::to_json(noise),
-          "summary": @json.ToJson::to_json(summary),
+        let output : Json = if upstream {
+          upstream_summary(records[0], summary)
+        } else {
+          {
+            "problem": @json.ToJson::to_json(problem),
+            "algorithm": @json.ToJson::to_json(algorithm),
+            "dimension": @json.ToJson::to_json(records[0].dimension),
+            "budget": @json.ToJson::to_json(records[0].budget),
+            "transformation": @json.ToJson::to_json(instance),
+            "noise": @json.ToJson::to_json(noise),
+            "summary": @json.ToJson::to_json(summary),
+          }
         }
         println(output.stringify())
       }

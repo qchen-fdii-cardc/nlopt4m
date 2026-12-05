@@ -35,9 +35,11 @@ pub fn summarize(
       run.budget != first.budget ||
       run.target_value != first.target_value ||
       run.derivative_mode != first.derivative_mode ||
+      run.initialization != first.initialization ||
       run.transformation != first.transformation ||
       run.noise != first.noise ||
-      run.evaluations < 1 ||
+      run.evaluations < 0 ||
+      (run.evaluations == 0 && run.error is None) ||
       run.evaluations > run.budget ||
       !run.seconds.is_finite() ||
       run.seconds < 0.0 {
