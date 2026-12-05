@@ -65,15 +65,19 @@ fn upstream_record(record : @benchmarks.RunRecord) -> Json {
 }
 
 ///|
-fn upstream_summary(record : @benchmarks.RunRecord, summary : @benchmarks.Summary) -> Json {
+fn upstream_summary(
+  record : @benchmarks.RunRecord,
+  summary : @benchmarks.Summary,
+) -> Json {
   guard upstream_record(record) is Object(record_fields) &&
     @json.to_json(summary) is Object(fields) else {
     abort("benchmark summary must serialize as an object")
   }
-  for key in [
-    "problem", "algorithm", "dimension", "budget", "target_value",
-    "environment", "transformation", "noise", "derivative_mode",
-  ] {
+  for
+    key in [
+      "problem", "algorithm", "dimension", "budget", "target_value", "environment",
+      "transformation", "noise", "derivative_mode",
+    ] {
     fields[key] = record_fields[key]
   }
   if !fields.contains("ert_evaluations") {

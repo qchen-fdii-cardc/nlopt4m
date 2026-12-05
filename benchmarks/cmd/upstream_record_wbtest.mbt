@@ -68,16 +68,20 @@ test "upstream records encode noisy stream metadata" {
 ///|
 test "upstream summaries include grouping and nullable ERT fields" {
   let record = @benchmarks.run(
-    Sphere, Bfgs, 0UL, dimension=2, budget_per_dimension=1,
+    Sphere,
+    Bfgs,
+    0UL,
+    dimension=2,
+    budget_per_dimension=1,
   )
   let summary = @benchmarks.summarize([record])
   let json = upstream_summary(record, summary)
   guard json is Object(fields) else { fail("expected summary object") }
   let keys = [
-    "problem", "algorithm", "dimension", "budget", "target_value",
-    "environment", "transformation", "noise", "derivative_mode", "runs",
-    "successes", "errors", "success_rate", "scored_recommendations",
-    "recommendation_successes", "ert_evaluations", "ert_seconds",
+    "problem", "algorithm", "dimension", "budget", "target_value", "environment",
+    "transformation", "noise", "derivative_mode", "runs", "successes", "errors",
+    "success_rate", "scored_recommendations", "recommendation_successes", "ert_evaluations",
+    "ert_seconds",
   ]
   assert_eq(fields.length(), keys.length())
   for key in keys {

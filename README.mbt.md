@@ -40,8 +40,10 @@ Steepest descent is the default. Normalized gradient, Fletcher-Reeves,
 BFGS, limited-memory BFGS, DFP, SR1 and convex Broyden updates are also
 available. Dense quasi-Newton methods require quadratic space; L-BFGS uses
 linear space per stored update. Both safeguard unreliable updates/directions.
-Local minimization also supports opt-in mixed absolute/relative step and
-objective stagnation tolerances; these stops do not certify convergence.
+Local minimization, projected gradient, Newton-CG, trust-region,
+Levenberg-Marquardt and nonlinear constrained solvers support opt-in mixed
+absolute/relative step and objective stagnation tolerances; these stops do not
+certify convergence.
 Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
 products. A dense spectral trust-region solver and its quadratic subproblem
 support indefinite Hessians, including the hard case.
