@@ -55,14 +55,23 @@ with `moon run benchmarks/cmd --target native --release`; it emits JSONL and
 to run all 35 problems, optionally combined with `--summary`. Each problem
 uses six algorithms and three seeds. Add `--shift` and/or `--rotate` to create
 recorded affine instances using a fixed instance seed independent of solver
-seeds. The transformation and solver random streams differ from Rust's; saved
-coefficients are required for exact instance replay. Timings use a monotonic
-clock; the runner does not yet match nlopt4r's reporting schema or environment
-metadata. Add for example
+seeds. Instance, noise, and benchmark global-solver streams follow the Rust
+benchmark's ChaCha8 protocol. Recorded transformation coefficients remain
+authoritative for exact replay. Timings use a monotonic clock. Add for example
 `--noise gaussian --noise-level 0.01 --noise-seed 17` for independent
-observation noise; `uniform` and `laplace` are also supported. Noise streams
-are deterministic but do not match Rust's. Target hits use noise-free values,
+observation noise; `uniform` and `laplace` are also supported. Target hits use noise-free values,
 and noisy recommendations are scored separately outside the solver budget.
+Select individual experiments with, for example,
+`--problem sphere --algorithms lbfgs,de --seeds 0..3 --dimension 4
+--budget-per-dimension 1000`. The `smooth` and `global` suites are also
+available via `--suite`.
+Use `--csv` to emit CSV rows with an embedded JSON record instead of JSONL.
+The embedded record remains nlopt4m's partial schema, not nlopt4r's schema.
+`--upstream-records` emits the nlopt4r record shape in
+JSONL, or in CSV when combined with `--csv`. Environment fields that cannot
+be collected portably are marked unavailable; `rustc` is marked not applicable.
+Solver failures are included in run records and cause a nonzero exit after all
+selected runs finish.
 Before publishing, confirm the module namespace in `moon.mod` belongs to your
 Mooncakes account, authenticate with `moon login`, and run
 `moon publish --dry-run`. Publishing is a separate, deliberate action.

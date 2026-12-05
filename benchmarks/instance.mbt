@@ -13,36 +13,35 @@ pub(all) struct Transformation {
 }
 
 ///|
-fn instance_rng(seed : UInt64) -> @random.Rand {
-  @random.Rand::chacha8(seed=seed.to_le_bytes() + Bytes::make(24, b'\x00'))
+fn instance_rng(seed : UInt64) -> @rng.RustChaCha8 {
+  @rng.rust_chacha8(seed)
 }
 
 ///|
 fn instance_identity(problem : Problem, n : Int32) -> UInt64 {
-  for i, entry in catalog() {
-    if entry == problem {
-      return ((i + 1).to_uint64() * 0x9e3779b97f4a7c15UL) ^ n.to_uint64()
-    }
+  let mut identity = 0xcbf29ce484222325UL
+  for character in problem.id() {
+    identity = (identity ^ character.to_int().to_uint64()) * 0x100000001b3UL
   }
-  abort("benchmark problem missing from catalog")
+  for byte in n.to_uint64().to_le_bytes() {
+    identity = (identity ^ byte.to_uint64()) * 0x100000001b3UL
+  }
+  identity
 }
 
 ///|
 fn random_rotation(
   n : Int32,
-  random : @random.Rand,
+  random : @rng.RustChaCha8,
 ) -> Array[Array[Double]] raise BenchmarkError {
-  let a = [
-    for _ in 0..<n => {
-      [
-        for _ in 0..<n => {
-          let u = 1.0 - random.double()
-          let angle = 2.0 * @math.PI * random.double()
-          (-2.0 * @math.ln(u)).sqrt() * @math.cos(angle)
-        }
-      ]
+  let a = [ for _ in 0..<n => Array::make(n, 0.0) ]
+  for j in 0..<n {
+    for i in 0..<n {
+      let u = 1.0 - random.double()
+      let angle = 2.0 * @math.PI * random.double()
+      a[i][j] = (-2.0 * @math.ln(u)).sqrt() * @math.cos(angle)
     }
-  ]
+  }
   let q = [
     for i in 0..<n => [ for j in 0..<n => if i == j { 1.0 } else { 0.0 } ]
   ]
@@ -99,8 +98,8 @@ fn random_rotation(
 ///|
 /// Generate a recorded instance independently of solver seeds. Shifted
 /// references are sampled in the central 60% of the original box. Rotations
-/// are Gaussian-QR proper orthogonal matrices. Coefficients are reproducible
-/// with this implementation but do not use Rust's seed-expansion scheme.
+/// are Gaussian-QR proper orthogonal matrices. The random inputs follow the
+/// Rust benchmark stream; recorded coefficients remain authoritative for replay.
 /// With both switches disabled, no transformation is needed.
 ///
 /// ```mbt check

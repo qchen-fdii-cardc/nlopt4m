@@ -32,6 +32,7 @@ pub(all) enum BenchmarkAlgorithm {
   PatternSearch
   NelderMead
 }
+pub fn BenchmarkAlgorithm::id(Self) -> String
 
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct HistoryEntry {
@@ -98,6 +99,18 @@ pub(all) enum Problem {
   SimplexQp
   DiskLinear
 }
+pub fn Problem::group(Self) -> ProblemGroup
+pub fn Problem::id(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ProblemGroup {
+  Smooth
+  Global
+  LeastSquares
+  Application
+  Qp
+  Constrained
+}
 
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct RunRecord {
@@ -142,6 +155,8 @@ pub(all) struct Summary {
   successes : Int32
   errors : Int32
   success_rate : Double
+  scored_recommendations : Int32
+  recommendation_successes : Int32
   ert_evaluations : Double?
   ert_seconds : Double?
 }

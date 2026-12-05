@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/rng"
+
+// Values
+pub fn rust_chacha8(UInt64) -> RustChaCha8
+
+// Errors
+
+// Types and methods
+pub struct RustChaCha8 {
+  key : Array[UInt32]
+  block : Array[UInt32]
+  mut index : Int32
+  mut counter : UInt64
+}
+pub fn RustChaCha8::double(Self) -> Double
+pub fn RustChaCha8::int(Self, limit~ : Int32) -> Int32
+pub fn RustChaCha8::uint64(Self) -> UInt64
+
+// Type aliases
+
+// Traits

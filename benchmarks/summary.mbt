@@ -7,6 +7,8 @@ pub(all) struct Summary {
   successes : Int32
   errors : Int32
   success_rate : Double
+  scored_recommendations : Int32
+  recommendation_successes : Int32
   ert_evaluations : Double?
   ert_seconds : Double?
 }
@@ -22,6 +24,8 @@ pub fn summarize(
   let first = records[0]
   let mut hits = 0
   let mut errors = 0
+  let mut scored = 0
+  let mut recommended_hits = 0
   let mut spent = 0.0
   let mut elapsed = 0.0
   for run in records {
@@ -42,10 +46,19 @@ pub fn summarize(
     if run.error is Some(_) {
       errors += 1
     }
+    if run.recommendation is Some(point) {
+      scored += 1
+      if point.feasible && point.true_value <= run.target_value {
+        recommended_hits += 1
+      }
+    }
     match (run.hit_evaluation, run.hit_seconds) {
       (Some(hit), Some(time)) => {
-        if hit < 1 || hit > run.evaluations ||
-          !time.is_finite() || time < 0.0 || time > run.seconds {
+        if hit < 1 ||
+          hit > run.evaluations ||
+          !time.is_finite() ||
+          time < 0.0 ||
+          time > run.seconds {
           raise BenchmarkError::InvalidInput("invalid target-hit evaluation")
         }
         hits += 1
@@ -56,7 +69,10 @@ pub fn summarize(
         spent += run.evaluations.to_double()
         elapsed += run.seconds
       }
-      _ => raise BenchmarkError::InvalidInput("target-hit time and evaluation disagree")
+      _ =>
+        raise BenchmarkError::InvalidInput(
+          "target-hit time and evaluation disagree",
+        )
     }
   }
   {
@@ -64,11 +80,17 @@ pub fn summarize(
     successes: hits,
     errors,
     success_rate: hits.to_double() / records.length().to_double(),
+    scored_recommendations: scored,
+    recommendation_successes: recommended_hits,
     ert_evaluations: if hits == 0 {
       None
     } else {
       Some(spent / hits.to_double())
     },
-    ert_seconds: if hits == 0 { None } else { Some(elapsed / hits.to_double()) },
+    ert_seconds: if hits == 0 {
+      None
+    } else {
+      Some(elapsed / hits.to_double())
+    },
   }
 }

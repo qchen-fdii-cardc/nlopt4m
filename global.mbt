@@ -15,6 +15,31 @@ pub(all) struct GlobalSolution {
 }
 
 ///|
+priv enum PopulationRandom {
+  Moon(@random.Rand)
+  Rust(@rng.RustChaCha8)
+}
+
+///|
+fn PopulationRandom::double(self : PopulationRandom) -> Double {
+  match self {
+    Moon(random) => random.double()
+    Rust(random) => random.double()
+  }
+}
+
+///|
+fn PopulationRandom::int(
+  self : PopulationRandom,
+  limit~ : Int32,
+) -> Int32 {
+  match self {
+    Moon(random) => random.int(limit~)
+    Rust(random) => random.int(limit~)
+  }
+}
+
+///|
 fn population_diversity(
   population : ArrayView[Array[Double]],
   widths : ArrayView[Double],
@@ -59,7 +84,7 @@ fn global_result(
 
 ///|
 fn sample_population(
-  random : @random.Rand,
+  random : PopulationRandom,
   lower : ArrayView[Double],
   upper : ArrayView[Double],
   widths : ArrayView[Double],
@@ -95,14 +120,18 @@ fn sample_population(
 }
 
 ///|
-fn population_rng(seed : UInt64) -> @random.Rand {
-  let bytes = seed.to_le_bytes() + Bytes::make(24, b'\x00')
-  @random.Rand::chacha8(seed=bytes)
+fn population_rng(seed : UInt64, rust_compatible : Bool) -> PopulationRandom {
+  if rust_compatible {
+    Rust(@rng.rust_chacha8(seed))
+  } else {
+    let bytes = seed.to_le_bytes() + Bytes::make(24, b'\x00')
+    Moon(@random.Rand::chacha8(seed=bytes))
+  }
 }
 
 ///|
 fn random_donors(
-  random : @random.Rand,
+  random : PopulationRandom,
   size : Int32,
   target : Int32,
 ) -> (Int32, Int32, Int32) {
@@ -129,7 +158,8 @@ fn random_donors(
 ///
 /// The returned best point includes partial initialization and generations;
 /// reaching a target does not certify a global optimum. The seed initializes
-/// MoonBit's ChaCha8 generator, not the Rust crate's seed-expansion scheme.
+/// MoonBit's ChaCha8 generator by default. Set `rust_compatible_rng=true` to
+/// use the Rust crate's seed expansion and sampling instead.
 ///
 /// ```mbt check
 /// test {
@@ -154,6 +184,7 @@ pub fn differential_evolution(
   max_evaluations~ : Int32 = 10000,
   weight~ : Double = 0.8,
   crossover~ : Double = 0.9,
+  rust_compatible_rng~ : Bool = false,
   initial_population? : Array[Array[Double]],
   target_value? : Double,
 ) -> GlobalSolution raise {
@@ -168,7 +199,7 @@ pub fn differential_evolution(
     raise OptimizeError::InvalidInput("invalid differential evolution options")
   }
   let (lo, hi, widths) = validate_box(lower, lower, upper)
-  let random = population_rng(seed)
+  let random = population_rng(seed, rust_compatible_rng)
   let mut population = sample_population(
     random,
     lo[:],

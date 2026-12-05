@@ -38,7 +38,22 @@ pub fn equality_constrained_quadratic(
   equalities : ArrayView[Array[Double]],
   equality_rhs : ArrayView[Double],
 ) -> QuadraticSolution raise OptimizeError {
-  validate_quadratic(hessian, linear, equalities, equality_rhs)
+  equality_quadratic_inner(
+    hessian, linear, equalities, equality_rhs, allow_indefinite=false,
+  )
+}
+
+///|
+fn equality_quadratic_inner(
+  hessian : ArrayView[Array[Double]],
+  linear : ArrayView[Double],
+  equalities : ArrayView[Array[Double]],
+  equality_rhs : ArrayView[Double],
+  allow_indefinite~ : Bool,
+) -> QuadraticSolution raise OptimizeError {
+  validate_quadratic(
+    hessian, linear, equalities, equality_rhs, allow_indefinite~,
+  )
   let n = linear.length()
   let m = equality_rhs.length()
   let scales = equalities.map(row => {
@@ -139,6 +154,7 @@ fn validate_quadratic(
   linear : ArrayView[Double],
   equalities : ArrayView[Array[Double]],
   equality_rhs : ArrayView[Double],
+  allow_indefinite~ : Bool = false,
 ) -> Unit raise OptimizeError {
   let n = linear.length()
   let m = equality_rhs.length()
@@ -179,7 +195,7 @@ fn validate_quadratic(
     }
   }
   let tolerance = 1.0e-10 * hessian_scale
-  if eigenvalues.any(value => value < -tolerance) {
+  if !allow_indefinite && eigenvalues.any(value => value < -tolerance) {
     raise OptimizeError::InvalidInput("Hessian must be positive semidefinite")
   }
 }

@@ -1,4 +1,55 @@
 ///|
+fn validate_arguments(
+  args : ArrayView[String],
+) -> Unit raise @benchmarks.BenchmarkError {
+  let mut i = 0
+  let mut started = false
+  while i < args.length() {
+    let arg = args[i]
+    if !started && !arg.has_prefix("--") {
+      i += 1
+      continue
+    }
+    started = true
+    match arg {
+      "--catalog" | "--summary" | "--csv" | "--upstream-records" => i += 1
+      "--shift" | "--rotate" => {
+        i += 1
+        if i < args.length() && !args[i].has_prefix("--") {
+          if args[i] != "on" && args[i] != "off" {
+            raise @benchmarks.BenchmarkError::InvalidInput(
+              "switch \{arg} must be on or off",
+            )
+          }
+          i += 1
+        }
+      }
+      "--suite"
+      | "--problem"
+      | "--algorithms"
+      | "--seeds"
+      | "--dimension"
+      | "--budget-per-dimension"
+      | "--instance-seed"
+      | "--noise"
+      | "--noise-level"
+      | "--noise-seed" => {
+        if i + 1 >= args.length() || args[i + 1].has_prefix("--") {
+          raise @benchmarks.BenchmarkError::InvalidInput(
+            "option \{arg} requires a value",
+          )
+        }
+        i += 2
+      }
+      _ =>
+        raise @benchmarks.BenchmarkError::InvalidInput(
+          "unknown argument \{arg}",
+        )
+    }
+  }
+}
+
+///|
 fn option_value(args : ArrayView[String], name : String) -> String? raise {
   let mut result = None
   for i in 0..<args.length() {

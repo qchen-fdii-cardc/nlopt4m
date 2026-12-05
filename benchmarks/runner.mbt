@@ -85,8 +85,8 @@ fn sample_start(state : Ref[UInt64]) -> Double {
 
 ///|
 /// Run one seeded benchmark from the catalog, with monotonic elapsed times.
-/// The initial point uses SplitMix64 as in nlopt4r. Global solver streams use
-/// MoonBit's seed expansion and therefore do not match Rust bit-for-bit.
+/// The initial point uses SplitMix64 as in nlopt4r. Global solvers use
+/// Rust-compatible seed expansion and sampling.
 /// Evaluations outside the benchmark box are not counted as feasible hits.
 /// A supplied transformation is validated and copied into the run record;
 /// nonlinear feasibility is evaluated in base coordinates.
@@ -191,7 +191,9 @@ pub fn run(
     }
     let seconds = @bench.monotonic_clock_end(started) / 1.0e6
     if !seconds.is_finite() || seconds < 0.0 {
-      raise @nlopt4m.OptimizeError::NumericalFailure("invalid benchmark elapsed time")
+      raise @nlopt4m.OptimizeError::NumericalFailure(
+        "invalid benchmark elapsed time",
+      )
     }
     let is_feasible = x.all(coordinate => coordinate >= lo && coordinate <= hi) &&
       feasible(problem, base[:])
@@ -286,6 +288,7 @@ pub fn run(
           max_evaluations=budget,
           max_generations=budget,
           target_value?=solver_target,
+          rust_compatible_rng=true,
         )
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
       }
@@ -298,6 +301,7 @@ pub fn run(
           max_evaluations=budget,
           max_generations=budget,
           target_value?=solver_target,
+          rust_compatible_rng=true,
         )
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
       }

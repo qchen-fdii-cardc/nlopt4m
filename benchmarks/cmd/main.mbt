@@ -9,7 +9,15 @@ fn select_problems(full_catalog : Bool) -> Array[@benchmarks.Problem] {
 ///|
 fn main raise {
   let args = @env.args()
+  validate_arguments(args[:])
   let summary_only = args.contains("--summary")
+  let csv = args.contains("--csv")
+  let upstream = args.contains("--upstream-records")
+  if (csv || upstream) && summary_only {
+    raise @benchmarks.BenchmarkError::InvalidInput(
+      "--csv and --upstream-records cannot be combined with --summary",
+    )
+  }
   let problems = selected_problems(args[:])
   let shift = switch_value(args[:], "--shift")
   let rotate = switch_value(args[:], "--rotate")
@@ -29,10 +37,22 @@ fn main raise {
     None => 0UL
   }
   if dimension < 1 || dimension > 128 || budget < 1 {
-    raise @benchmarks.BenchmarkError::InvalidInput("invalid dimension or evaluation budget")
+    raise @benchmarks.BenchmarkError::InvalidInput(
+      "invalid dimension or evaluation budget",
+    )
   }
+  if csv {
+    println(csv_header)
+  }
+  let mut errors = 0
   for problem in problems {
-    let instance = @benchmarks.transformation(problem, instance_seed, dimension~, shift~, rotate~)
+    let instance = @benchmarks.transformation(
+      problem,
+      instance_seed,
+      dimension~,
+      shift~,
+      rotate~,
+    )
     for algorithm in algorithms {
       let records = []
       for seed in seeds {
@@ -45,9 +65,21 @@ fn main raise {
           transformation?=instance,
           noise?,
         )
+        if record.error is Some(_) {
+          errors += 1
+        }
         records.push(record)
         if !summary_only {
-          println(@json.ToJson::to_json(record).stringify())
+          let json = if upstream {
+            upstream_record(record)
+          } else {
+            @json.to_json(record)
+          }
+          if csv {
+            println(csv_record(record, json))
+          } else {
+            println(json.stringify())
+          }
         }
       }
       if summary_only {
@@ -64,5 +96,10 @@ fn main raise {
         println(output.stringify())
       }
     }
+  }
+  if errors > 0 {
+    raise @benchmarks.BenchmarkError::NumericalFailure(
+      "\{errors} benchmark runs failed; completed records were emitted",
+    )
   }
 }

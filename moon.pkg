@@ -1,5 +1,6 @@
 import {
   "qchen-fdii-cardc/nlopt4m/internal/linalg",
+  "qchen-fdii-cardc/nlopt4m/internal/rng",
   "moonbitlang/core/random",
 }
 

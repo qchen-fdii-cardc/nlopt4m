@@ -38,7 +38,7 @@ pub(all) struct ObservedPoint {
 ///|
 priv struct NoiseSampler {
   options : NoiseOptions
-  random : @random.Rand
+  random : @rng.RustChaCha8
   mut draws : Int32
 }
 

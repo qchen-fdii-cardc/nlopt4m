@@ -1,7 +1,7 @@
 import {
   "qchen-fdii-cardc/nlopt4m",
+  "qchen-fdii-cardc/nlopt4m/internal/rng",
   "moonbitlang/core/math",
-  "moonbitlang/core/random",
   "moonbitlang/core/bench",
 }
 

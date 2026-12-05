@@ -6,7 +6,8 @@
 /// use the same best point from the previous generation.
 ///
 /// The returned best point includes partial initialization and generations;
-/// reaching a target does not certify a global optimum.
+/// reaching a target does not certify a global optimum. Set
+/// `rust_compatible_rng=true` for Rust-compatible random sampling.
 ///
 /// ```mbt check
 /// test {
@@ -33,6 +34,7 @@ pub fn particle_swarm(
   cognitive~ : Double = 1.5,
   social~ : Double = 1.5,
   velocity_limit~ : Double = 0.2,
+  rust_compatible_rng~ : Bool = false,
   initial_population? : Array[Array[Double]],
   target_value? : Double,
 ) -> GlobalSolution raise {
@@ -51,7 +53,7 @@ pub fn particle_swarm(
     raise OptimizeError::InvalidInput("invalid particle swarm options")
   }
   let (lo, hi, widths) = validate_box(lower, lower, upper)
-  let random = population_rng(seed)
+  let random = population_rng(seed, rust_compatible_rng)
   let mut population = sample_population(
     random,
     lo[:],

@@ -8,9 +8,11 @@ import {
 // Values
 pub fn augmented_lagrangian((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, initial_penalty? : Double) -> ConstrainedSolution raise
 
-pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
+pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, rust_compatible_rng? : Bool, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
 
 pub fn equality_constrained_quadratic(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double]) -> QuadraticSolution raise OptimizeError
+
+pub fn equality_newton((ArrayView[Double]) -> ConstrainedEvaluation raise, (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], algorithm? : EqualityNewtonMethod, gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> ConstrainedSolution raise
 
 pub fn levenberg_marquardt((ArrayView[Double]) -> (Array[Double], Array[Array[Double]]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_damping? : Double, minimum_damping? : Double, acceptance_ratio? : Double, max_damping_trials? : Int32) -> Solution raise
 
@@ -22,7 +24,7 @@ pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], Array
 
 pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : LineSearch) -> NewtonCgSolution raise
 
-pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, inertia? : Double, cognitive? : Double, social? : Double, velocity_limit? : Double, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
+pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, inertia? : Double, cognitive? : Double, social? : Double, velocity_limit? : Double, rust_compatible_rng? : Bool, initial_population? : Array[Array[Double]], target_value? : Double) -> GlobalSolution raise
 
 pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
@@ -84,6 +86,12 @@ pub(all) struct Constraints {
   inequalities : Array[Double]
   equality_jacobian : Array[Array[Double]]
   inequality_jacobian : Array[Array[Double]]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EqualityNewtonMethod {
+  NewtonLagrange
+  LagrangeSqp
 }
 
 #derive(@debug.Debug)

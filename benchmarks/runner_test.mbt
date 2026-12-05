@@ -25,6 +25,36 @@ test "benchmark runs are reproducible and obey strict budgets" {
 }
 
 ///|
+test "population benchmark traces match upstream seeded runs" {
+  let de = @benchmarks.run(
+    Sphere,
+    DifferentialEvolution,
+    42UL,
+    dimension=2,
+    budget_per_dimension=30,
+  )
+  let pso = @benchmarks.run(
+    Sphere,
+    ParticleSwarm,
+    42UL,
+    dimension=2,
+    budget_per_dimension=30,
+  )
+  assert_eq(de.evaluations, 60)
+  assert_eq(pso.evaluations, 60)
+  assert_eq(
+    de.history.map(entry => entry.evaluation),
+    [1, 2, 27, 38, 46, 56],
+  )
+  assert_eq(
+    pso.history.map(entry => entry.evaluation),
+    [1, 2, 27, 38, 45, 55],
+  )
+  assert_true((de.best_value.unwrap() - 0.26118823250046513).abs() < 1.0e-12)
+  assert_true((pso.best_value.unwrap() - 0.636597970506132).abs() < 1.0e-12)
+}
+
+///|
 test "ERT charges failures and represents no successes as absent" {
   let a = @benchmarks.RunRecord::{
     problem: Sphere,
@@ -53,10 +83,19 @@ test "ERT charges failures and represents no successes as absent" {
     termination: "GradientTolerance",
     error: None,
   }
-  let b = { ..a, seed: 2UL, evaluations: 100, hit_evaluation: None, hit_seconds: None, seconds: 1.0, }
+  let b = {
+    ..a,
+    seed: 2UL,
+    evaluations: 100,
+    hit_evaluation: None,
+    hit_seconds: None,
+    seconds: 1.0,
+  }
   let summary = @benchmarks.summarize([a, b])
   assert_eq(summary.runs, 2)
   assert_eq(summary.successes, 1)
+  assert_eq(summary.scored_recommendations, 0)
+  assert_eq(summary.recommendation_successes, 0)
   assert_eq(summary.success_rate, 0.5)
   assert_eq(summary.ert_evaluations, Some(110.0))
   assert_true((summary.ert_seconds.unwrap() - 1.1).abs() < 1.0e-12)
@@ -195,6 +234,26 @@ test "noisy runs count draws, retain latent targets, and score recommendations" 
   let recommendation = a.recommendation.unwrap()
   assert_eq(a.validation_evaluations, 1)
   assert_true(recommendation.feasible)
+  let successful = {
+    ..a,
+    recommendation: Some({
+      ..recommendation,
+      true_value: a.target_value,
+      feasible: true,
+    }),
+  }
+  let infeasible = {
+    ..successful,
+    recommendation: Some({
+      ..recommendation,
+      true_value: a.target_value,
+      feasible: false,
+    }),
+  }
+  let missing = { ..a, recommendation: None, }
+  let summary = @benchmarks.summarize([successful, infeasible, missing])
+  assert_eq(summary.scored_recommendations, 2)
+  assert_eq(summary.recommendation_successes, 1)
   assert_true(
     (recommendation.true_value - recommendation.x[0] * recommendation.x[0]).abs() <
     1.0e-12,

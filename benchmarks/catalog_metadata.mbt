@@ -55,8 +55,21 @@ pub(all) enum ProblemGroup {
 ///|
 pub fn Problem::group(self : Problem) -> ProblemGroup {
   match self {
-    Himmelblau | Rastrigin | Ackley | Griewank | Levy | Easom | Qing | Alpine | Schwefel222 => Global
-    Beale | PowellSingular | LinearFit | ExponentialFit | LogisticFit | GaussianFit => LeastSquares
+    Himmelblau
+    | Rastrigin
+    | Ackley
+    | Griewank
+    | Levy
+    | Easom
+    | Qing
+    | Alpine
+    | Schwefel222 => Global
+    Beale
+    | PowellSingular
+    | LinearFit
+    | ExponentialFit
+    | LogisticFit
+    | GaussianFit => LeastSquares
     RidgeRegression | PoissonLikelihood | SpringChain => Application
     CoupledQp => Qp
     SimplexQp | DiskLinear => Constrained
