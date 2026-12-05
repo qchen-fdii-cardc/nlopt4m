@@ -10,6 +10,9 @@ test "benchmark selection supports suites, algorithms, and seed ranges" {
     @benchmarks.Lbfgs,
     @benchmarks.DifferentialEvolution,
   ])
+  assert_eq(selected_algorithms(["--algorithms", "external-pattern"]), [
+    @benchmarks.ExternalPattern,
+  ])
   assert_eq(selected_seeds(["--seeds", "4..7"]), [4UL, 5UL, 6UL])
   assert_true(switch_value(["--shift", "on"], "--shift"))
   assert_false(switch_value(["--shift", "off"], "--shift"))

@@ -87,5 +87,6 @@ pub fn BenchmarkAlgorithm::id(self : BenchmarkAlgorithm) -> String {
     ParticleSwarm => "pso"
     PatternSearch => "pattern-search"
     NelderMead => "nelder-mead"
+    ExternalPattern => "external-pattern"
   }
 }

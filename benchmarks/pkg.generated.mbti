@@ -9,9 +9,17 @@ import {
 // Values
 pub fn catalog() -> Array[Problem]
 
+pub fn read_upstream_csv(StringView) -> Array[ImportedRun] raise BenchmarkError
+
+pub fn read_upstream_jsonl(StringView) -> Array[ImportedRun] raise BenchmarkError
+
 pub fn run(Problem, BenchmarkAlgorithm, UInt64, dimension? : Int32, budget_per_dimension? : Int32, transformation? : Transformation, noise? : NoiseOptions, reference_start? : Bool) -> RunRecord raise BenchmarkError
 
 pub fn summarize(ArrayView[RunRecord]) -> Summary raise BenchmarkError
+
+pub fn summarize_grouped(ArrayView[RunRecord]) -> Array[SummaryGroup] raise BenchmarkError
+
+pub fn summarize_imported(ArrayView[ImportedRun]) -> Array[ImportedSummary] raise BenchmarkError
 
 pub fn transformation(Problem, UInt64, dimension? : Int32, shift? : Bool, rotate? : Bool) -> Transformation? raise BenchmarkError
 
@@ -31,8 +39,20 @@ pub(all) enum BenchmarkAlgorithm {
   ParticleSwarm
   PatternSearch
   NelderMead
+  ExternalPattern
 }
 pub fn BenchmarkAlgorithm::id(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct BenchmarkEnvironment {
+  os : String
+  architecture : String
+  cpu : String
+  rustc : String
+  package_version : String
+  profile : String
+  revision : String
+}
 
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct HistoryEntry {
@@ -40,6 +60,21 @@ pub(all) struct HistoryEntry {
   seconds : Double
   best_value : Double
 }
+
+#derive(@debug.Debug)
+pub(all) struct ImportedRun {
+  record : RunRecord
+  schema_version : Int32
+  group : String
+  environment : BenchmarkEnvironment
+}
+
+#derive(@debug.Debug)
+pub(all) struct ImportedSummary {
+  representative : ImportedRun
+  summary : Summary
+}
+pub fn ImportedSummary::to_upstream_json(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum NoiseDistribution {
@@ -160,6 +195,12 @@ pub(all) struct Summary {
   recommendation_successes : Int32
   ert_evaluations : Double?
   ert_seconds : Double?
+}
+
+#derive(@debug.Debug)
+pub(all) struct SummaryGroup {
+  representative : RunRecord
+  summary : Summary
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)

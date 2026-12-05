@@ -57,3 +57,79 @@ test "trust-region CG counts rejected trials and checks Hessian products" {
     _ => fail("expected malformed Hessian-vector result")
   }
 }
+
+///|
+test "standalone Steihaug reports model and termination" {
+  let interior = @nlopt4m.steihaug([2.0], 10.0, v => [2.0 * v[0]])
+  assert_eq(interior.step, [-1.0])
+  assert_eq(interior.value, -1.0)
+  assert_true(interior.termination is ResidualTolerance)
+  assert_eq(interior.iterations, 1)
+  assert_eq(interior.hessian_products, 1)
+  let boundary = @nlopt4m.steihaug([2.0], 0.5, v => [2.0 * v[0]])
+  assert_eq(boundary.step, [-0.5])
+  assert_eq(boundary.value, -0.75)
+  assert_true(boundary.termination is Boundary)
+  assert_eq(boundary.hessian_products, 1)
+  let negative = @nlopt4m.steihaug([1.0], 2.0, v => [-v[0]])
+  assert_eq(negative.step, [-2.0])
+  assert_eq(negative.value, -4.0)
+  assert_true(negative.termination is NegativeCurvature)
+  assert_eq(negative.hessian_products, 1)
+  let capped = @nlopt4m.steihaug(
+    [1.0, 1.0],
+    10.0,
+    v => [v[0], 4.0 * v[1]],
+    max_iterations=1,
+  )
+  assert_true(capped.termination is MaxIterations)
+  assert_eq(capped.iterations, 1)
+  assert_eq(capped.hessian_products, 1)
+  assert_true((capped.value - -0.4).abs() < 1.0e-12)
+  let calls = Ref(0)
+  let delayed_negative = @nlopt4m.steihaug([1.0, 0.1], 3.0, v => {
+    calls.val += 1
+    [v[0], -v[1]]
+  })
+  assert_true(delayed_negative.termination is NegativeCurvature)
+  assert_eq(delayed_negative.iterations, 2)
+  assert_eq(calls.val, 2)
+  assert_eq(delayed_negative.hessian_products, calls.val)
+  let x = delayed_negative.step
+  let explicit_model = x[0] + 0.1 * x[1] + 0.5 * (x[0] * x[0] - x[1] * x[1])
+  assert_true((delayed_negative.value - explicit_model).abs() < 1.0e-12)
+  assert_true((x[0] * x[0] + x[1] * x[1] - 9.0).abs() < 1.0e-12)
+  let flat = @nlopt4m.steihaug([1.0], 1.0e200, _ => [0.0])
+  assert_eq(flat.value, -1.0e200)
+  assert_eq(flat.hessian_products, 1)
+}
+
+///|
+test "standalone Steihaug validates inputs and zero-gradient work" {
+  let calls = Ref(0)
+  let zero = @nlopt4m.steihaug([0.0], 1.0, v => {
+    calls.val += 1
+    [v[0]]
+  })
+  assert_true(zero.termination is ResidualTolerance)
+  assert_eq(zero.hessian_products, 0)
+  assert_eq(calls.val, 0)
+  try @nlopt4m.steihaug([1.0], 1.0, _ => []) catch {
+    @nlopt4m.OptimizeError::InvalidEvaluation(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected malformed Hessian product")
+  }
+  try
+    @nlopt4m.steihaug([1.0], 0.0, _ => {
+      calls.val += 1
+      [1.0]
+    })
+  catch {
+    @nlopt4m.OptimizeError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected invalid radius")
+  }
+  assert_eq(calls.val, 0)
+}

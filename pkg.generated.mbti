@@ -6,9 +6,13 @@ import {
 }
 
 // Values
+pub fn armijo(Double, ArrayView[Double], ArrayView[Double], (Double) -> Double raise, initial_step? : Double, contraction? : Double, sufficient_decrease? : Double, max_evaluations? : Int32) -> ArmijoStep raise
+
 pub fn augmented_lagrangian((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, initial_penalty? : Double, step_tolerance? : Tolerance, value_tolerance? : Tolerance) -> ConstrainedSolution raise
 
 pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, rust_compatible_rng? : Bool, initial_population? : Array[Array[Double]], target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
+
+pub fn directional_difference(EvaluationContext, ArrayView[Double], ArrayView[Double], Double) -> Double raise
 
 pub fn equality_constrained_quadratic(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double]) -> QuadraticSolution raise OptimizeError
 
@@ -16,7 +20,7 @@ pub fn equality_newton((ArrayView[Double]) -> ConstrainedEvaluation raise, (Arra
 
 pub fn levenberg_marquardt((ArrayView[Double]) -> (Array[Double], Array[Array[Double]]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_damping? : Double, minimum_damping? : Double, acceptance_ratio? : Double, max_damping_trials? : Int32, step_tolerance? : Tolerance, value_tolerance? : Tolerance) -> Solution raise
 
-pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm, line_search? : LineSearch, step_tolerance? : Tolerance, value_tolerance? : Tolerance) -> Solution raise
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm, line_search? : LineSearch, step_tolerance? : Tolerance, value_tolerance? : Tolerance, recover_errors? : Bool) -> Solution raise
 
 pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : ScalarMethod) -> ScalarSolution raise
 
@@ -28,11 +32,17 @@ pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], Ar
 
 pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
-pub fn projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, step_tolerance? : Tolerance, value_tolerance? : Tolerance) -> Solution raise
+pub fn projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, step_tolerance? : Tolerance, value_tolerance? : Tolerance, unit_step_mapping? : Bool, project_initial? : Bool) -> Solution raise
+
+pub fn projected_gradient_norm(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> Double raise OptimizeError
 
 pub fn quadratic_minimize(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> QuadraticSolution raise OptimizeError
 
+pub fn solve_dense(ArrayView[Array[Double]], ArrayView[Double]) -> Array[Double] raise OptimizeError
+
 pub fn sqp_with_restoration((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_subproblem_iterations? : Int32, max_subproblem_evaluations? : Int32, max_restoration_iterations? : Int32, restoration_damping? : Double, restoration_reduction? : Double, step_tolerance? : Tolerance, value_tolerance? : Tolerance) -> SqpSolution raise
+
+pub fn steihaug(ArrayView[Double], Double, (ArrayView[Double]) -> Array[Double] raise, relative_tolerance? : Double, max_iterations? : Int32) -> SteihaugStep raise
 
 pub fn strong_wolfe(Double, ArrayView[Double], ArrayView[Double], (Double) -> (Double, Array[Double]) raise, sufficient_decrease? : Double, curvature? : Double, initial_step? : Double, maximum_step? : Double, max_evaluations? : Int32) -> WolfeStep raise
 
@@ -46,6 +56,12 @@ pub fn trust_region_subproblem(ArrayView[Double], ArrayView[Array[Double]], Doub
 #derive(@debug.Debug)
 pub(all) suberror EvaluationContextError {
   SearchStopped(SearchTermination)
+  SearchFailure(source~ : Error, last_point~ : EvaluatedPoint, evaluations~ : Int32, gradient_evaluations~ : Int32)
+}
+
+#derive(@debug.Debug)
+pub(all) suberror LocalSearchFailure {
+  Failed(source~ : Error, checkpoint~ : LocalCheckpoint, evaluations~ : Int32)
 }
 
 #derive(@debug.Debug)
@@ -67,6 +83,13 @@ pub(all) enum Algorithm {
   Dfp
   Sr1
   Broyden(Double)
+}
+
+#derive(@debug.Debug)
+pub(all) struct ArmijoStep {
+  alpha : Double
+  value : Double
+  evaluations : Int32
 }
 
 #derive(@debug.Debug)
@@ -106,19 +129,25 @@ pub(all) struct EvaluatedPoint {
 }
 
 pub struct EvaluationContext {
-  objective : (ArrayView[Double]) -> Double raise
+  objective : (ArrayView[Double], Bool) -> (Double, Array[Double]?) raise
+  has_gradient : Bool
   dimension : Int32
   max_evaluations : Int32
   target_value : Double?
   observer : ((SearchEvent) -> SearchControl raise)?
   mut evaluations : Int32
+  mut gradient_evaluations : Int32
   mut best : EvaluatedPoint?
   mut cancelled : Bool
 }
 pub fn EvaluationContext::best(Self) -> EvaluatedPoint?
 pub fn EvaluationContext::evaluate(Self, ArrayView[Double]) -> Double raise
+pub fn EvaluationContext::evaluate_with_gradient(Self, ArrayView[Double]) -> (Double, Array[Double]) raise
 pub fn EvaluationContext::evaluations(Self) -> Int32
+pub fn EvaluationContext::failure(Self, Error) -> Error
+pub fn EvaluationContext::gradient_evaluations(Self) -> Int32
 pub fn EvaluationContext::new((ArrayView[Double]) -> Double raise, Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> Self raise OptimizeError
+pub fn EvaluationContext::new_with_gradient((ArrayView[Double], Bool) -> (Double, Array[Double]?) raise, Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> Self raise OptimizeError
 pub fn EvaluationContext::stop_reason(Self) -> SearchTermination?
 
 #derive(@debug.Debug)
@@ -136,6 +165,14 @@ pub(all) struct GlobalSolution {
 pub(all) enum LineSearch {
   Armijo
   StrongWolfe
+}
+
+#derive(@debug.Debug)
+pub(all) struct LocalCheckpoint {
+  x : Array[Double]
+  value : Double
+  gradient_norm : Double
+  iterations : Int32
 }
 
 #derive(@debug.Debug)
@@ -232,6 +269,23 @@ pub(all) struct SqpSolution {
   constrained : ConstrainedSolution
   restoration : Array[RestorationEvent]
   subproblem_evaluations : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct SteihaugStep {
+  step : Array[Double]
+  value : Double
+  iterations : Int32
+  hessian_products : Int32
+  termination : SteihaugTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SteihaugTermination {
+  ResidualTolerance
+  Boundary
+  NegativeCurvature
+  MaxIterations
 }
 
 #derive(Eq, @debug.Debug)

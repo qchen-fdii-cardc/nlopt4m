@@ -85,21 +85,25 @@ fn main raise {
         }
       }
       if summary_only {
-        let summary = @benchmarks.summarize(records[:])
-        let output : Json = if upstream {
-          upstream_summary(records[0], summary)
-        } else {
-          {
-            "problem": @json.ToJson::to_json(problem),
-            "algorithm": @json.ToJson::to_json(algorithm),
-            "dimension": @json.ToJson::to_json(records[0].dimension),
-            "budget": @json.ToJson::to_json(records[0].budget),
-            "transformation": @json.ToJson::to_json(instance),
-            "noise": @json.ToJson::to_json(noise),
-            "summary": @json.ToJson::to_json(summary),
+        for group in @benchmarks.summarize_grouped(records[:]) {
+          let record = group.representative
+          let output : Json = if upstream {
+            upstream_summary(record, group.summary)
+          } else {
+            {
+              "problem": @json.to_json(record.problem),
+              "algorithm": @json.to_json(record.algorithm),
+              "dimension": @json.to_json(record.dimension),
+              "budget": @json.to_json(record.budget),
+              "derivative_mode": @json.to_json(record.derivative_mode),
+              "initialization": @json.to_json(record.initialization),
+              "transformation": @json.to_json(record.transformation),
+              "noise": @json.to_json(record.noise),
+              "summary": @json.to_json(group.summary),
+            }
           }
+          println(output.stringify())
         }
-        println(output.stringify())
       }
     }
   }

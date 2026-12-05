@@ -14,6 +14,107 @@ pub(all) struct Summary {
 }
 
 ///|
+/// A summary together with one run identifying its configuration.
+#derive(Debug)
+pub(all) struct SummaryGroup {
+  representative : RunRecord
+  summary : Summary
+}
+
+///|
+fn same_float_array(a : ArrayView[Double], b : ArrayView[Double]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for i in 0..<a.length() {
+    if a[i].reinterpret_as_uint64() != b[i].reinterpret_as_uint64() {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn same_transformation(a : Transformation?, b : Transformation?) -> Bool {
+  match (a, b) {
+    (None, None) => true
+    (Some(a), Some(b)) => {
+      if a.version != b.version ||
+        a.seed != b.seed ||
+        a.shift_enabled != b.shift_enabled ||
+        a.rotation_enabled != b.rotation_enabled ||
+        !same_float_array(a.shift[:], b.shift[:]) ||
+        a.rotation.length() != b.rotation.length() {
+        return false
+      }
+      for i in 0..<a.rotation.length() {
+        if !same_float_array(a.rotation[i][:], b.rotation[i][:]) {
+          return false
+        }
+      }
+      true
+    }
+    _ => false
+  }
+}
+
+///|
+fn same_noise(a : NoiseOptions?, b : NoiseOptions?) -> Bool {
+  match (a, b) {
+    (None, None) => true
+    (Some(a), Some(b)) =>
+      a.distribution == b.distribution &&
+      a.seed == b.seed &&
+      a.standard_deviation.reinterpret_as_uint64() ==
+      b.standard_deviation.reinterpret_as_uint64()
+    _ => false
+  }
+}
+
+///|
+fn comparable_runs(a : RunRecord, b : RunRecord) -> Bool {
+  a.problem == b.problem &&
+  a.algorithm == b.algorithm &&
+  a.dimension == b.dimension &&
+  a.budget == b.budget &&
+  a.target_value.reinterpret_as_uint64() ==
+  b.target_value.reinterpret_as_uint64() &&
+  a.derivative_mode == b.derivative_mode &&
+  a.initialization == b.initialization &&
+  same_transformation(a.transformation, b.transformation) &&
+  same_noise(a.noise, b.noise)
+}
+
+///|
+/// Group runs by configuration and summarize each group in first-seen order.
+/// Different initialization streams are kept separate even though the
+/// upstream record schema does not record that distinction.
+pub fn summarize_grouped(
+  records : ArrayView[RunRecord],
+) -> Array[SummaryGroup] raise BenchmarkError {
+  let groups : Array[Array[RunRecord]] = []
+  for run in records {
+    let mut group_index = -1
+    for i in 0..<groups.length() {
+      if comparable_runs(groups[i][0], run) {
+        group_index = i
+        break
+      }
+    }
+    if group_index < 0 {
+      groups.push([run])
+    } else {
+      groups[group_index].push(run)
+    }
+  }
+  let result : Array[SummaryGroup] = []
+  for group in groups {
+    result.push({ representative: group[0], summary: summarize(group[:]), })
+  }
+  result
+}
+
+///|
 /// Summarize comparable runs of the same problem, algorithm and budget.
 pub fn summarize(
   records : ArrayView[RunRecord],
@@ -29,15 +130,10 @@ pub fn summarize(
   let mut spent = 0.0
   let mut elapsed = 0.0
   for run in records {
-    if run.problem != first.problem ||
-      run.algorithm != first.algorithm ||
-      run.dimension != first.dimension ||
-      run.budget != first.budget ||
-      run.target_value != first.target_value ||
-      run.derivative_mode != first.derivative_mode ||
-      run.initialization != first.initialization ||
-      run.transformation != first.transformation ||
-      run.noise != first.noise ||
+    if !comparable_runs(run, first) ||
+      run.dimension < 1 ||
+      run.budget < 1 ||
+      !run.target_value.is_finite() ||
       run.evaluations < 0 ||
       (run.evaluations == 0 && run.error is None) ||
       run.evaluations > run.budget ||

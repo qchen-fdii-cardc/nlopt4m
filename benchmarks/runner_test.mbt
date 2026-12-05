@@ -79,6 +79,37 @@ test "native reference initialization uses the Rust ChaCha8 stream" {
 }
 
 ///|
+test "external-pattern uses the deterministic midpoint and strict budget" {
+  let a = @benchmarks.run(Booth, ExternalPattern, 0UL, budget_per_dimension=100)
+  let b = @benchmarks.run(Booth, ExternalPattern, 9UL, budget_per_dimension=100)
+  assert_true(a.error is None)
+  assert_true(b.error is None)
+  assert_eq(a.initialization, "midpoint")
+  assert_eq(a.derivative_mode, "value-only")
+  assert_eq(a.best_x, b.best_x)
+  assert_eq(a.best_value, b.best_value)
+  assert_eq(a.evaluations, b.evaluations)
+  assert_eq(a.hit_evaluation, b.hit_evaluation)
+  assert_eq(a.evaluations, 103)
+  assert_eq(a.hit_evaluation, Some(103))
+  assert_eq(a.best_x, Some([0.999755859375, 3.00048828125]))
+  assert_eq(a.best_value, Some(5.364418029785156e-7))
+  assert_eq(a.history.length(), b.history.length())
+  for i in 0..<a.history.length() {
+    assert_eq(a.history[i].evaluation, b.history[i].evaluation)
+    assert_eq(a.history[i].best_value, b.history[i].best_value)
+  }
+  let limited = @benchmarks.run(
+    Booth,
+    ExternalPattern,
+    0UL,
+    budget_per_dimension=1,
+  )
+  assert_eq(limited.evaluations, 2)
+  assert_eq(limited.termination, "MaxEvaluations")
+}
+
+///|
 test "ERT charges failures and represents no successes as absent" {
   let a = @benchmarks.RunRecord::{
     problem: Sphere,
@@ -125,6 +156,23 @@ test "ERT charges failures and represents no successes as absent" {
   assert_eq(summary.ert_evaluations, Some(110.0))
   assert_true((summary.ert_seconds.unwrap() - 1.1).abs() < 1.0e-12)
   assert_true(@benchmarks.summarize([b]).ert_evaluations is None)
+  let different_mode = {
+    ..a,
+    derivative_mode: "value-only",
+    gradient_calls: 0,
+  }
+  let groups = @benchmarks.summarize_grouped([a, different_mode, b])
+  assert_eq(groups.length(), 2)
+  assert_eq(groups[0].summary.runs, 2)
+  assert_eq(groups[0].summary.ert_evaluations, Some(110.0))
+  assert_eq(groups[1].representative.derivative_mode, "value-only")
+  assert_eq(groups[1].summary.runs, 1)
+  let positive_zero = { ..a, target_value: 0.0, }
+  let negative_zero = { ..a, target_value: -0.0, }
+  assert_eq(
+    @benchmarks.summarize_grouped([positive_zero, negative_zero]).length(),
+    2,
+  )
   let early_error = {
     ..b,
     evaluations: 0,
@@ -306,6 +354,19 @@ test "noisy runs count draws, retain latent targets, and score recommendations" 
   assert_eq(finite.evaluations, 2)
   assert_eq(finite.derivative_mode, "counted-central-difference/noisy-values")
   assert_true(finite.recommendation is None)
+  let recovered = @benchmarks.run(
+    Ackley,
+    Bfgs,
+    42UL,
+    dimension=2,
+    budget_per_dimension=4,
+    noise~,
+  )
+  assert_eq(recovered.evaluations, 8)
+  assert_eq(recovered.termination, "MaxEvaluations")
+  assert_true(recovered.error is None)
+  assert_true(recovered.recommendation is Some(_))
+  assert_eq(recovered.validation_evaluations, 1)
   let invalid = { ..noise, standard_deviation: 0.0, }
   try @benchmarks.run(Sphere, Bfgs, 0UL, noise=invalid) catch {
     @benchmarks.BenchmarkError::InvalidInput(_) => ()

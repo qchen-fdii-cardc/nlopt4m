@@ -38,6 +38,23 @@ pub(all) suberror OptimizeError {
 }
 
 ///|
+/// Last completed local iterate retained when a search fails.
+#derive(Debug)
+pub(all) struct LocalCheckpoint {
+  x : Array[Double]
+  value : Double
+  gradient_norm : Double
+  iterations : Int32
+}
+
+///|
+/// An opt-in local-solver failure with its underlying error and checkpoint.
+#derive(Debug)
+pub(all) suberror LocalSearchFailure {
+  Failed(source~ : Error, checkpoint~ : LocalCheckpoint, evaluations~ : Int32)
+}
+
+///|
 fn gradient_norm(gradient : ArrayView[Double]) -> Double {
   let mut scale = 0.0
   for g in gradient {
@@ -89,6 +106,8 @@ fn evaluate(
 /// The returned point is a copy; `initial` is not modified. A budget exit is
 /// not convergence. The method is local and does not handle constraints.
 /// Optional step and objective tolerances report stagnation, not convergence.
+/// With `recover_errors=true`, errors after the first valid evaluation include
+/// the last completed iterate and the number of attempted objective evaluations.
 ///
 /// ```mbt check
 /// test {
@@ -110,6 +129,7 @@ pub fn minimize(
   line_search~ : LineSearch = Armijo,
   step_tolerance? : Tolerance,
   value_tolerance? : Tolerance,
+  recover_errors~ : Bool = false,
 ) -> Solution raise {
   if initial.is_empty() {
     raise OptimizeError::InvalidInput("initial point must not be empty")
@@ -146,148 +166,156 @@ pub fn minimize(
   let mut gradient = initial_gradient
   let mut norm = initial_norm
   let mut iterations = 0
-  let mut evaluations = 1
+  let evaluations = Ref(1)
   let mut stagnation : Termination? = None
   let mut inverse : Array[Array[Double]]? = None
   let mut cg_direction : Array[Double]? = None
   let history : Array[LbfgsPair] = []
-  for ;; {
-    let termination = if norm <= gradient_tolerance {
-      Some(GradientTolerance)
-    } else if iterations >= max_iterations {
-      Some(MaxIterations)
-    } else if evaluations >= max_evaluations {
-      Some(MaxEvaluations)
-    } else {
-      stagnation
-    }
-    if termination is Some(termination) {
-      return {
-        x,
-        value,
-        gradient_norm: norm,
-        iterations,
-        evaluations,
-        termination,
+  try {
+    for ;; {
+      let termination = if norm <= gradient_tolerance {
+        Some(GradientTolerance)
+      } else if iterations >= max_iterations {
+        Some(MaxIterations)
+      } else if evaluations.val >= max_evaluations {
+        Some(MaxEvaluations)
+      } else {
+        stagnation
       }
-    }
-    let dense = match algorithm {
-      Bfgs | Dfp | Sr1 | Broyden(_) => true
-      _ => false
-    }
-    if dense && inverse is None {
-      inverse = Some(identity_matrix(x.length()))
-    }
-    let mut direction = match algorithm {
-      NormalizedGradient => gradient.map(g => -g / norm)
-      FletcherReeves =>
-        match cg_direction {
-          Some(previous) => previous
-          None => gradient.map(g => -g)
+      if termination is Some(termination) {
+        return {
+          x,
+          value,
+          gradient_norm: norm,
+          iterations,
+          evaluations: evaluations.val,
+          termination,
         }
-      Lbfgs(_) => lbfgs_direction(gradient[:], history)
-      _ =>
-        match inverse {
-          None => gradient.map(g => -g)
-          Some(matrix) =>
-            matrix_vector(matrix, gradient[:]).map(value => -value)
-        }
-    }
-    let mut slope = match algorithm {
-      SteepestDescent => norm * norm
-      NormalizedGradient => norm
-      _ => -dot(gradient[:], direction[:])
-    }
-    if (dense || algorithm is FletcherReeves || algorithm is Lbfgs(_)) &&
-      (!slope.is_finite() || slope <= 0.0) {
-      if dense {
+      }
+      let dense = match algorithm {
+        Bfgs | Dfp | Sr1 | Broyden(_) => true
+        _ => false
+      }
+      if dense && inverse is None {
         inverse = Some(identity_matrix(x.length()))
       }
-      if algorithm is Lbfgs(_) {
-        history.clear()
+      let mut direction = match algorithm {
+        NormalizedGradient => gradient.map(g => -g / norm)
+        FletcherReeves =>
+          match cg_direction {
+            Some(previous) => previous
+            None => gradient.map(g => -g)
+          }
+        Lbfgs(_) => lbfgs_direction(gradient[:], history)
+        _ =>
+          match inverse {
+            None => gradient.map(g => -g)
+            Some(matrix) =>
+              matrix_vector(matrix, gradient[:]).map(value => -value)
+          }
       }
-      direction = gradient.map(g => -g)
-      slope = norm * norm
-    }
-    if !slope.is_finite() || slope <= 0.0 {
-      raise OptimizeError::NumericalFailure(
-        "descent slope is not representable",
-      )
-    }
-    let count = Ref(evaluations)
-    let trial = local_line_search(
-      objective,
-      x[:],
-      value,
-      gradient[:],
-      direction[:],
-      slope,
-      line_search,
-      count,
-      max_evaluations,
-    )
-    evaluations = count.val
-    guard trial is Some((candidate, trial_value, trial_gradient, trial_norm)) else {
-      return {
-        x,
-        value,
-        gradient_norm: norm,
-        iterations,
-        evaluations,
-        termination: MaxEvaluations,
+      let mut slope = match algorithm {
+        SteepestDescent => norm * norm
+        NormalizedGradient => norm
+        _ => -dot(gradient[:], direction[:])
       }
-    }
-    stagnation = if trial_norm <= gradient_tolerance ||
-      iterations + 1 >= max_iterations ||
-      evaluations >= max_evaluations {
-      None
-    } else {
-      stagnation_reason(
+      if (dense || algorithm is FletcherReeves || algorithm is Lbfgs(_)) &&
+        (!slope.is_finite() || slope <= 0.0) {
+        if dense {
+          inverse = Some(identity_matrix(x.length()))
+        }
+        if algorithm is Lbfgs(_) {
+          history.clear()
+        }
+        direction = gradient.map(g => -g)
+        slope = norm * norm
+      }
+      if !slope.is_finite() || slope <= 0.0 {
+        raise OptimizeError::NumericalFailure(
+          "descent slope is not representable",
+        )
+      }
+      let trial = local_line_search(
+        objective,
         x[:],
         value,
-        candidate[:],
-        trial_value,
-        step_tolerance,
-        value_tolerance,
-      )
-    }
-    if algorithm is Lbfgs(memory) {
-      lbfgs_remember(
-        history,
-        memory,
-        x[:],
         gradient[:],
-        candidate[:],
-        trial_gradient[:],
+        direction[:],
+        slope,
+        line_search,
+        evaluations,
+        max_evaluations,
       )
-    }
-    if inverse is Some(matrix) {
-      inverse = Some(
-        quasi_newton_update(
-          matrix,
+      guard trial is Some((candidate, trial_value, trial_gradient, trial_norm)) else {
+        return {
+          x,
+          value,
+          gradient_norm: norm,
+          iterations,
+          evaluations: evaluations.val,
+          termination: MaxEvaluations,
+        }
+      }
+      stagnation = if trial_norm <= gradient_tolerance ||
+        iterations + 1 >= max_iterations ||
+        evaluations.val >= max_evaluations {
+        None
+      } else {
+        stagnation_reason(
+          x[:],
+          value,
+          candidate[:],
+          trial_value,
+          step_tolerance,
+          value_tolerance,
+        )
+      }
+      if algorithm is Lbfgs(memory) {
+        lbfgs_remember(
+          history,
+          memory,
           x[:],
           gradient[:],
           candidate[:],
           trial_gradient[:],
-          algorithm,
-        ),
-      )
-    }
-    if algorithm is FletcherReeves {
-      let ratio = trial_norm / norm
-      let beta = ratio * ratio
-      if (iterations + 1) % x.length() == 0 || !beta.is_finite() {
-        cg_direction = None
-      } else {
-        cg_direction = Some(
-          trial_gradient.mapi((i, g) => -g + beta * direction[i]),
         )
       }
+      if inverse is Some(matrix) {
+        inverse = Some(
+          quasi_newton_update(
+            matrix,
+            x[:],
+            gradient[:],
+            candidate[:],
+            trial_gradient[:],
+            algorithm,
+          ),
+        )
+      }
+      if algorithm is FletcherReeves {
+        let ratio = trial_norm / norm
+        let beta = ratio * ratio
+        if (iterations + 1) % x.length() == 0 || !beta.is_finite() {
+          cg_direction = None
+        } else {
+          cg_direction = Some(
+            trial_gradient.mapi((i, g) => -g + beta * direction[i]),
+          )
+        }
+      }
+      x = candidate
+      value = trial_value
+      gradient = trial_gradient
+      norm = trial_norm
+      iterations += 1
     }
-    x = candidate
-    value = trial_value
-    gradient = trial_gradient
-    norm = trial_norm
-    iterations += 1
+  } catch {
+    error if recover_errors =>
+      raise LocalSearchFailure::Failed(
+        source=error,
+        checkpoint={ x: x.copy(), value, gradient_norm: norm, iterations, },
+        evaluations=evaluations.val,
+      )
+    error => raise error
   }
 }

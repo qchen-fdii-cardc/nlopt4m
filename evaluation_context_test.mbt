@@ -68,3 +68,97 @@ test "evaluation context records before observer cancellation or failure" {
   assert_eq(failing.evaluations(), 1)
   assert_eq(failing.best().unwrap().x, [3.0])
 }
+
+///|
+test "evaluation context checks gradients before recording and observing" {
+  let observed = Ref(0)
+  let context = @nlopt4m.EvaluationContext::new_with_gradient(
+    (x, requested) => {
+      if x[0] == 3.0 {
+        raise GlobalCallbackFailure
+      }
+      (
+        x[0] * x[0],
+        if !requested {
+          None
+        } else if x[0] == 1.0 {
+          Some([])
+        } else {
+          Some([2.0 * x[0]])
+        },
+      )
+    },
+    1,
+    max_evaluations=4,
+    observer=_ => {
+      observed.val += 1
+      Continue
+    },
+  )
+  assert_eq(context.evaluate([2.0]), 4.0)
+  try context.evaluate_with_gradient([1.0]) catch {
+    @nlopt4m.OptimizeError::InvalidEvaluation(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected malformed gradient")
+  }
+  assert_eq(context.best().unwrap().value, 4.0)
+  assert_eq(observed.val, 1)
+  try context.evaluate_with_gradient([3.0]) catch {
+    GlobalCallbackFailure => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected callback failure")
+  }
+  let (value, gradient) = context.evaluate_with_gradient([0.5])
+  assert_eq(value, 0.25)
+  assert_eq(gradient, [1.0])
+  assert_eq(context.evaluations(), 4)
+  assert_eq(context.gradient_evaluations(), 3)
+  assert_eq(observed.val, 2)
+  assert_true(context.stop_reason() is Some(MaxEvaluations))
+}
+
+///|
+test "value-only contexts reject gradient requests without charging" {
+  let context = @nlopt4m.EvaluationContext::new(_ => 1.0, 1)
+  try context.evaluate_with_gradient([0.0]) catch {
+    @nlopt4m.OptimizeError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected missing gradient callback")
+  }
+  assert_eq(context.evaluations(), 0)
+  assert_eq(context.gradient_evaluations(), 0)
+}
+
+///|
+test "evaluation context attaches a detached checkpoint to failures" {
+  let context = @nlopt4m.EvaluationContext::new_with_gradient(
+    (x, requested) => {
+      (x[0] * x[0], if requested { Some([2.0 * x[0]]) } else { None })
+    },
+    1,
+  )
+  let original : Error = GlobalCallbackFailure
+  assert_true(context.failure(original) is GlobalCallbackFailure)
+  ignore(context.evaluate_with_gradient([2.0]))
+  let failure = context.failure(original)
+  match failure {
+    @nlopt4m.EvaluationContextError::SearchFailure(
+      source~,
+      last_point~,
+      evaluations~,
+      gradient_evaluations~,
+    ) => {
+      assert_true(source is GlobalCallbackFailure)
+      assert_eq(last_point.x, [2.0])
+      assert_eq(last_point.value, 4.0)
+      assert_eq(evaluations, 1)
+      assert_eq(gradient_evaluations, 1)
+      last_point.x[0] = 100.0
+      assert_eq(context.best().unwrap().x, [2.0])
+    }
+    _ => fail("expected checkpointed failure")
+  }
+}

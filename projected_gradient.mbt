@@ -4,14 +4,51 @@ fn projected_gradient_at(
   gradient : ArrayView[Double],
   lower : ArrayView[Double],
   upper : ArrayView[Double],
+  unit_step_mapping : Bool,
 ) -> Array[Double] {
   gradient.mapi((i, g) => {
-    if (x[i] <= lower[i] && g > 0.0) || (x[i] >= upper[i] && g < 0.0) {
+    if unit_step_mapping {
+      if g >= 0.0 {
+        g.min(x[i] - lower[i])
+      } else {
+        g.max(x[i] - upper[i])
+      }
+    } else if (x[i] <= lower[i] && g > 0.0) || (x[i] >= upper[i] && g < 0.0) {
       0.0
     } else {
       g
     }
   })
+}
+
+///|
+/// Euclidean norm of the unit-step gradient mapping `x - project(x - gradient)`
+/// for a feasible point in a finite box. Fixed coordinates contribute zero.
+///
+/// ```mbt check
+/// test {
+///   let norm = @nlopt4m.projected_gradient_norm([0.9], [-4.0], [0.0], [1.0])
+///   assert_true((norm - 0.1).abs() < 1.0e-12)
+/// }
+/// ```
+pub fn projected_gradient_norm(
+  x : ArrayView[Double],
+  gradient : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+) -> Double raise OptimizeError {
+  let (lo, hi, _) = validate_box(x, lower, upper)
+  if gradient.length() != x.length() || gradient.any(v => !v.is_finite()) {
+    raise OptimizeError::InvalidInput(
+      "bounded gradient must match x and be finite",
+    )
+  }
+  let mapping = projected_gradient_at(x, gradient, lo[:], hi[:], true)
+  let norm = gradient_norm(mapping[:])
+  if !norm.is_finite() {
+    raise OptimizeError::NumericalFailure("projected gradient norm overflow")
+  }
+  norm
 }
 
 ///|
@@ -22,6 +59,9 @@ fn projected_gradient_at(
 /// `gradient_norm` is the norm of the gradient projected onto feasible
 /// coordinate directions; `GradientTolerance` means first-order stationarity,
 /// not necessarily a minimum. This method is not L-BFGS-B.
+/// Set `unit_step_mapping=true` to use the norm and direction of the unit-step
+/// gradient mapping instead. Set `project_initial=true` to project a finite
+/// initial point into the box before its first objective evaluation.
 ///
 /// ```mbt check
 /// test {
@@ -45,6 +85,8 @@ pub fn projected_gradient(
   max_evaluations~ : Int32 = 10000,
   step_tolerance? : Tolerance,
   value_tolerance? : Tolerance,
+  unit_step_mapping~ : Bool = false,
+  project_initial~ : Bool = false,
 ) -> Solution raise {
   if !gradient_tolerance.is_finite() || gradient_tolerance <= 0.0 {
     raise OptimizeError::InvalidInput(
@@ -56,12 +98,38 @@ pub fn projected_gradient(
   }
   validate_tolerance(step_tolerance)
   validate_tolerance(value_tolerance)
-  let (lo, hi, _) = validate_box(initial, lower, upper)
-  let mut x = initial.to_owned()
+  let starting_point = if project_initial {
+    if initial.is_empty() ||
+      lower.length() != initial.length() ||
+      upper.length() != initial.length() ||
+      initial.any(v => !v.is_finite()) ||
+      lower.any(v => !v.is_finite()) ||
+      upper.any(v => !v.is_finite()) {
+      raise OptimizeError::InvalidInput(
+        "initial point and finite bounds must have matching dimensions",
+      )
+    }
+    initial.mapi((i, value) => {
+      if lower[i] > upper[i] {
+        raise OptimizeError::InvalidInput("box bounds must be ordered")
+      }
+      value.clamp(min=lower[i], max=upper[i])
+    })
+  } else {
+    initial.to_owned()
+  }
+  let (lo, hi, _) = validate_box(starting_point[:], lower, upper)
+  let mut x = starting_point
   let (initial_value, initial_gradient, _) = evaluate(objective, x[:])
   let mut value = initial_value
   let mut gradient = initial_gradient
-  let mut projected = projected_gradient_at(x[:], gradient[:], lo[:], hi[:])
+  let mut projected = projected_gradient_at(
+    x[:],
+    gradient[:],
+    lo[:],
+    hi[:],
+    unit_step_mapping,
+  )
   let mut norm = gradient_norm(projected[:])
   let mut iterations = 0
   let mut evaluations = 1
@@ -129,6 +197,7 @@ pub fn projected_gradient(
           trial_gradient[:],
           lo[:],
           hi[:],
+          unit_step_mapping,
         )
         let next_norm = gradient_norm(next_projected[:])
         stagnation = if next_norm <= gradient_tolerance ||

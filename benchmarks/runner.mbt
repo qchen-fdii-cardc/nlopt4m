@@ -14,6 +14,7 @@ pub(all) enum BenchmarkAlgorithm {
   ParticleSwarm
   PatternSearch
   NelderMead
+  ExternalPattern
 }
 
 ///|
@@ -289,6 +290,7 @@ pub fn run(
           line_search=if algorithm is Lbfgs { StrongWolfe } else { Armijo },
           max_evaluations=budget,
           max_iterations=budget,
+          recover_errors=true,
         )
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
       }
@@ -342,16 +344,32 @@ pub fn run(
         )
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
       }
+      ExternalPattern => {
+        let result = external_pattern(measure, n, lo, hi, budget, solver_target)
+        ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
+      }
     }
   } catch {
     BenchmarkBudget::Exhausted => ("MaxEvaluations", None, None)
+    @nlopt4m.LocalSearchFailure::Failed(source~, checkpoint~, ..) =>
+      if source is BenchmarkBudget::Exhausted {
+        ("MaxEvaluations", None, Some((checkpoint.x, checkpoint.value)))
+      } else {
+        (
+          "Error",
+          Some("\{Repr(source)}"),
+          Some((checkpoint.x, checkpoint.value)),
+        )
+      }
+    @nlopt4m.EvaluationContextError::SearchFailure(last_point~, ..) as error =>
+      ("Error", Some("\{Repr(error)}"), Some((last_point.x, last_point.value)))
     error => ("Error", Some("\{error}"), None)
   }
   let seconds = @bench.monotonic_clock_end(started) / 1.0e6
   if !seconds.is_finite() || seconds < 0.0 {
     raise BenchmarkError::NumericalFailure("invalid benchmark elapsed time")
   }
-  let recommendation = match (noise, outcome.2) {
+  let recommendation : ScoredPoint? = match (noise, outcome.2) {
     (Some(_), Some((x, observed_value))) => {
       let base = match instance {
         None => x.copy()
@@ -397,6 +415,8 @@ pub fn run(
     initialization: if algorithm is DifferentialEvolution ||
       algorithm is ParticleSwarm {
       "population"
+    } else if algorithm is ExternalPattern {
+      "midpoint"
     } else if reference_start {
       "reference-chacha8"
     } else {

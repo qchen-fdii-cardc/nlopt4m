@@ -40,19 +40,30 @@ Steepest descent is the default. Normalized gradient, Fletcher-Reeves,
 BFGS, limited-memory BFGS, DFP, SR1 and convex Broyden updates are also
 available. Dense quasi-Newton methods require quadratic space; L-BFGS uses
 linear space per stored update. Both safeguard unreliable updates/directions.
+`minimize` can attach its last completed iterate to errors with
+`recover_errors=true`; callback errors otherwise propagate unchanged.
+Standalone `armijo` and `strong_wolfe` helpers accept trial callbacks and
+report the number of trial evaluations.
 Local minimization, projected gradient, Newton-CG, trust-region,
 Levenberg-Marquardt and nonlinear constrained solvers support opt-in mixed
 absolute/relative step and objective stagnation tolerances; these stops do not
 certify convergence.
 Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
-products. A dense spectral trust-region solver and its quadratic subproblem
+products; `steihaug` exposes the matrix-free quadratic subproblem. A dense
+spectral trust-region solver and its quadratic subproblem
 support indefinite Hessians, including the hard case.
 Equality-constrained Newton-Lagrange and stabilized Lagrangian SQP are
 available through `equality_newton`; they use a supplied exact Lagrangian
 Hessian and reject inequality constraints.
+`projected_gradient_norm` computes the unit-step gradient mapping; the
+projected-gradient solver defaults to the feasible-direction gradient norm,
+which can differ near a bound. Its `unit_step_mapping=true` and
+`project_initial=true` options select the corresponding upstream behaviors.
 Population solvers optionally report successful evaluations to an observer
-that can cancel a run. `EvaluationContext` also provides checked value-only
-budgets, observation, and best-point recovery for custom solvers.
+that can cancel a run. `EvaluationContext` also provides checked value and
+optional-gradient evaluations, observation, and best-point recovery for custom
+solvers. `directional_difference` uses that context for budgeted central
+differences; `solve_dense` provides a checked square linear solve.
 
 ## Development and release
 
@@ -75,12 +86,22 @@ Select individual experiments with, for example,
 `--problem sphere --algorithms lbfgs,de --seeds 0..3 --dimension 4
 --budget-per-dimension 1000`. The `smooth` and `global` suites are also
 available via `--suite`.
+The optional `external-pattern` benchmark exercises `EvaluationContext` with
+a deterministic midpoint start; select it with `--algorithms external-pattern`.
 Use `--csv` to emit CSV rows with an embedded JSON record instead of JSONL.
 The embedded record remains nlopt4m's partial schema, not nlopt4r's schema.
 `--upstream-records` emits the nlopt4r record shape in
 JSONL, or in CSV when combined with `--csv`. Environment fields that cannot
 be collected portably are marked unavailable; `rustc` is marked not applicable.
 Combined with `--summary`, it emits upstream-shaped summaries as JSONL.
+Summaries keep different derivative modes and initialization streams separate;
+`summarize_grouped` also groups mixed run sets in first-seen order.
+The benchmark package can read and validate upstream JSONL or CSV with
+`read_upstream_jsonl` or `read_upstream_csv`, and group imported records by
+environment with `summarize_imported`.
+Imported counts must fit `Int32`, and dimensions are limited to 128.
+To summarize an existing file on the native target, run
+`moon run benchmarks/summarize --target native -- records.jsonl` (or `.csv`).
 Use `--reference-start` to match the initial-point stream of nlopt4r's
 native NLopt comparison harness instead of its regular benchmark runner.
 The upstream record schema cannot record this choice, so keep those runs

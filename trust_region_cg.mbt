@@ -8,6 +8,27 @@ pub(all) struct TrustRegionCgSolution {
 }
 
 ///|
+/// Why a Steihaug quadratic-model solve stopped.
+#derive(Debug, Eq)
+pub(all) enum SteihaugTermination {
+  ResidualTolerance
+  Boundary
+  NegativeCurvature
+  MaxIterations
+}
+
+///|
+/// Approximate trust-region step and model value.
+#derive(Debug)
+pub(all) struct SteihaugStep {
+  step : Array[Double]
+  value : Double
+  iterations : Int32
+  hessian_products : Int32
+  termination : SteihaugTermination
+}
+
+///|
 fn checked_hessian_product(
   product : (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise,
   x : ArrayView[Double],
@@ -32,7 +53,7 @@ fn trust_boundary(
   point : ArrayView[Double],
   direction : ArrayView[Double],
   radius : Double,
-) -> Array[Double] raise OptimizeError {
+) -> (Array[Double], Double) raise OptimizeError {
   let direction_norm = gradient_norm(direction)
   if !direction_norm.is_finite() || direction_norm == 0.0 {
     raise OptimizeError::NumericalFailure(
@@ -52,10 +73,18 @@ fn trust_boundary(
   let result = point.mapi((i, value) => {
     value + radius * (distance * unit_direction[i])
   })
-  if !distance.is_finite() || result.any(value => !value.is_finite()) {
+  let ratio = radius / direction_norm
+  let tau = if ratio.is_finite() {
+    ratio * distance
+  } else {
+    radius * (distance / direction_norm)
+  }
+  if !distance.is_finite() ||
+    !tau.is_finite() ||
+    result.any(value => !value.is_finite()) {
     raise OptimizeError::NumericalFailure("trust-region boundary overflow")
   }
-  result
+  (result, tau)
 }
 
 ///|
@@ -67,8 +96,9 @@ fn steihaug_step(
   cg_tolerance : Double,
   max_cg_iterations : Int32,
   count : Ref[Int32],
-) -> (Array[Double], Bool) raise {
+) -> (Array[Double], Array[Double], SteihaugTermination, Int32) raise {
   let step = Array::make(x.length(), 0.0)
+  let hstep = Array::make(x.length(), 0.0)
   let residual = gradient.to_owned()
   let mut direction = residual.map(value => -value)
   let initial_norm = gradient_norm(gradient)
@@ -78,14 +108,41 @@ fn steihaug_step(
       "trust-region residual is not representable",
     )
   }
-  for _ in 0..<max_cg_iterations.min(x.length()) {
+  let limit = max_cg_iterations.min(x.length())
+  for iteration in 1..<=limit {
     let hd = checked_hessian_product(product, x, direction[:], count)
     let curvature = dot(direction[:], hd[:])
     if !curvature.is_finite() {
       raise OptimizeError::NumericalFailure("trust-region curvature overflow")
     }
     if curvature <= 0.0 {
-      return (trust_boundary(step[:], direction[:], radius), true)
+      let (positive_step, positive_tau) = trust_boundary(
+        step[:],
+        direction[:],
+        radius,
+      )
+      let opposite = direction.map(value => -value)
+      let (negative_step, negative_distance) = trust_boundary(
+        step[:],
+        opposite[:],
+        radius,
+      )
+      let negative_tau = -negative_distance
+      let slope = dot(gradient, direction[:]) + dot(hstep[:], direction[:])
+      let positive_change = positive_tau * slope +
+        0.5 * positive_tau * (positive_tau * curvature)
+      let negative_change = negative_tau * slope +
+        0.5 * negative_tau * (negative_tau * curvature)
+      if !positive_change.is_finite() || !negative_change.is_finite() {
+        raise OptimizeError::NumericalFailure("trust-region model overflow")
+      }
+      let (boundary, tau) = if negative_change < positive_change {
+        (negative_step, negative_tau)
+      } else {
+        (positive_step, positive_tau)
+      }
+      let boundary_hstep = hstep.mapi((i, value) => value + tau * hd[i])
+      return (boundary, boundary_hstep, NegativeCurvature, iteration)
     }
     let alpha = squared / curvature
     if !alpha.is_finite() {
@@ -100,18 +157,21 @@ fn steihaug_step(
       raise OptimizeError::NumericalFailure("trust-region step norm overflow")
     }
     if step_norm >= radius {
-      return (trust_boundary(step[:], direction[:], radius), true)
+      let (boundary, tau) = trust_boundary(step[:], direction[:], radius)
+      let boundary_hstep = hstep.mapi((i, value) => value + tau * hd[i])
+      return (boundary, boundary_hstep, Boundary, iteration)
     }
     for i in 0..<x.length() {
       step[i] = candidate[i]
       residual[i] += alpha * hd[i]
+      hstep[i] += alpha * hd[i]
     }
     let norm = gradient_norm(residual[:])
     if !norm.is_finite() {
       raise OptimizeError::NumericalFailure("trust-region residual overflow")
     }
     if norm <= cg_tolerance * initial_norm {
-      return (step, false)
+      return (step, hstep, ResidualTolerance, iteration)
     }
     let next_squared = norm * norm
     let beta = next_squared / squared
@@ -121,7 +181,62 @@ fn steihaug_step(
     direction = residual.mapi((i, value) => -value + beta * direction[i])
     squared = next_squared
   }
-  (step, false)
+  (step, hstep, MaxIterations, limit)
+}
+
+///|
+/// Approximately minimize `g'p + p'Hp/2` within a Euclidean trust region.
+/// The callback applies a symmetric Hessian to a direction. The reported
+/// product count equals the number of inner iterations. A zero gradient
+/// returns zero without probing for negative curvature.
+///
+/// ```mbt check
+/// test {
+///   let result = @nlopt4m.steihaug([2.0], 1.0, v => [v[0]])
+///   assert_eq(result.step, [-1.0])
+///   assert_true(result.termination is Boundary)
+/// }
+/// ```
+pub fn steihaug(
+  gradient : ArrayView[Double],
+  radius : Double,
+  hessian_vector : (ArrayView[Double]) -> Array[Double] raise,
+  relative_tolerance~ : Double = 0.1,
+  max_iterations~ : Int32 = 100,
+) -> SteihaugStep raise {
+  if gradient.is_empty() ||
+    gradient.any(v => !v.is_finite()) ||
+    !radius.is_finite() ||
+    radius <= 0.0 ||
+    !relative_tolerance.is_finite() ||
+    relative_tolerance <= 0.0 ||
+    relative_tolerance >= 1.0 ||
+    max_iterations < 1 {
+    raise OptimizeError::InvalidInput("invalid Steihaug arguments")
+  }
+  let norm = gradient_norm(gradient)
+  if !norm.is_finite() {
+    raise OptimizeError::NumericalFailure("Steihaug gradient norm overflow")
+  }
+  if norm == 0.0 {
+    return {
+      step: Array::make(gradient.length(), 0.0),
+      value: 0.0,
+      iterations: 0,
+      hessian_products: 0,
+      termination: ResidualTolerance,
+    }
+  }
+  let count = Ref(0)
+  let product = (_, direction) => hessian_vector(direction)
+  let (step, hs, termination, iterations) = steihaug_step(
+    product, gradient, gradient, radius, relative_tolerance, max_iterations, count,
+  )
+  let value = dot(gradient, step[:]) + 0.5 * dot(step[:], hs[:])
+  if !value.is_finite() {
+    raise OptimizeError::NumericalFailure("Steihaug model value overflow")
+  }
+  { step, value, iterations, hessian_products: count.val, termination, }
 }
 
 ///|
@@ -191,12 +306,15 @@ pub fn trust_region_cg(
     step_tolerance,
     value_tolerance,
     (x, gradient, radius) => {
-      let (step, boundary) = steihaug_step(
+      let (step, hs, termination, _) = steihaug_step(
         hessian_vector, x, gradient, radius, cg_tolerance, max_cg_iterations, products,
       )
-      let hs = checked_hessian_product(hessian_vector, x, step[:], products)
       let predicted = -dot(gradient, step[:]) - 0.5 * dot(step[:], hs[:])
-      (step, predicted, boundary)
+      (
+        step,
+        predicted,
+        termination is Boundary || termination is NegativeCurvature,
+      )
     },
   )
   { solution, hessian_products: products.val, radius, }

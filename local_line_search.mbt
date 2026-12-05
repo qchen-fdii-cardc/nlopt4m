@@ -37,8 +37,8 @@ fn local_trial(
   if !changed {
     raise OptimizeError::LineSearchFailed
   }
-  let (value, gradient, norm) = evaluate(objective, candidate[:])
   evaluations.val += 1
+  let (value, gradient, norm) = evaluate(objective, candidate[:])
   (candidate, value, gradient, norm)
 }
 

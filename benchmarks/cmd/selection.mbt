@@ -51,9 +51,11 @@ fn selected_algorithms(
     return defaults
   }
   let selected = []
+  let available = defaults.copy()
+  available.push(ExternalPattern)
   for name in names.split(",") {
     let mut found = false
-    for algorithm in defaults {
+    for algorithm in available {
       if algorithm.id() == name.to_owned() {
         if selected.contains(algorithm) {
           raise @benchmarks.BenchmarkError::InvalidInput(

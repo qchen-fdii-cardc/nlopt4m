@@ -3,8 +3,6 @@ import {
   "qchen-fdii-cardc/nlopt4m/internal/rng",
   "moonbitlang/core/math",
   "moonbitlang/core/bench",
-}
-
-import {
   "moonbitlang/core/json",
-} for "test"
+  "moonbitlang/core/string",
+}
