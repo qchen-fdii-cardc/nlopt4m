@@ -2,8 +2,10 @@
 
 An early-stage, pure MoonBit nonlinear optimization library inspired by
 [nlopt4r](https://github.com/qchen-fdii-cardc/nlopt4r). It is an independent
-implementation, not a binding to NLopt. It does **not** yet have full nlopt4r
-or NLopt API, solver, error-recovery, or benchmark-workflow parity.
+implementation, not a binding to NLopt.
+
+The [nlopt4r book](https://www.windtunnel.cn/nlopt4r/) covers theory and
+usage ([English edition](https://www.windtunnel.cn/nlopt4r/en/)).
 
 The solver packages have no native optimizer dependency and support MoonBit's
 Wasm, Wasm GC, JavaScript, and native targets. The file-summary command is
@@ -23,7 +25,64 @@ native-only.
 
 These are local or heuristic methods; they do not certify a global optimum.
 Convergence, stagnation and budget limits have distinct termination reasons.
-Not every solver has the same options or recoverable failure checkpoints.
+
+## Differences from nlopt4r and NLopt
+
+The comparison below is based on the nlopt4r source at revision `e5a4de8`.
+Matching method names do not guarantee identical iterations or results.
+
+- **API and data types:** nlopt4r uses Rust traits such as `Evaluator`, option
+  structs, `Bounds`, and nalgebra vectors and matrices. nlopt4m instead uses
+  MoonBit callbacks, labeled options, and arrays; it is not source-compatible.
+  Its shared linear-algebra routines are internal, with `solve_dense` exposed
+  for checked square systems.
+- **Callbacks and reporting:** gradient-based nlopt4m solvers generally request
+  value and gradient together, including line-search trials. `EvaluationContext`
+  separately supports value-only and optional-gradient calls. The result and
+  work-count types differ from nlopt4r's `Solution` and `EvaluationCounts`.
+- **Solver behavior:** nlopt4m's projected gradient rejects an infeasible
+  initial point by default and uses the feasible-direction gradient norm.
+  Set `project_initial=true` and `unit_step_mapping=true` for the
+  corresponding nlopt4r behaviors. nlopt4m provides SQP with restoration,
+  but not nlopt4r's separate `constrained::minimize(Method::Sqp)` entry point
+  without restoration. It also has no `Constraints::from_nonpositive` helper;
+  pass inequalities using `g(x) >= 0`.
+- **Error recovery:** `minimize(..., recover_errors=true)` retains a completed
+  local iterate after a successful initial evaluation, and `EvaluationContext`
+  can retain a best point. Other solvers do not all return equivalent
+  checkpoints. In particular,
+  `sqp_with_restoration` returns successful restoration events on success,
+  but does not expose nlopt4r's `SqpError` with failed restoration history and
+  the last constrained multiplier state.
+- **Benchmark tools:** the 35-problem catalog and all seven benchmark algorithm
+  choices are available, along with upstream-shaped record import and export.
+  Six algorithms run by default; `external-pattern` is opt-in. The
+  CLI writes to standard output instead of nlopt4r's `--output` file option,
+  and existing records are summarized by a separate native command. The
+  native NLopt comparison executable and a CLI for replaying a saved record
+  are not included. Portable environment fields may be marked unavailable.
+- **NLopt:** this project does not expose the NLopt C API or implement its
+  complete algorithm catalog. For example, COBYLA, BOBYQA, DIRECT, and MMA
+  are not implemented. The available SQP and augmented-Lagrangian solvers
+  should not be assumed to reproduce NLopt's corresponding implementations.
+
+## Next stage
+
+The planned next stage is to broaden NLopt algorithm coverage while keeping
+the solver core pure MoonBit:
+
+- Add COBYLA for derivative-free constrained optimization and BOBYQA for
+  derivative-free, box-constrained local optimization.
+- Add DIRECT for bounded global optimization and MMA for gradient-based
+  optimization with nonlinear inequalities.
+- Compare the existing SQP and augmented-Lagrangian methods with NLopt's
+  counterparts, document behavioral differences, and improve compatibility
+  where appropriate.
+- Add tests and benchmark comparisons for the new methods, including
+  constraints, stopping conditions, and evaluation budgets.
+- Evaluate an optional NLopt C-compatible interface separately; it must not
+  require a native NLopt optimizer dependency in the solver core.
+
 
 ## Quick start
 
@@ -125,10 +184,12 @@ native NLopt comparison harness instead of its regular benchmark runner.
 The upstream record schema cannot record this choice, so keep those runs
 separate from ordinary benchmark records when summarizing them in nlopt4r.
 Solver failures are included in run records and cause a nonzero exit after all
-selected runs finish. This runner does not bundle native NLopt and does not
-yet reproduce every upstream benchmark and comparison workflow.
+selected runs finish. This runner does not bundle native NLopt.
 
 ## Development and release
+
+To browse the local API documentation, run `moon doc --serve` and open
+`http://127.0.0.1:3000/index.html#/qchen-fdii-cardc/nlopt4m/members`.
 
 Run `moon fmt`, `moon check --target all --deny-warn`, and
 `moon test --target all --deny-warn`. `moon test --target all --release`
