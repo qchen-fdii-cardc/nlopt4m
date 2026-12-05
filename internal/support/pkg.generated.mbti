@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/support"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn evaluate((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double]) -> (Double, Array[Double], Double) raise
+
+pub fn stagnation_reason(ArrayView[Double], Double, ArrayView[Double], Double, @common.Tolerance?, @common.Tolerance?) -> @common.Termination? raise @common.OptimizeError
+
+pub fn validate_tolerance(@common.Tolerance?) -> Unit raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

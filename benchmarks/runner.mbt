@@ -279,9 +279,9 @@ pub fn run(
     match algorithm {
       Bfgs | Lbfgs => {
         let selected = if algorithm is Bfgs {
-          @nlopt4m.Bfgs
+          @nlopt4m.Algorithm::Bfgs
         } else {
-          @nlopt4m.Lbfgs(10)
+          @nlopt4m.Algorithm::Lbfgs(10)
         }
         let result = @nlopt4m.minimize(
           evaluate,

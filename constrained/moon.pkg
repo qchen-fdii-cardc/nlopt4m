@@ -1,0 +1,10 @@
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/internal/linalg",
+  "qchen-fdii-cardc/nlopt4m/internal/support",
+  "qchen-fdii-cardc/nlopt4m/local",
+}
+
+import {
+  "qchen-fdii-cardc/nlopt4m",
+} for "test"

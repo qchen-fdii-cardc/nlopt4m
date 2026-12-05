@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/scalar"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : ScalarMethod) -> ScalarSolution raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ScalarMethod {
+  GoldenSection
+  Parabolic
+}
+
+#derive(@debug.Debug)
+pub(all) struct ScalarSolution {
+  x : Double
+  value : Double
+  lower : Double
+  upper : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : ScalarTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScalarTermination {
+  IntervalTolerance
+  Stagnated
+  MaxIterations
+  MaxEvaluations
+}
+
+// Type aliases
+
+// Traits

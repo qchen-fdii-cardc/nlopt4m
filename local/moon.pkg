@@ -1,0 +1,11 @@
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/internal/linalg",
+  "qchen-fdii-cardc/nlopt4m/internal/support",
+  "qchen-fdii-cardc/nlopt4m/line_search",
+}
+
+import {
+  "qchen-fdii-cardc/nlopt4m",
+  "moonbitlang/core/bench",
+} for "test"

@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/bounded"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, unit_step_mapping? : Bool, project_initial? : Bool) -> @common.Solution raise
+
+pub fn projected_gradient_norm(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> Double raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,48 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/common"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror OptimizeError {
+  InvalidInput(String)
+  InvalidEvaluation(String)
+  NumericalFailure(String)
+  LineSearchFailed
+}
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Solution {
+  x : Array[Double]
+  value : Double
+  gradient_norm : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : Termination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Termination {
+  GradientTolerance
+  KktTolerance
+  MaxIterations
+  MaxEvaluations
+  ObjectiveStagnation
+  StepStagnation
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Tolerance {
+  absolute : Double
+  relative : Double
+}
+
+// Type aliases
+
+// Traits

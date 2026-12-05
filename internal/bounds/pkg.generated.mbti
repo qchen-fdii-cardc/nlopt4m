@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/bounds"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn validate_box(ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> (Array[Double], Array[Double], Array[Double]) raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

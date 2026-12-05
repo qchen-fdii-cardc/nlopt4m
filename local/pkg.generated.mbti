@@ -1,0 +1,101 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/local"
+
+import {
+  "moonbitlang/core/debug",
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : Algorithm, line_search? : LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, recover_errors? : Bool) -> @common.Solution raise
+
+pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> NewtonCgSolution raise
+
+pub fn steihaug(ArrayView[Double], Double, (ArrayView[Double]) -> Array[Double] raise, relative_tolerance? : Double, max_iterations? : Int32) -> SteihaugStep raise
+
+pub fn trust_region((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> TrustRegionSolution raise
+
+pub fn trust_region_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double, cg_tolerance? : Double, max_cg_iterations? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> TrustRegionCgSolution raise
+
+pub fn trust_region_subproblem(ArrayView[Double], ArrayView[Array[Double]], Double) -> TrustRegionStep raise @common.OptimizeError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror LocalSearchFailure {
+  Failed(source~ : Error, checkpoint~ : LocalCheckpoint, evaluations~ : Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Algorithm {
+  SteepestDescent
+  NormalizedGradient
+  FletcherReeves
+  Bfgs
+  Lbfgs(Int32)
+  Dfp
+  Sr1
+  Broyden(Double)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LineSearch {
+  Armijo
+  StrongWolfe
+}
+
+#derive(@debug.Debug)
+pub(all) struct LocalCheckpoint {
+  x : Array[Double]
+  value : Double
+  gradient_norm : Double
+  iterations : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct NewtonCgSolution {
+  solution : @common.Solution
+  hessian_products : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct SteihaugStep {
+  step : Array[Double]
+  value : Double
+  iterations : Int32
+  hessian_products : Int32
+  termination : SteihaugTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SteihaugTermination {
+  ResidualTolerance
+  Boundary
+  NegativeCurvature
+  MaxIterations
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionCgSolution {
+  solution : @common.Solution
+  hessian_products : Int32
+  radius : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionSolution {
+  solution : @common.Solution
+  hessian_evaluations : Int32
+  radius : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct TrustRegionStep {
+  step : Array[Double]
+  value : Double
+  multiplier : Double
+}
+
+// Type aliases
+
+// Traits

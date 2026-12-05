@@ -1,0 +1,2 @@
+///|
+using @common {type OptimizeError}

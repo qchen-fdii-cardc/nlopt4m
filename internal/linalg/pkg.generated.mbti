@@ -6,7 +6,15 @@ import {
 }
 
 // Values
+pub fn dot(ArrayView[Double], ArrayView[Double]) -> Double
+
+pub fn gradient_norm(ArrayView[Double]) -> Double
+
+pub fn identity_matrix(Int32) -> Array[Array[Double]]
+
 pub fn least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> Array[Double] raise LinearAlgebraError
+
+pub fn matrix_vector(Array[Array[Double]], ArrayView[Double]) -> Array[Double]
 
 pub fn pseudoinverse_solve(ArrayView[Array[Double]], ArrayView[Double], relative_tolerance? : Double, max_sweeps? : Int32) -> Array[Double] raise LinearAlgebraError
 

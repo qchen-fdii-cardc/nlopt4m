@@ -1,16 +1,31 @@
 # nlopt4m
 
-An early-stage, pure MoonBit nonlinear optimization library, inspired by
-[nlopt4r](https://github.com/qchen-fdii-cardc/nlopt4r). It is not a binding
-to NLopt and does not yet provide nlopt4r or NLopt solver/API parity.
+An early-stage, pure MoonBit nonlinear optimization library inspired by
+[nlopt4r](https://github.com/qchen-fdii-cardc/nlopt4r). It is an independent
+implementation, not a binding to NLopt. It does **not** yet have full nlopt4r
+or NLopt API, solver, error-recovery, or benchmark-workflow parity.
 
-Currently it provides local, unconstrained gradient and quasi-Newton methods
-with Armijo backtracking or opt-in strong-Wolfe search and an analytic gradient, bounded derivative-free
-coordinate pattern search and Nelder-Mead, bounded projected gradient, seeded
-differential evolution and particle swarm, adaptive QR Levenberg-Marquardt,
-convex quadratic programming with linear constraints, nonlinear augmented
-Lagrangian and SQP with feasibility restoration, and scalar golden-section
-and safeguarded parabolic search. It has no native dependencies.
+The solver packages have no native optimizer dependency and support MoonBit's
+Wasm, Wasm GC, JavaScript, and native targets. The file-summary command is
+native-only.
+
+## Current functionality
+
+| Family | Implemented methods |
+| --- | --- |
+| Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
+| Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
+| Global search | Seeded differential evolution and particle swarm |
+| Least squares | Levenberg-Marquardt with QR-based steps |
+| Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
+| Scalar | Golden-section and safeguarded parabolic search |
+| Building blocks | Armijo and strong-Wolfe line searches, Steihaug subproblem, checked dense solve, evaluation context, directional difference |
+
+These are local or heuristic methods; they do not certify a global optimum.
+Convergence, stagnation and budget limits have distinct termination reasons.
+Not every solver has the same options or recoverable failure checkpoints.
+
+## Quick start
 
 ```mbt check
 ///|
@@ -30,51 +45,54 @@ test {
 }
 ```
 
-The gradient-based callback computes both value and gradient for every
-evaluation, including line-search trials. Pattern search takes a value-only
-callback. Callback errors propagate to the caller.
-Evaluation and iteration limits return a non-converged termination reason;
-invalid inputs, invalid callback results and failed line searches raise errors.
-No local solver guarantees a global optimum.
-Steepest descent is the default. Normalized gradient, Fletcher-Reeves,
-BFGS, limited-memory BFGS, DFP, SR1 and convex Broyden updates are also
-available. Dense quasi-Newton methods require quadratic space; L-BFGS uses
-linear space per stored update. Both safeguard unreliable updates/directions.
-`minimize` can attach its last completed iterate to errors with
-`recover_errors=true`; callback errors otherwise propagate unchanged.
-Standalone `armijo` and `strong_wolfe` helpers accept trial callbacks and
-report the number of trial evaluations.
-Local minimization, projected gradient, Newton-CG, trust-region,
-Levenberg-Marquardt and nonlinear constrained solvers support opt-in mixed
-absolute/relative step and objective stagnation tolerances; these stops do not
-certify convergence.
-Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
-products; `steihaug` exposes the matrix-free quadratic subproblem. A dense
-spectral trust-region solver and its quadratic subproblem
-support indefinite Hessians, including the hard case.
-Equality-constrained Newton-Lagrange and stabilized Lagrangian SQP are
-available through `equality_newton`; they use a supplied exact Lagrangian
-Hessian and reject inequality constraints.
-`projected_gradient_norm` computes the unit-step gradient mapping; the
-projected-gradient solver defaults to the feasible-direction gradient norm,
-which can differ near a bound. Its `unit_step_mapping=true` and
-`project_initial=true` options select the corresponding upstream behaviors.
-Population solvers optionally report successful evaluations to an observer
-that can cancel a run. `EvaluationContext` also provides checked value and
-optional-gradient evaluations, observation, and best-point recovery for custom
-solvers. `directional_difference` uses that context for budgeted central
-differences; `solve_dense` provides a checked square linear solve.
+The callback supplies both value and analytic gradient, including for
+line-search trials. Steepest descent is the default. Callback errors normally
+propagate; `minimize(..., recover_errors=true)` can retain the last completed
+local iterate after a failure. Budget and iteration stops are not convergence.
+Dense quasi-Newton methods use quadratic space; L-BFGS uses linear space per
+stored update.
 
-## Development and release
+The projected-gradient solver defaults to a feasible-direction gradient norm.
+`unit_step_mapping=true` and `project_initial=true` select the corresponding
+upstream behaviors. Equality-constrained Newton methods require a Lagrangian
+Hessian and reject inequalities. Population search supports observers and
+cancellation; `EvaluationContext` exposes checked evaluations and best-point
+recovery for custom algorithms. Optional step and value stagnation tests do
+not certify convergence.
 
-Run `moon check --target all`, `moon test --target all`, and `moon fmt`.
+## Source layout and imports
+
+MoonBit compiles each directory with a `moon.pkg` as a package; the root
+package re-exports the solver functions and types for the quick-start API.
+Tests for each family live alongside its implementation.
+
+| Directory | Contents |
+| --- | --- |
+| `local/` | Gradient, quasi-Newton, Newton-CG and trust-region solvers |
+| `bounded/` | Projected gradient |
+| `search/` | Value-only local searches, population searches and evaluation context |
+| `constrained/` | Quadratic and nonlinear constrained solvers |
+| `least_squares/`, `scalar/` | Residual-based and one-dimensional solvers |
+| `line_search/`, `linear_algebra/` | Reusable line searches and dense solve |
+| `common/`, `internal/` | Shared public types and internal numerical helpers |
+| `benchmarks/`, `tests/api/` | Benchmark catalog/commands and facade integration tests |
+
+Callers may import the root package or a family package such as
+`qchen-fdii-cardc/nlopt4m/local`. Re-exported enum variants work when their
+type is inferred or qualified, for example
+`@nlopt4m.Algorithm::Lbfgs(10)`. After the package split, package-qualified
+variant shortcuts such as `@nlopt4m.Lbfgs(10)` and
+`@nlopt4m.NewtonLagrange` are not available; use the type-qualified form.
+
+## Benchmarks
+
 Run `moon bench --target native --release` for the current sphere
-microbenchmarks. A preliminary seeded benchmark runner with the 35-problem
+microbenchmarks. A preliminary seeded benchmark runner with a 35-problem
 catalog and a six-problem smoke suite is available
 with `moon run benchmarks/cmd --target native --release`; it emits JSONL and
 `-- --summary` emits grouped evaluation and elapsed-time ERT instead. Use `-- --catalog`
-to run all 35 problems, optionally combined with `--summary`. Each problem
-uses six algorithms and three seeds. Add `--shift` and/or `--rotate` to create
+to run all 35 problems, optionally combined with `--summary`. By default each problem uses six algorithms and three seeds; selectors can
+change both. Add `--shift` and/or `--rotate` to create
 recorded affine instances using a fixed instance seed independent of solver
 seeds. Instance, noise, and benchmark global-solver streams follow the Rust
 benchmark's ChaCha8 protocol. Recorded transformation coefficients remain
@@ -107,10 +125,15 @@ native NLopt comparison harness instead of its regular benchmark runner.
 The upstream record schema cannot record this choice, so keep those runs
 separate from ordinary benchmark records when summarizing them in nlopt4r.
 Solver failures are included in run records and cause a nonzero exit after all
-selected runs finish.
-Before publishing, confirm the module namespace in `moon.mod` belongs to your
-Mooncakes account, authenticate with `moon login`, and run
-`moon publish --dry-run`. Publishing is a separate, deliberate action.
+selected runs finish. This runner does not bundle native NLopt and does not
+yet reproduce every upstream benchmark and comparison workflow.
+
+## Development and release
+
+Run `moon fmt`, `moon check --target all --deny-warn`, and
+`moon test --target all --deny-warn`. `moon test --target all --release`
+also checks optimized builds. The package can be validated with
+`moon publish --dry-run`; actual publication is a separate action.
 
 ## License
 
