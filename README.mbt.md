@@ -43,6 +43,9 @@ linear space per stored update. Both safeguard unreliable updates/directions.
 Matrix-free truncated Newton-CG and trust-region CG also accept Hessian-vector
 products. A dense spectral trust-region solver and its quadratic subproblem
 support indefinite Hessians, including the hard case.
+Equality-constrained Newton-Lagrange and stabilized Lagrangian SQP are
+available through `equality_newton`; they use a supplied exact Lagrangian
+Hessian and reject inequality constraints.
 
 ## Development and release
 
