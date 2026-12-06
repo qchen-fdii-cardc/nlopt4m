@@ -10,6 +10,12 @@ fn select_problems(full_catalog : Bool) -> Array[@benchmarks.Problem] {
 fn main raise {
   let args = @env.args()
   validate_arguments(args[:])
+  if args.contains("--nlopt-catalog") {
+    for algorithm in @benchmarks.nlopt_catalog() {
+      println(@json.to_json(algorithm).stringify())
+    }
+    return
+  }
   let summary_only = args.contains("--summary")
   let csv = args.contains("--csv")
   let upstream = args.contains("--upstream-records")

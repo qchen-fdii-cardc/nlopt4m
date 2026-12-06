@@ -120,6 +120,8 @@ constraint and reference-build requirements and related nlopt4m solvers.
 These entries describe the pinned upstream catalog, not the availability of
 an installed NLopt library. Runtime build detection and the remaining
 per-algorithm controls and stopping criteria are still planned.
+To print the inventory as JSONL, run
+`moon run benchmarks/cmd --target native --release -- --nlopt-catalog`.
 
 ### Staged implementation and acceptance gates
 

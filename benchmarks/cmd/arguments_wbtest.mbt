@@ -23,3 +23,21 @@ test "noise command line validates distribution and level" {
     }
   }
 }
+
+///|
+test "NLopt catalog mode rejects additional options" {
+  validate_arguments(["benchmarks", "--nlopt-catalog"])
+  for
+    args in [
+      ["benchmarks", "--nlopt-catalog", "--summary"],
+      ["benchmarks", "--nlopt-catalog", "--nlopt-catalog"],
+      ["benchmarks", "--nlopt-catalog", "--problem", "sphere"],
+    ] {
+    try validate_arguments(args[:]) catch {
+      @benchmarks.BenchmarkError::InvalidInput(_) => ()
+      error => fail("unexpected error: \{Repr(error)}")
+    } noraise {
+      _ => fail("expected incompatible options to be rejected")
+    }
+  }
+}

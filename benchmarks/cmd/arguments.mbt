@@ -13,6 +13,7 @@ fn validate_arguments(
     started = true
     match arg {
       "--catalog"
+      | "--nlopt-catalog"
       | "--summary"
       | "--csv"
       | "--upstream-records"
@@ -49,6 +50,14 @@ fn validate_arguments(
         raise @benchmarks.BenchmarkError::InvalidInput(
           "unknown argument \{arg}",
         )
+    }
+  }
+  if args.contains("--nlopt-catalog") {
+    let options = args.filter(arg => arg.has_prefix("--"))
+    if options.length() != 1 {
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "--nlopt-catalog cannot be combined with other options",
+      )
     }
   }
 }
