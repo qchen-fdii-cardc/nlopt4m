@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static double sphere(unsigned n, const double *x, double *gradient, void *data)
 {
@@ -70,6 +71,8 @@ static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
         nlopt_destroy(opt);
         return 0;
     }
+    if (strncmp(name, "NLOPT_", 6) == 0)
+        name += 6;
 
     result = nlopt_set_min_objective(opt, sphere, NULL);
     if (result >= 0)

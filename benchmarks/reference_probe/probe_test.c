@@ -27,5 +27,13 @@ int main(void)
            strtol(evaluations + strlen("\"evaluations\":"), NULL, 10) > 0);
     assert(value != NULL && strtod(value + strlen("\"value\":"), NULL) <= 1.0e-6);
     assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe(out, NLOPT_LD_LBFGS_NOCEDAL, major, minor, patch));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"algorithm\":\"NLOPT_LD_LBFGS_NOCEDAL\"") != NULL);
+    assert(fclose(out) == 0);
     return 0;
 }

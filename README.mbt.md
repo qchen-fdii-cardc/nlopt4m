@@ -143,6 +143,12 @@ standard output; the JSONL records are written separately to the requested
 file. Record the header, library build options and compiler separately. The
 installed reference must be the pinned version for baseline comparisons.
 
+Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
+with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit
+inventory; 43 returned positive codes on this smoke case and the legacy
+`LD_LBFGS_NOCEDAL` returned `NLOPT_INVALID_ARGS`. These are smoke results, not
+algorithm parity or benchmark results.
+
 ### Staged implementation and acceptance gates
 
 1. **Freeze the baseline and comparison contract.** Pin the NLopt release,
