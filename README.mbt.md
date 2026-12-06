@@ -345,6 +345,9 @@ Use `--reference-start` to match the initial-point stream of nlopt4r's
 native NLopt comparison harness instead of its regular benchmark runner.
 The upstream record schema cannot record this choice, so keep those runs
 separate from ordinary benchmark records when summarizing them in nlopt4r.
+`benchmark_start` returns the exact seeded start for local benchmark runs so
+an external reference adapter can use the same point. Population algorithms
+and `external-pattern` use separate initialization.
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 

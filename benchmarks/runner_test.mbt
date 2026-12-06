@@ -79,6 +79,38 @@ test "native reference initialization uses the Rust ChaCha8 stream" {
 }
 
 ///|
+test "exported starts match the runner's first local evaluation" {
+  for reference_start in [false, true] {
+    let start = @benchmarks.benchmark_start(
+      Sphere,
+      42UL,
+      dimension=2,
+      reference_start~,
+    )
+    let run = @benchmarks.run(
+      Sphere,
+      Lbfgs,
+      42UL,
+      dimension=2,
+      reference_start~,
+    )
+    let initial_value = start[0] * start[0] + start[1] * start[1]
+    assert_eq(run.history[0].best_value, initial_value)
+    assert_eq(
+      start,
+      @benchmarks.benchmark_start(Sphere, 42UL, dimension=2, reference_start~),
+    )
+  }
+  assert_eq(@benchmarks.benchmark_start(Booth, 0UL, dimension=4).length(), 2)
+  try @benchmarks.benchmark_start(Ellipsoid, 0UL, dimension=1) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected invalid dimension to be rejected")
+  }
+}
+
+///|
 test "external-pattern uses the deterministic midpoint and strict budget" {
   let a = @benchmarks.run(Booth, ExternalPattern, 0UL, budget_per_dimension=100)
   let b = @benchmarks.run(Booth, ExternalPattern, 9UL, budget_per_dimension=100)

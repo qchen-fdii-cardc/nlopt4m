@@ -86,6 +86,49 @@ fn sample_start(state : Ref[UInt64]) -> Double {
 }
 
 ///|
+fn start_point(
+  n : Int32,
+  lo : Double,
+  hi : Double,
+  seed : UInt64,
+  reference_start : Bool,
+) -> Array[Double] {
+  if reference_start {
+    let random = instance_rng(seed)
+    [
+      for _ in 0..<n => lo + (hi - lo) * random.double()
+    ]
+  } else {
+    let random = Ref(seed)
+    [
+      for _ in 0..<n => lo + (hi - lo) * sample_start(random)
+    ]
+  }
+}
+
+///|
+/// Return the seeded local-search start used by `run`. Fixed-dimension
+/// problems use their own dimension, regardless of the requested dimension.
+/// Population and external-pattern algorithms use their own initialization.
+///
+/// ```mbt check
+/// test {
+///   let start = @benchmarks.benchmark_start(Sphere, 42UL, dimension=2)
+///   assert_eq(start.length(), 2)
+///   assert_true(start.all(x => x >= -5.0 && x <= 5.0))
+/// }
+/// ```
+pub fn benchmark_start(
+  problem : Problem,
+  seed : UInt64,
+  dimension~ : Int32 = 4,
+  reference_start~ : Bool = false,
+) -> Array[Double] raise BenchmarkError {
+  let (n, lo, hi) = problem_parameters(problem, dimension)
+  start_point(n, lo, hi, seed, reference_start)
+}
+
+///|
 /// Run one seeded benchmark from the catalog, with monotonic elapsed times.
 /// The initial point uses SplitMix64 as in nlopt4r's benchmark runner.
 /// `reference_start=true` uses the ChaCha8 initial point from its native
@@ -156,17 +199,7 @@ pub fn run(
   }
   let lower = Array::make(n, lo)
   let upper = Array::make(n, hi)
-  let rng = Ref(seed)
-  let start = if reference_start {
-    let random = instance_rng(seed)
-    [
-      for _ in 0..<n => lo + (hi - lo) * random.double()
-    ]
-  } else {
-    [
-      for _ in 0..<n => lo + (hi - lo) * sample_start(rng)
-    ]
-  }
+  let start = start_point(n, lo, hi, seed, reference_start)
   let started = @bench.monotonic_clock_start()
   let measured : Measurements = {
     evaluations: 0,

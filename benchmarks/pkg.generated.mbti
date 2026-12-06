@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn benchmark_start(Problem, UInt64, dimension? : Int32, reference_start? : Bool) -> Array[Double] raise BenchmarkError
+
 pub fn catalog() -> Array[Problem]
 
 pub fn nlopt_catalog() -> Array[NloptAlgorithm]
