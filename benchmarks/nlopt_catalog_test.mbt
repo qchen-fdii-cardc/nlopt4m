@@ -1,0 +1,49 @@
+///|
+test "NLopt catalog exposes distinct identifiers and honest alignment" {
+  let catalog = @benchmarks.nlopt_catalog()
+  assert_eq(catalog.length(), 44)
+  let seen : Map[String, Bool] = Map([])
+  for algorithm in catalog {
+    assert_false(seen.contains(algorithm.id))
+    seen[algorithm.id] = true
+    assert_true(algorithm.id.has_prefix("NLOPT_"))
+    match (algorithm.alignment, algorithm.related_solver) {
+      (Related, Some(_)) | (Missing, None) => ()
+      _ => fail("inconsistent alignment for \{algorithm.id}")
+    }
+  }
+  assert_true(seen.contains("NLOPT_GN_DIRECT_L_RAND_NOSCAL"))
+  assert_true(seen.contains("NLOPT_LD_LBFGS_NOCEDAL"))
+  assert_true(seen.contains("NLOPT_G_MLSL_LDS"))
+  assert_true(seen.contains("NLOPT_AUGLAG_EQ"))
+  let copy = @benchmarks.nlopt_catalog()
+  catalog.clear()
+  assert_eq(copy.length(), 44)
+}
+
+///|
+test "NLopt catalog distinguishes constraints and build requirements" {
+  let catalog = @benchmarks.nlopt_catalog()
+  for algorithm in catalog {
+    match algorithm.id {
+      "NLOPT_LN_COBYLA" => {
+        assert_true(algorithm.constraints is EqualitiesAndInequalities)
+        assert_true(algorithm.derivative is ValueOnly)
+      }
+      "NLOPT_LD_MMA" => {
+        assert_true(algorithm.constraints is Inequalities)
+        assert_true(algorithm.derivative is Gradient)
+      }
+      "NLOPT_AUGLAG_EQ" => {
+        assert_true(algorithm.constraints is SubsidiaryInequalities)
+        assert_true(algorithm.subsidiary)
+      }
+      "NLOPT_LN_NEWUOA" => assert_true(algorithm.bounds is UnconstrainedOnly)
+      "NLOPT_GN_AGS" => assert_true(algorithm.build is Cxx)
+      "NLOPT_LD_LBFGS" => assert_true(algorithm.build is Luksan)
+      "NLOPT_LD_LBFGS_NOCEDAL" =>
+        assert_true(algorithm.build is LegacyUnavailable)
+      _ => ()
+    }
+  }
+}

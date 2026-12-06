@@ -114,6 +114,13 @@ related, implemented, or verified against a particular reference build.
 If an identifier is unavailable in that build, report why; do not silently
 drop it or count a related solver as implemented.
 
+The benchmark package exposes `nlopt_catalog()` as an initial, structured
+inventory of those 44 identifiers, including nominal derivative, bounds,
+constraint and reference-build requirements and related nlopt4m solvers.
+These entries describe the pinned upstream catalog, not the availability of
+an installed NLopt library. Runtime build detection and the remaining
+per-algorithm controls and stopping criteria are still planned.
+
 ### Staged implementation and acceptance gates
 
 1. **Freeze the baseline and comparison contract.** Pin the NLopt release,

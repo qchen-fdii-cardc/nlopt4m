@@ -9,6 +9,8 @@ import {
 // Values
 pub fn catalog() -> Array[Problem]
 
+pub fn nlopt_catalog() -> Array[NloptAlgorithm]
+
 pub fn read_upstream_csv(StringView) -> Array[ImportedRun] raise BenchmarkError
 
 pub fn read_upstream_jsonl(StringView) -> Array[ImportedRun] raise BenchmarkError
@@ -75,6 +77,55 @@ pub(all) struct ImportedSummary {
   summary : Summary
 }
 pub fn ImportedSummary::to_upstream_json(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct NloptAlgorithm {
+  id : String
+  derivative : NloptDerivative
+  bounds : NloptBounds
+  constraints : NloptConstraints
+  subsidiary : Bool
+  build : NloptBuildRequirement
+  alignment : NloptAlignment
+  related_solver : String?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NloptAlignment {
+  Missing
+  Related
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NloptBounds {
+  FiniteBox
+  UnconstrainedOrBox
+  UnconstrainedOnly
+  Subsidiary
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NloptBuildRequirement {
+  Standard
+  Cxx
+  Luksan
+  LegacyUnavailable
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NloptConstraints {
+  NoNonlinearConstraints
+  Inequalities
+  EqualitiesAndInequalities
+  SubsidiaryInequalities
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum NloptDerivative {
+  ValueOnly
+  Gradient
+  Subsidiary
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum NoiseDistribution {
