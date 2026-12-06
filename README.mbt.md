@@ -118,13 +118,30 @@ The benchmark package exposes `nlopt_catalog()` as an initial, structured
 inventory of those 44 identifiers, including nominal derivative, bounds,
 constraint and reference-build requirements and related nlopt4m solvers.
 These entries describe the pinned upstream catalog, not the availability of
-an installed NLopt library. Runtime build detection and the remaining
-per-algorithm controls and stopping criteria are still planned.
+an installed NLopt library. Comprehensive runtime capability detection and the
+remaining per-algorithm controls and stopping criteria are still planned.
 To print the inventory as JSONL, run
 `moon run benchmarks/cmd --target native --release -- --nlopt-catalog`.
 `NloptAlgorithm::assess` can screen obvious problem-class incompatibilities;
 its `Candidate` result is not a guarantee of build availability or applicability,
 and subsidiary algorithms must be checked separately.
+
+An optional standalone C smoke probe can inspect an installed NLopt build
+without adding it to the MoonBit solver dependencies:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra benchmarks/reference_probe/probe.c -lnlopt -lm -o nlopt-probe
+./nlopt-probe nlopt-probe.jsonl
+```
+
+The output file must not already exist. Each row records the runtime NLopt
+version and the raw setup or optimization result for a two-dimensional
+bounded sphere, using COBYLA as the subsidiary optimizer when needed. A
+positive or negative result is evidence for that one configuration only, not
+a complete capability or performance test. Library diagnostics may appear on
+standard output; the JSONL records are written separately to the requested
+file. Record the header, library build options and compiler separately. The
+installed reference must be the pinned version for baseline comparisons.
 
 ### Staged implementation and acceptance gates
 
