@@ -122,6 +122,9 @@ an installed NLopt library. Runtime build detection and the remaining
 per-algorithm controls and stopping criteria are still planned.
 To print the inventory as JSONL, run
 `moon run benchmarks/cmd --target native --release -- --nlopt-catalog`.
+`NloptAlgorithm::assess` can screen obvious problem-class incompatibilities;
+its `Candidate` result is not a guarantee of build availability or applicability,
+and subsidiary algorithms must be checked separately.
 
 ### Staged implementation and acceptance gates
 

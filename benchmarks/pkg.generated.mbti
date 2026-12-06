@@ -89,6 +89,7 @@ pub(all) struct NloptAlgorithm {
   alignment : NloptAlignment
   related_solver : String?
 }
+pub fn NloptAlgorithm::assess(Self, NloptProblemClass) -> NloptCompatibility
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum NloptAlignment {
@@ -112,6 +113,13 @@ pub(all) enum NloptBuildRequirement {
   LegacyUnavailable
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptCompatibility {
+  Candidate
+  NeedsSubsidiary
+  Incompatible(String)
+}
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum NloptConstraints {
   NoNonlinearConstraints
@@ -125,6 +133,21 @@ pub(all) enum NloptDerivative {
   ValueOnly
   Gradient
   Subsidiary
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptProblemBounds {
+  NoBounds
+  FiniteBounds
+  PartiallyUnbounded
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NloptProblemClass {
+  dimension : Int32
+  bounds : NloptProblemBounds
+  inequalities : Bool
+  equalities : Bool
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
