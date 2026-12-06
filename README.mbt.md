@@ -66,22 +66,149 @@ Matching method names do not guarantee identical iterations or results.
   are not implemented. The available SQP and augmented-Lagrangian solvers
   should not be assumed to reproduce NLopt's corresponding implementations.
 
-## Next stage
+## Next stage: NLopt alignment and native benchmarks
 
-The planned next stage is to broaden NLopt algorithm coverage while keeping
-the solver core pure MoonBit:
+The goal is to cover the full NLopt algorithm catalog in pure MoonBit and
+compare nlopt4m's **native** backend with NLopt's C API. A similar name is
+not proof of the same algorithm, behavior, or performance. The benchmark is
+planned work, not an existing comparison or a promise of identical results.
+The portable solver core must remain independent of NLopt and continue to
+support all existing targets.
 
-- Add COBYLA for derivative-free constrained optimization and BOBYQA for
-  derivative-free, box-constrained local optimization.
-- Add DIRECT for bounded global optimization and MMA for gradient-based
-  optimization with nonlinear inequalities.
-- Compare the existing SQP and augmented-Lagrangian methods with NLopt's
-  counterparts, document behavioral differences, and improve compatibility
-  where appropriate.
-- Add tests and benchmark comparisons for the new methods, including
-  constraints, stopping conditions, and evaluation budgets.
-- Evaluate an optional NLopt C-compatible interface separately; it must not
-  require a native NLopt optimizer dependency in the solver core.
+### Algorithm alignment
+
+The starting point is the algorithms in the NLopt manual. For a complete,
+versioned inventory, the table also includes the legacy and newer identifiers
+in the [NLopt 2.11.0 header](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/api/nlopt.h)
+and follows the [algorithm reference](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/).
+Prefixes below omit `NLOPT_`. **Related** means an independent method in the
+same broad family; it does not mean NLopt compatibility. All other entries
+are missing from nlopt4m.
+
+| NLopt identifiers | nlopt4m today | Work required |
+| --- | --- | --- |
+| `GN_DIRECT`, `GN_DIRECT_L`, `GN_DIRECT_L_RAND`, `GN_DIRECT_NOSCAL`, `GN_DIRECT_L_NOSCAL`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement DIRECT, local bias, random tie-breaking, and scaled/unscaled variants. |
+| `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Missing | Address the original implementation variants and their inequality and stopping behavior separately; do not label modern DIRECT as these variants. |
+| `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
+| `GN_CRS2_LM` | Missing | Implement controlled random search with local mutation. |
+| `GN_MLSL`, `GD_MLSL`, `GN_MLSL_LDS`, `GD_MLSL_LDS`, `G_MLSL`, `G_MLSL_LDS` | Missing | Implement random and low-discrepancy MLSL, local-optimizer composition, and the legacy selections. |
+| `GN_ISRES` | Missing | Implement stochastic ranking, equality and inequality constraints, and population controls. |
+| `GN_ESCH`, `GN_AGS` | Missing | Implement ESCH and AGS; the NLopt AGS reference requires C++ support and has dimensional limitations. |
+| `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
+| `LN_SBPLX`, `LN_PRAXIS` | Missing | Implement Subplex and principal-axis search. Pattern search is not Subplex. |
+| `LN_COBYLA` | Missing | Implement derivative-free constrained optimization, including equality, inequality, and bound handling. |
+| `LN_NEWUOA`, `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Missing | Implement the distinct quadratic-model methods and their unconstrained/bounded variants. |
+| `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
+| `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
+| `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
+| `LD_MMA`, `LD_CCSAQ` | Missing | Implement the distinct moving-asymptote and quadratic-approximation methods, including nonlinear inequalities. |
+| `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
+| `LN_AUGLAG`, `LD_AUGLAG`, `LN_AUGLAG_EQ`, `LD_AUGLAG_EQ`, `AUGLAG`, `AUGLAG_EQ` | Related: `constrained.augmented_lagrangian` | Add configurable subsidiary solvers, derivative-free paths, and equality-only handling; the existing method uses dense BFGS internally. |
+
+Differential evolution, particle swarm, projected gradient, BFGS, trust
+regions, least squares, and the other current nlopt4m methods remain useful
+comparison baselines, but are not NLopt catalog entries merely because they
+solve similar problems. Track all 44 identifiers above individually, including
+legacy identifiers and variants. For each, record whether it is missing,
+related, implemented, or verified against a particular reference build.
+If an identifier is unavailable in that build, report why; do not silently
+drop it or count a related solver as implemented.
+
+### Staged implementation and acceptance gates
+
+1. **Freeze the baseline and comparison contract.** Pin the NLopt release,
+   commit, build options, compiler, and license details for each result;
+   detect actual algorithm availability in that build. NLopt's optional C++
+   algorithms and Luksan-dependent algorithms require particular build
+   configurations. Define an algorithm/capability registry covering finite
+   and infinite bounds, gradients, nonlinear equalities and inequalities,
+   local optimizers, initial steps, population, seeds, and supported stopping
+   criteria. Preserve native NLopt status codes alongside nlopt4m termination
+   reasons. **Gate:** every identifier has an explicit status and supported
+   problem classes; unavailable and unsupported combinations are reported.
+2. **Build the comparison harness before claiming parity.** Extend the
+   existing `benchmarks/` catalog and runner with a versioned experiment
+   manifest and separate nlopt4m-native and NLopt-C adapters. Keep the C
+   dependency optional and isolated from the solver packages. Use one shared
+   problem definition where feasible; if the C adapter needs separate
+   implementations, test objective values, gradients, constraints, and
+   transformations against the MoonBit oracle at recorded points before
+   timing. Provide a smoke comparison for L-BFGS and Nelder-Mead on their
+   common supported domains, explicitly labeled as family comparisons.
+   **Gate:** repeatable paired records, oracle agreement, failure propagation,
+   and tests for missing NLopt and unavailable algorithms.
+3. **Implement shared semantics and high-priority methods.** Add evaluation
+   accounting, optional gradients, bounds and constraint plumbing, stop
+   criteria, initial steps, and local-solver composition as needed without
+   changing existing APIs unintentionally. Translate NLopt's `c(x) <= 0`
+   convention to nlopt4m's `g(x) >= 0`, including Jacobian signs. Implement
+   COBYLA, BOBYQA, DIRECT/DIRECT-L and MMA, and compare the existing SQP and
+   augmented-Lagrangian methods with SLSQP and AUGLAG. **Gate:** each method
+   has deterministic correctness and failure tests, budget and stopping
+   tests, and a native comparison over its supported problem classes.
+4. **Complete the catalog in families.** Add the remaining DIRECT variants,
+   NEWUOA, Subplex and PRAXIS; then CCSAQ, variable-metric and truncated
+   Newton variants; then CRS2, ISRES, ESCH, MLSL, StoGO and AGS. Resolve
+   legacy variants and original DIRECT separately. For stochastic and
+   low-discrepancy variants, test reproducibility and population behavior,
+   without assuming matching seed values imply matching random streams.
+   **Gate:** every identifier is implemented and tested, or explicitly
+   blocked with its reason and a tracked resolution; full coverage is not
+   claimed while any are blocked.
+5. **Publish the comparison and maintain it.** Run the full applicable
+   algorithm/problem matrix and retain raw records, manifests, summaries,
+   exclusions, hardware and software metadata. Re-run the inventory and
+   regression suite when the pinned NLopt version or build options change.
+   A C-compatible public interface is a separate decision, not a prerequisite
+   for benchmarking. Review per-algorithm upstream licenses and attribution
+   before reusing or translating source; the comparison dependency's license
+   and distribution obligations must also be assessed.
+
+### Benchmark protocol
+
+- **Cases:** start with the existing 35-problem catalog and smoke suite;
+  add constrained problems with known feasible optima, active bounds,
+  equality and inequality constraints, ill conditioning, and failures.
+  Include smooth, nonsmooth, multimodal, noisy, small and larger dimensions.
+  Test each algorithm only on supported cases and publish the complete
+  capability/exclusion matrix. The present runner checks feasibility for
+  `SimplexQp` and `DiskLinear` but its seven selections do not pass nonlinear
+  constraints to their solvers; that is not yet a constrained-solver benchmark.
+- **Identical inputs:** record actual initial points, bounds, constraint
+  tolerances, dimensions, objective and derivative modes, instance
+  transformations, parameters, and seeds. Use paired instances and starts
+  where applicable; record algorithm-specific initialization where not.
+  Verify transformed reference points remain feasible and their reference
+  values valid before using them as targets.
+- **Comparable stopping:** use a known or independently validated reference
+  value and multiple fixed target gaps, with feasibility required for a hit.
+  Measure work to the same target rather than assuming equal `ftol`/`xtol`
+  implies equal accuracy. Record objective, gradient, and constraint calls,
+  finite-difference probes, wall time, final value, violation, and raw stop
+  reason separately. NLopt's `maxeval` can overshoot; record actual work and
+  use a documented common-budget comparison rather than silently clipping it.
+  Account for setup, target checking, and independent validation consistently.
+- **Measurements:** run optimized native builds of both implementations on
+  the same machine, with recorded compiler/toolchain versions and flags.
+  Warm up, repeat, interleave solver order, and report variability. Separate
+  end-to-end solver time from objective/callback and instrumentation cost;
+  include both inexpensive and costlier objectives. Do not mix results from
+  different build configurations or environments.
+- **Statistics and output:** retain per-run JSONL/CSV and configuration
+  identity, then report success/feasibility rates, objective gaps and
+  violations at budget, first-hit evaluations and time, and target curves.
+  Compute expected running time as total hit cost plus unsuccessful-run
+  cost divided by the number of hits; report it as unavailable when there are
+  no hits, and show errors and early termination separately. Include paired
+  comparisons and uncertainty across seeds/instances, not just best runs.
+  Noise-free target scoring and noisy recommendation scoring must remain
+  separate; never let a noisy solver see a hidden true target.
+
+The existing runner already provides seeded instances, target histories,
+monotonic timing, noise, and grouped ERT summaries, but its record schema is
+partial and its local gradient solvers do not enforce the benchmark box.
+Extend it rather than treating its current outputs as a finished NLopt-C
+benchmark. Preserve existing record compatibility or version any new schema.
 
 
 ## Quick start
