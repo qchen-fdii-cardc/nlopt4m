@@ -16,7 +16,7 @@ native-only.
 | Family | Implemented methods |
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
-| Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
+| Bounded | Projected gradient; value-only pattern search, Nelder-Mead and Subplex-style subspace search |
 | Global search | Seeded differential evolution, particle swarm, CRS2-LM-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
@@ -102,7 +102,8 @@ are missing from nlopt4m.
 | `GN_ISRES` | Missing | Implement stochastic ranking, equality and inequality constraints, and population controls. |
 | `GN_ESCH`, `GN_AGS` | Missing | Implement ESCH and AGS; the NLopt AGS reference requires C++ support and has dimensional limitations. |
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
-| `LN_SBPLX`, `LN_PRAXIS` | Missing | Implement Subplex and principal-axis search. Pattern search is not Subplex. |
+| `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
+| `LN_PRAXIS` | Missing | Implement principal-axis search. |
 | `LN_COBYLA` | Missing | Implement derivative-free constrained optimization, including equality, inequality, and bound handling. |
 | `LN_NEWUOA`, `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Missing | Implement the distinct quadratic-model methods and their unconstrained/bounded variants. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
@@ -167,6 +168,12 @@ counterparts use projected gradient and request value and gradient even
 during sampling. Arbitrary subsidiary solvers and Sobol sampling are not yet
 available. A reference probe checks explicit local-solver configuration and
 the initial point at a one-evaluation budget, not full MLSL equivalence.
+`search.subplex` orders free coordinates by normalized progress and performs
+bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
+budget and cancellation across searches. It uses a single normalized step
+and its own step-update and local stopping rules, unlike NLopt's Sbplx.
+A pinned-reference probe checks the initial point and a one-evaluation
+budget only; trajectory and convergence equivalence are not established.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

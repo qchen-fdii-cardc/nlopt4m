@@ -94,6 +94,10 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.subsidiary)
       }
       "NLOPT_LN_NEWUOA" => assert_true(algorithm.bounds is UnconstrainedOnly)
+      "NLOPT_LN_SBPLX" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.subplex"))
+      }
       "NLOPT_GN_AGS" => assert_true(algorithm.build is Cxx)
       "NLOPT_LD_LBFGS" => assert_true(algorithm.build is Luksan)
       "NLOPT_LD_LBFGS_NOCEDAL" =>

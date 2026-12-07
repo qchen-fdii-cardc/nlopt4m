@@ -158,6 +158,25 @@ static void check_mlsl_initialization(nlopt_algorithm algorithm,
     nlopt_destroy(opt);
 }
 
+static void check_sbplx_initialization(void)
+{
+    const double lower[] = { -1.0, -1.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.25, 0.5 };
+    double value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_SBPLX, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 1);
+    assert(trace.points[0][0] == 0.25 && trace.points[0][1] == 0.5);
+    nlopt_destroy(opt);
+}
+
 struct direct_3d_trace {
     int calls;
     double points[11][3];
@@ -211,6 +230,7 @@ int main(void)
     check_mlsl_initialization(NLOPT_GN_MLSL_LDS, NLOPT_LN_NELDERMEAD);
     check_mlsl_initialization(NLOPT_GD_MLSL, NLOPT_LD_SLSQP);
     check_mlsl_initialization(NLOPT_GD_MLSL_LDS, NLOPT_LD_SLSQP);
+    check_sbplx_initialization();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

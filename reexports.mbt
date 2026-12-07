@@ -29,6 +29,7 @@ pub using @search {
   mlsl_halton_nelder_mead,
   mlsl_projected_gradient,
   mlsl_halton_projected_gradient,
+  subplex,
   direct_noscal,
   pattern_search,
   nelder_mead,

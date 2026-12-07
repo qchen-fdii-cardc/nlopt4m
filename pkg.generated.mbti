@@ -73,6 +73,8 @@ pub fn steihaug(ArrayView[Double], Double, (ArrayView[Double]) -> Array[Double] 
 
 pub fn strong_wolfe(Double, ArrayView[Double], ArrayView[Double], (Double) -> (Double, Array[Double]) raise, sufficient_decrease? : Double, curvature? : Double, initial_step? : Double, maximum_step? : Double, max_evaluations? : Int32) -> @line_search.WolfeStep raise
 
+pub fn subplex((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.SearchSolution raise
+
 pub fn trust_region((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @local.TrustRegionSolution raise
 
 pub fn trust_region_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_radius? : Double, max_radius? : Double, acceptance_ratio? : Double, cg_tolerance? : Double, max_cg_iterations? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @local.TrustRegionCgSolution raise
