@@ -63,6 +63,40 @@ test "SQP and SLSQP retain feasible hits and raw status" {
 }
 
 ///|
+test "COBYLA pair preserves reference and scores the bounded search" {
+  let row = reference_fixture()
+  guard row is Object(fields) else { fail("expected reference object") }
+  fields["algorithm"] = @json.to_json("NLOPT_LN_COBYLA")
+  fields["objective_gradients"] = @json.to_json(0)
+  fields["inequality_gradients"] = @json.to_json(0)
+  fields["equality_gradients"] = @json.to_json(0)
+  let (paired, failed) = compare(row, cobyla=true)
+  assert_false(failed)
+  guard paired
+    is {
+      "family": String("cobyla-related"),
+      "reference": raw,
+      "local": {
+        "algorithm": String("cobyla"),
+        "bound_handling": String("native"),
+        "hit_within_budget": True,
+        "error": Null,
+        ..
+      },
+      ..
+    } else {
+    fail("expected scored COBYLA family pair")
+  }
+  assert_eq(raw, row)
+  try decode_reference(row) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected algorithm mismatch")
+  }
+}
+
+///|
 test "feasibility checks both constraint signs, equality and bounds" {
   assert_true(feasible([1.0, 0.25]))
   assert_false(feasible([0.999999, 0.25]))

@@ -46,9 +46,12 @@ fn valid_best(value : Double?, x : Array[Double]?) -> Bool {
 }
 
 ///|
-fn decode_reference(row : Json) -> Reference raise {
+fn decode_reference(
+  row : Json,
+  algorithm~ : String = "NLOPT_LD_SLSQP",
+) -> Reference raise {
   guard row is Object(fields) &&
-    fields.get("algorithm") is Some(String("NLOPT_LD_SLSQP")) &&
+    fields.get("algorithm") == Some(@json.to_json(algorithm)) &&
     fields.get("runtime_version") is Some(String("2.11.0")) &&
     fields.get("case") is Some(String("active_constraints")) &&
     fields.get("dimension") == Some(@json.to_json(2)) &&

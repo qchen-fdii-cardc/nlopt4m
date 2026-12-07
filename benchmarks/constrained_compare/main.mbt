@@ -1,7 +1,14 @@
 ///|
-fn compare(row : Json) -> (Json, Bool) raise {
-  let reference = decode_reference(row)
-  let (local_record, local_failed) = local_run()
+fn compare(row : Json, cobyla~ : Bool = false) -> (Json, Bool) raise {
+  let reference = decode_reference(
+    row,
+    algorithm=if cobyla { "NLOPT_LN_COBYLA" } else { "NLOPT_LD_SLSQP" },
+  )
+  let (local_record, local_failed) = if cobyla {
+    cobyla_run()
+  } else {
+    local_run()
+  }
   let score = reference.feasible_score
   let reference_hit = match score.hit_evaluation {
     Some(hit) => hit <= budget
@@ -12,7 +19,11 @@ fn compare(row : Json) -> (Json, Bool) raise {
     {
       "schema_version": 1,
       "problem": "active_constraints",
-      "family": "sqp-slsqp",
+      "family": if cobyla {
+        "cobyla-related"
+      } else {
+        "sqp-slsqp"
+      },
       "initial": [1.0, 1.0],
       "lower": [-2.0, -2.0],
       "upper": [2.0, 2.0],
@@ -31,29 +42,30 @@ fn compare(row : Json) -> (Json, Bool) raise {
 ///|
 async fn main {
   let args = @env.args()
-  if args.length() != 2 {
-    invalid("usage: constrained_compare REFERENCE_MATRIX.jsonl")
+  if args.length() < 2 ||
+    args.length() > 3 ||
+    (args.length() == 3 && args[2] != "--cobyla") {
+    invalid("usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla]")
   }
+  let cobyla = args.length() == 3
+  let algorithm = if cobyla { "NLOPT_LN_COBYLA" } else { "NLOPT_LD_SLSQP" }
   let mut selected : Json? = None
   for line in @fs.read_lines(args[1]) {
     let row = @json.parse(line[:], reject_duplicate_keys=true)
     if row
-      is {
-        "algorithm": String("NLOPT_LD_SLSQP"),
-        "case": String("active_constraints"),
-        ..
-      } {
+      is { "algorithm": String(name), "case": String("active_constraints"), .. } &&
+      name == algorithm {
       if selected is Some(_) {
-        invalid("duplicate SLSQP reference row")
+        invalid("duplicate reference row")
       }
       selected = Some(row)
     }
   }
   guard selected is Some(reference) else {
-    invalid("missing SLSQP reference row")
+    invalid("missing reference row")
     return
   }
-  let (record, failed) = compare(reference)
+  let (record, failed) = compare(reference, cobyla~)
   println(record.stringify())
   if failed {
     fail("constrained comparison recorded a solver failure")

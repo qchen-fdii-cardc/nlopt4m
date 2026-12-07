@@ -298,6 +298,21 @@ reporting solver failures. Old unscored probe records cannot be compared.
 For the fixed-build smoke case both first reached the feasible target at
 objective evaluation 2; SLSQP then hit its evaluation limit while MoonBit
 stopped at its KKT tolerance. One deterministic case is not algorithm parity.
+
+The same scored matrix can compare the independently implemented
+`search.cobyla` family with pinned `LN_COBYLA`:
+
+```sh
+moon run benchmarks/constrained_compare --target native --release -- nlopt-scored-matrix.jsonl --cobyla
+```
+
+In the pinned smoke run, NLopt first reached the feasible target at evaluation
+4 and used all 100 objective calls; nlopt4m first reached it at evaluation 7
+and reported `Stagnated` after 55 calls. The nlopt4m best point was within the
+specified `1e-8` feasibility tolerance, so its objective can be slightly below
+the exact constrained optimum. These are one-case observations, not evidence
+of algorithm equivalence or a timing benchmark. NLopt retains its two-second
+limit and stop value; nlopt4m uses its own step-stagnation criterion.
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This

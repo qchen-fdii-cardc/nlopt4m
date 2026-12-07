@@ -33,6 +33,25 @@ fn objective(x : ArrayView[Double]) -> Double {
 }
 
 ///|
+fn LocalMeasurements::record(
+  self : LocalMeasurements,
+  x : ArrayView[Double],
+) -> Double {
+  self.evaluations += 1
+  let value = objective(x)
+  if feasible(x) && value.is_finite() {
+    if self.best is None || (self.best is Some(best) && value < best) {
+      self.best = Some(value)
+      self.best_x = Some(x.to_owned())
+    }
+    if self.hit is None && value <= target_value {
+      self.hit = Some(self.evaluations)
+    }
+  }
+  value
+}
+
+///|
 fn[T : ToJson] optional_json(value : T?) -> Json {
   match value {
     Some(item) => @json.to_json(item)
@@ -51,17 +70,7 @@ fn local_run() -> (Json, Bool) {
   let outcome : (String, String?, Int32?) = try {
     let result = @nlopt4m.sqp_with_restoration(
       x => {
-        state.evaluations += 1
-        let value = objective(x)
-        if feasible(x) && value.is_finite() {
-          if state.best is None || (state.best is Some(best) && value < best) {
-            state.best = Some(value)
-            state.best_x = Some(x.to_owned())
-          }
-          if state.hit is None && value <= target_value {
-            state.hit = Some(state.evaluations)
-          }
-        }
+        let value = state.record(x)
         {
           value,
           gradient: [2.0 * x[0], 2.0 * x[1]],
@@ -107,6 +116,50 @@ fn local_run() -> (Json, Bool) {
     "evaluations": @json.to_json(state.evaluations),
     "combined_objective_constraint_calls": @json.to_json(state.evaluations),
     "subproblem_evaluations": optional_json(outcome.2),
+    "hit_evaluation": optional_json(state.hit),
+    "hit_within_budget": @json.to_json(state.hit is Some(hit) && hit <= budget),
+    "best_value": optional_json(state.best),
+    "best_x": optional_json(state.best_x),
+    "termination": @json.to_json(outcome.0),
+    "error": optional_json(outcome.1),
+  }
+  (json, outcome.1 is Some(_))
+}
+
+///|
+fn cobyla_run() -> (Json, Bool) {
+  let state : LocalMeasurements = {
+    evaluations: 0,
+    hit: None,
+    best: None,
+    best_x: None,
+  }
+  let outcome : (String, String?) = try {
+    let result = @nlopt4m.cobyla(
+      x => {
+        value: state.record(x),
+        equalities: [x[1] - 0.25],
+        inequalities: [x[0] - 1.0],
+      },
+      [1.0, 1.0],
+      [-2.0, -2.0],
+      [2.0, 2.0],
+      constraint_tolerance=feasibility_tolerance,
+      max_evaluations=budget,
+    )
+    if result.evaluations != state.evaluations {
+      fail("COBYLA-style callback count disagrees with its solution")
+    }
+    ("\{Repr(result.termination)}", None)
+  } catch {
+    error => ("Error", Some("\{Repr(error)}"))
+  }
+  let json : Json = {
+    "algorithm": "cobyla",
+    "bound_handling": "native",
+    "evaluations": @json.to_json(state.evaluations),
+    "combined_objective_constraint_calls": @json.to_json(state.evaluations),
+    "subproblem_evaluations": Json::null(),
     "hit_evaluation": optional_json(state.hit),
     "hit_within_budget": @json.to_json(state.hit is Some(hit) && hit <= budget),
     "best_value": optional_json(state.best),

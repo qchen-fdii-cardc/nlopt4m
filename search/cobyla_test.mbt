@@ -62,6 +62,26 @@ test "linear-model search handles small-scaled constraints" {
 }
 
 ///|
+test "linear-model search solves the active-constraint benchmark" {
+  let result = @nlopt4m.cobyla(
+    x => {
+      value: x[0] * x[0] + x[1] * x[1],
+      equalities: [x[1] - 0.25],
+      inequalities: [x[0] - 1.0],
+    },
+    [1.0, 1.0],
+    [-2.0, -2.0],
+    [2.0, 2.0],
+    constraint_tolerance=1.0e-8,
+    max_evaluations=100,
+    target_value=1.062501,
+  )
+  assert_true(result.termination is TargetReached)
+  assert_true(result.feasible)
+  assert_true(result.value <= 1.062501)
+}
+
+///|
 test "linear-model search budget includes incomplete simplex construction" {
   let calls = Ref(0)
   let result = @nlopt4m.cobyla(
