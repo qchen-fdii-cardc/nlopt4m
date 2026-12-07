@@ -157,6 +157,16 @@ establish feasibility, accuracy, general support for constraints or parity;
 inspect the final residual and problem class. The matrix uses the same fixed
 COBYLA subsidiary and time limit, so other local choices and expensive
 algorithms require separate investigation.
+To join the full six-case output with the nominal catalog, run:
+
+```sh
+moon run benchmarks/capability_compare --target native --release -- nlopt-probe-matrix.jsonl
+```
+
+Each JSONL row retains the raw probe and separately reports the catalog
+assessment and observed status. The command rejects duplicate, incomplete,
+unexpected-version or differently configured matrices; it cannot authenticate
+the input or prove algorithm availability or solution feasibility.
 
 Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
 with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit

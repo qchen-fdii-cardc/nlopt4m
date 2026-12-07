@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "qchen-fdii-cardc/nlopt4m/benchmarks",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
