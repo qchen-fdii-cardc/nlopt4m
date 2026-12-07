@@ -59,8 +59,9 @@ Matching method names do not guarantee identical iterations or results.
   Six algorithms run by default; `external-pattern` is opt-in. The
   CLI writes to standard output instead of nlopt4r's `--output` file option,
   and existing records are summarized by a separate native command. The
-  native NLopt comparison executable and a CLI for replaying a saved record
-  are not included. Portable environment fields may be marked unavailable.
+  integrated NLopt-linked benchmark executable and a CLI for replaying a saved
+  record are not included; the standalone comparison prototype is described
+  below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
   complete algorithm catalog. For example, COBYLA, BOBYQA, DIRECT, and MMA
   are not implemented. The available SQP and augmented-Lagrangian solvers
@@ -143,24 +144,31 @@ a complete capability or performance test. Library diagnostics may appear on
 standard output; the JSONL records are written separately to the requested
 file. Record the header, library build options and compiler separately. The
 installed reference must be the pinned version for baseline comparisons.
-The optional matrix mode runs each identifier on the bounded and unbounded
-Sphere and on bounded Sphere with either `x[0] - 0.5 <= 0` or
-`x[1] - 0.25 = 0` (tolerance `1e-8`). Rows identify the case, the failing
-setup step or optimization phase, raw status, final point and constraint
-residual. A positive status does not establish feasibility, accuracy, general
-support for constraints or parity; inspect the final residual and problem
-class. The matrix uses the same fixed COBYLA subsidiary and time limit, so
-other local choices and expensive algorithms require separate investigation.
+The optional matrix mode runs each identifier on the bounded, unbounded and
+partially bounded Sphere, and on bounded Sphere with either or both of
+`x[0] - 0.5 <= 0` and `x[1] - 0.25 = 0` (tolerance `1e-8`). In partially
+bounded records `null` bounds denote negative or positive infinity.
+Rows identify the case, the failing setup step or optimization phase, raw
+status, final point and each constraint residual. A positive status does not
+establish feasibility, accuracy, general support for constraints or parity;
+inspect the final residual and problem class. The matrix uses the same fixed
+COBYLA subsidiary and time limit, so other local choices and expensive
+algorithms require separate investigation.
 
 Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
 with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit
 inventory; 43 returned positive codes on this smoke case and the legacy
 `LD_LBFGS_NOCEDAL` returned `NLOPT_INVALID_ARGS`. These are smoke results, not
 algorithm parity or benchmark results.
-The four-case matrix on that build produced 44 rows per case: bounded,
-unbounded, inequality and equality had respectively 43, 23, 14 and 9 positive
-optimization statuses. These counts describe the probe configurations, not
-validated solutions or a complete capability matrix.
+The six-case matrix on that build produced 44 rows per case: bounded,
+unbounded, partially bounded, inequality, equality and both constraints had
+respectively 43, 23, 23, 14, 9 and 9 positive optimization statuses. These
+counts describe the probe configurations, not validated solutions or a
+complete capability matrix.
+Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
+states that its default combined build with Luksan is governed by LGPL
+version 2.1 or later; builds without Luksan have different terms. This
+reference is an external, separately built dependency, not vendored here.
 
 ### Staged implementation and acceptance gates
 
@@ -431,7 +439,8 @@ moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-
 
 The arguments are the adapter, a **new** output directory, first UInt64 seed,
 seed count, dimension, per-dimension budget, a user-supplied reference build
-description, and optional warmup and repeat counts (default 0 and 1).
+description (including its license and build options), and optional warmup
+and repeat counts (default 0 and 1).
 Each warmup uses the first seed for both methods and is excluded from
 summaries; each repeat has separate raw records and summaries so repeated
 measurements are not mistaken for independent seeds. With a single repeat,

@@ -41,7 +41,9 @@ enum probe_case {
     BOX,
     UNBOUNDED,
     BOX_INEQUALITY,
-    BOX_EQUALITY
+    BOX_EQUALITY,
+    PARTIAL_BOUNDS,
+    BOX_BOTH
 };
 
 static int uses_subsidiary(nlopt_algorithm algorithm)
@@ -91,6 +93,8 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     nlopt_opt local = NULL;
     nlopt_result result;
     double x[2] = { 1.0, 1.0 };
+    const double partial_lower[2] = { -2.0, -HUGE_VAL };
+    const double partial_upper[2] = { 2.0, HUGE_VAL };
     double value = NAN;
 
     if (name == NULL || opt == NULL) {
@@ -105,17 +109,21 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     result = nlopt_set_min_objective(opt, sphere, NULL);
     if (result >= 0 && scenario != UNBOUNDED) {
         step = "lower_bounds";
-        result = nlopt_set_lower_bounds1(opt, -2.0);
+        result = scenario == PARTIAL_BOUNDS ?
+                 nlopt_set_lower_bounds(opt, partial_lower) :
+                 nlopt_set_lower_bounds1(opt, -2.0);
     }
     if (result >= 0 && scenario != UNBOUNDED) {
         step = "upper_bounds";
-        result = nlopt_set_upper_bounds1(opt, 2.0);
+        result = scenario == PARTIAL_BOUNDS ?
+                 nlopt_set_upper_bounds(opt, partial_upper) :
+                 nlopt_set_upper_bounds1(opt, 2.0);
     }
-    if (result >= 0 && scenario == BOX_INEQUALITY) {
+    if (result >= 0 && (scenario == BOX_INEQUALITY || scenario == BOX_BOTH)) {
         step = "inequality";
         result = nlopt_add_inequality_constraint(opt, inequality, NULL, 1.0e-8);
     }
-    if (result >= 0 && scenario == BOX_EQUALITY) {
+    if (result >= 0 && (scenario == BOX_EQUALITY || scenario == BOX_BOTH)) {
         step = "equality";
         result = nlopt_add_equality_constraint(opt, equality, NULL, 1.0e-8);
     }
@@ -158,7 +166,9 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     const char *case_name = scenario == BOX ? "box" :
                             scenario == UNBOUNDED ? "unbounded" :
                             scenario == BOX_INEQUALITY ? "box_inequality" :
-                            "box_equality";
+                            scenario == BOX_EQUALITY ? "box_equality" :
+                            scenario == PARTIAL_BOUNDS ? "partial_bounds" :
+                            "box_both";
     fprintf(out,
             "\",\"runtime_version\":\"%d.%d.%d\","
             "\"case\":\"%s\",\"dimension\":2,\"seed\":42,\"maxeval\":100,"
@@ -166,8 +176,10 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
             "\"lower\":%s,\"upper\":%s,\"stopval\":1e-6,"
             "\"constraint_tolerance\":1e-8,\"local_optimizer\":",
             major, minor, patch, case_name,
-            scenario == UNBOUNDED ? "null" : "[-2,-2]",
-            scenario == UNBOUNDED ? "null" : "[2,2]");
+            scenario == UNBOUNDED ? "null" :
+            scenario == PARTIAL_BOUNDS ? "[-2,null]" : "[-2,-2]",
+            scenario == UNBOUNDED ? "null" :
+            scenario == PARTIAL_BOUNDS ? "[2,null]" : "[2,2]");
     json_string(out, uses_subsidiary(algorithm) ? "NLOPT_LN_COBYLA" : NULL);
     fputs(",\"phase\":", out);
     json_string(out, phase);
@@ -188,6 +200,18 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
         (scenario == BOX_INEQUALITY || scenario == BOX_EQUALITY))
         fprintf(out, "%.17g", scenario == BOX_INEQUALITY ? x[0] - 0.5 : x[1] - 0.25);
+    else
+        fputs("null", out);
+    fputs(",\"inequality_value\":", out);
+    if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
+        (scenario == BOX_INEQUALITY || scenario == BOX_BOTH))
+        fprintf(out, "%.17g", x[0] - 0.5);
+    else
+        fputs("null", out);
+    fputs(",\"equality_value\":", out);
+    if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
+        (scenario == BOX_EQUALITY || scenario == BOX_BOTH))
+        fprintf(out, "%.17g", x[1] - 0.25);
     else
         fputs("null", out);
     fputs(",\"message\":", out);
@@ -224,7 +248,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else {
-            for (int scenario = BOX; scenario <= BOX_EQUALITY; ++scenario) {
+            for (int scenario = BOX; scenario <= BOX_BOTH; ++scenario) {
                 if (!probe_case(out, (nlopt_algorithm)i, major, minor, patch,
                                 (enum probe_case)scenario)) {
                     fprintf(stderr, "probe failed; output may be incomplete\n");

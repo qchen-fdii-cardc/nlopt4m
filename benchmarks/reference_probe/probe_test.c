@@ -62,5 +62,25 @@ int main(void)
     assert(strstr(row, "\"phase\":\"optimize\",\"step\":\"optimize\"") != NULL);
     assert(strstr(row, "\"constraint_value\":null") == NULL);
     assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LN_COBYLA, major, minor, patch, BOX_BOTH));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"box_both\"") != NULL);
+    assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    assert(strstr(row, "\"inequality_value\":null") == NULL);
+    assert(strstr(row, "\"equality_value\":null") == NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LD_LBFGS, major, minor, patch, PARTIAL_BOUNDS));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"partial_bounds\"") != NULL);
+    assert(strstr(row, "\"lower\":[-2,null],\"upper\":[2,null]") != NULL);
+    assert(fclose(out) == 0);
     return 0;
 }
