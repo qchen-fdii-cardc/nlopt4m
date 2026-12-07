@@ -256,7 +256,7 @@ static double trace_gradient_inequality(unsigned n, const double *x,
     return 0.5 - x[0];
 }
 
-static void check_ccsaq_initialization(void)
+static void check_ccsa_initialization(nlopt_algorithm algorithm)
 {
     const double lower[] = { -1.0, -1.0 };
     const double upper[] = { 1.0, 1.0 };
@@ -264,7 +264,7 @@ static void check_ccsaq_initialization(void)
     double value;
     int inequality_calls = 0;
     struct direct_trace trace = { 0 };
-    nlopt_opt opt = nlopt_create(NLOPT_LD_CCSAQ, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     assert(opt != NULL);
     assert(nlopt_set_lower_bounds(opt, lower) > 0);
     assert(nlopt_set_upper_bounds(opt, upper) > 0);
@@ -337,7 +337,8 @@ int main(void)
     check_constrained_initialization(NLOPT_GN_ISRES);
     check_constrained_initialization(NLOPT_LN_COBYLA);
     check_esch_initialization();
-    check_ccsaq_initialization();
+    check_ccsa_initialization(NLOPT_LD_CCSAQ);
+    check_ccsa_initialization(NLOPT_LD_MMA);
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

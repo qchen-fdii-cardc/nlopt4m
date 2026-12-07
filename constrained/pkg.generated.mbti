@@ -15,6 +15,8 @@ pub fn equality_constrained_quadratic(ArrayView[Array[Double]], ArrayView[Double
 
 pub fn equality_newton((ArrayView[Double]) -> ConstrainedEvaluation raise, (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], algorithm? : EqualityNewtonMethod, gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> ConstrainedSolution raise
 
+pub fn mma((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, max_dual_sweeps? : Int32) -> MmaSolution raise
+
 pub fn quadratic_minimize(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> QuadraticSolution raise @common.OptimizeError
 
 pub fn sqp_with_restoration((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_subproblem_iterations? : Int32, max_subproblem_evaluations? : Int32, max_restoration_iterations? : Int32, restoration_damping? : Double, restoration_reduction? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> SqpSolution raise
@@ -61,6 +63,17 @@ pub(all) struct Constraints {
 pub(all) enum EqualityNewtonMethod {
   NewtonLagrange
   LagrangeSqp
+}
+
+#derive(@debug.Debug)
+pub(all) struct MmaSolution {
+  x : Array[Double]
+  value : Double
+  constraint_violation : Double
+  feasible : Bool
+  iterations : Int32
+  evaluations : Int32
+  termination : @common.Termination
 }
 
 #derive(@debug.Debug)

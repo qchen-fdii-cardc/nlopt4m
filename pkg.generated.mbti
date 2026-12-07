@@ -59,6 +59,8 @@ pub fn mlsl_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], 
 
 pub fn mlsl_projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, samples_per_generation? : Int32, max_generations? : Int32, max_evaluations? : Int32, local_max_evaluations? : Int32, gradient_tolerance? : Double, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.GlobalSolution raise
 
+pub fn mma((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, max_dual_sweeps? : Int32) -> @constrained.MmaSolution raise
+
 pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
 
 pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : @local.LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @local.NewtonCgSolution raise
@@ -131,6 +133,8 @@ pub using @local {type LineSearch}
 pub using @local {type LocalCheckpoint}
 
 pub using @local {type LocalSearchFailure}
+
+pub using @constrained {type MmaSolution}
 
 pub using @local {type NewtonCgSolution}
 

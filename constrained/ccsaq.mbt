@@ -73,7 +73,7 @@ fn ccsaq_merit(
   }
   let merit = point.state.value + penalty * residual
   if !merit.is_finite() {
-    raise OptimizeError::NumericalFailure("CCSAQ merit overflow")
+    raise OptimizeError::NumericalFailure("CCSA merit overflow")
   }
   merit
 }
@@ -127,6 +127,27 @@ pub fn ccsaq(
   max_inner_iterations~ : Int32 = 40,
   max_dual_sweeps~ : Int32 = 100,
 ) -> CcsaqSolution raise {
+  ccsa_search(
+    objective, initial, lower, upper, false, initial_step, step_tolerance, feasibility_tolerance,
+    max_iterations, max_evaluations, max_inner_iterations, max_dual_sweeps,
+  )
+}
+
+///|
+fn ccsa_search(
+  objective : (ArrayView[Double]) -> ConstrainedEvaluation raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  moving_asymptotes : Bool,
+  initial_step : Double,
+  step_tolerance : Double,
+  feasibility_tolerance : Double,
+  max_iterations : Int32,
+  max_evaluations : Int32,
+  max_inner_iterations : Int32,
+  max_dual_sweeps : Int32,
+) -> CcsaqSolution raise {
   if !initial_step.is_finite() ||
     initial_step <= 0.0 ||
     initial_step > 1.0 ||
@@ -138,13 +159,13 @@ pub fn ccsaq(
     max_evaluations < 1 ||
     max_inner_iterations < 1 ||
     max_dual_sweeps < 1 {
-    raise OptimizeError::InvalidInput("invalid CCSAQ options")
+    raise OptimizeError::InvalidInput("invalid CCSA options")
   }
   let (lo, hi, widths) = @bounds.validate_box(initial, lower, upper)
   let start = initial.to_owned()
   let state = constrained_evaluate(objective, start[:], None)
   if !state.constraints.equalities.is_empty() {
-    raise OptimizeError::InvalidInput("CCSAQ does not support equalities")
+    raise OptimizeError::InvalidInput("CCSA methods do not support equalities")
   }
   let count = state.constraints.inequalities.length()
   let first : CcsaqPoint = {
@@ -156,6 +177,8 @@ pub fn ccsaq(
   let mut current = first
   let mut evaluations = 1
   let mut curvature = 1.0
+  let asymptotes = Array::make(widths.length(), 2.0 * initial_step)
+  let previous_step = Array::make(widths.length(), 0.0)
   for iteration in 0..<max_iterations {
     if evaluations >= max_evaluations {
       return ccsaq_result(
@@ -181,7 +204,7 @@ pub fn ccsaq(
     })
     if gradient.any(value => !value.is_finite()) ||
       raw_rows.any(row => row.any(value => !value.is_finite())) {
-      raise OptimizeError::NumericalFailure("CCSAQ scaled gradient overflow")
+      raise OptimizeError::NumericalFailure("CCSA scaled gradient overflow")
     }
     let scales = raw_rows.mapi((i, row) => {
       let mut scale = current.state.constraints.inequalities[i]
@@ -227,7 +250,7 @@ pub fn ccsaq(
     }
     let penalty = (10.0 * largest_gradient).max(10.0)
     if !penalty.is_finite() {
-      raise OptimizeError::NumericalFailure("CCSAQ penalty overflow")
+      raise OptimizeError::NumericalFailure("CCSA penalty overflow")
     }
     let mut accepted = false
     for _ in 0..<max_inner_iterations {
@@ -238,6 +261,11 @@ pub fn ccsaq(
         lower_step: low,
         upper_step: high,
         curvature,
+        shape: if moving_asymptotes {
+          MovingAsymptotes(asymptotes)
+        } else {
+          Quadratic
+        },
       }
       let direction = ccsaq_subproblem(model, penalty, max_dual_sweeps)
       let mut norm = 0.0
@@ -285,14 +313,7 @@ pub fn ccsaq(
           MaxEvaluations,
         )
       }
-      let mut objective_model = current.state.value
-      for i in 0..<direction.length() {
-        objective_model += gradient[i] * direction[i] +
-          0.5 * curvature * direction[i] * direction[i]
-      }
-      if !objective_model.is_finite() {
-        raise OptimizeError::NumericalFailure("CCSAQ objective model overflow")
-      }
+      let objective_model = model.objective(current.state.value, direction[:])
       let mut conservative = trial_state.value - objective_model <=
         1.0e-12 * trial_state.value.abs().max(objective_model.abs()).max(1.0)
       for i in 0..<count {
@@ -301,7 +322,7 @@ pub fn ccsaq(
         let predicted = model.constraint(i, direction[:])
         if !actual.is_finite() {
           raise OptimizeError::NumericalFailure(
-            "CCSAQ constraint value overflow",
+            "CCSA constraint value overflow",
           )
         }
         if actual - predicted >
@@ -312,6 +333,18 @@ pub fn ccsaq(
       if conservative &&
         ccsaq_merit(trial, scales[:], feasibility_tolerance, penalty) <
         ccsaq_merit(current, scales[:], feasibility_tolerance, penalty) {
+        if moving_asymptotes {
+          for i in 0..<direction.length() {
+            if (direction[i] > 0.0 && previous_step[i] > 0.0) ||
+              (direction[i] < 0.0 && previous_step[i] < 0.0) {
+              asymptotes[i] = (1.2 * asymptotes[i]).min(10.0)
+            } else if (direction[i] > 0.0 && previous_step[i] < 0.0) ||
+              (direction[i] < 0.0 && previous_step[i] > 0.0) {
+              asymptotes[i] = (0.7 * asymptotes[i]).max(1.01 * initial_step)
+            }
+            previous_step[i] = direction[i]
+          }
+        }
         current = trial
         curvature = (curvature * 0.5).max(1.0e-12)
         accepted = true
@@ -319,12 +352,12 @@ pub fn ccsaq(
       }
       curvature *= 10.0
       if !curvature.is_finite() {
-        raise OptimizeError::NumericalFailure("CCSAQ curvature overflow")
+        raise OptimizeError::NumericalFailure("CCSA curvature overflow")
       }
     }
     if !accepted {
       raise OptimizeError::NumericalFailure(
-        "CCSAQ failed to obtain a conservative improving step",
+        "CCSA failed to obtain a conservative improving step",
       )
     }
   }

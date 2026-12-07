@@ -99,6 +99,8 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       "NLOPT_LD_MMA" => {
         assert_true(algorithm.constraints is Inequalities)
         assert_true(algorithm.derivative is Gradient)
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("constrained.mma"))
       }
       "NLOPT_LD_CCSAQ" => {
         assert_true(algorithm.alignment is Related)

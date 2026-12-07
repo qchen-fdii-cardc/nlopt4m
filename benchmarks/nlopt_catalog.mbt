@@ -316,7 +316,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Inequalities,
     false,
     Standard,
-    None,
+    Some("constrained.mma"),
   )
   add_nlopt_family(
     algorithms,
