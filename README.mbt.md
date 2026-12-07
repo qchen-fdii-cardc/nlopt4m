@@ -381,6 +381,13 @@ so their timings are exploratory, not a controlled performance comparison.
 Use the pinned NLopt build, record build and machine metadata separately, and
 do not treat this limited prototype as the planned full comparison harness.
 
+Prototype check: with the pinned NLopt 2.11.0 build described above, the
+two-dimensional Sphere example above reached the target in 3 evaluations for
+L-BFGS and 54 for Nelder-Mead; the corresponding MoonBit runs also first hit
+at 3 and 54. An L-BFGS run with start `[2,1]` and budget 2 reached the target
+only on evaluation 3, and is therefore not a within-budget hit. These are
+single smoke runs, not evidence of general equivalence or comparative speed.
+
 ## Development and release
 
 To browse the local API documentation, run `moon doc --serve` and open
