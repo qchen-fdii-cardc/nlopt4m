@@ -152,6 +152,11 @@ partially bounded Sphere, and on bounded Sphere with either or both of
 bounded records `null` bounds denote negative or positive infinity. An
 additional `active_box` case minimizes `(x[0]-4)^2 + x[1]^2` within
 `[-2,2]^2`; its constrained minimum is 4 at `[2,0]`.
+The `active_constraints` case minimizes Sphere in that box with
+`1 - x[0] <= 0` and `x[1] - 0.25 = 0`, whose minimum is 1.0625 at
+`[1,0.25]`. Its inequality gradient is `[-1,0]` in the NLopt convention;
+the corresponding nlopt4m constraint is `x[0] - 1 >= 0` with gradient
+`[1,0]`.
 Rows identify the case, the failing setup step or optimization phase, raw
 status, final point, each constraint residual, objective and constraint
 callback/gradient counts, and the number of objective calls outside the
@@ -161,7 +166,7 @@ establish feasibility, accuracy, general support for constraints or parity;
 inspect the final residual and problem class. The matrix uses the same fixed
 COBYLA subsidiary and time limit, so other local choices and expensive
 algorithms require separate investigation.
-To join the full seven-case output with the nominal catalog, run:
+To join the full eight-case output with the nominal catalog, run:
 
 ```sh
 moon run benchmarks/capability_compare --target native --release -- nlopt-probe-matrix.jsonl
@@ -170,7 +175,7 @@ moon run benchmarks/capability_compare --target native --release -- nlopt-probe-
 Each JSONL row retains the raw probe and separately reports the catalog
 assessment and observed status. The command rejects duplicate, incomplete,
 unexpected-version or differently configured matrices, and also accepts
-complete older six-case output; it cannot authenticate the input or prove
+complete older six- and seven-case output; it cannot authenticate the input or prove
 algorithm availability or solution feasibility.
 
 Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
@@ -186,6 +191,11 @@ but evaluated outside the box twice and finished near `[4,0]`, illustrating
 why its nominal unbounded classification is not contradicted by a positive
 status. These counts describe the probe configurations, not validated
 solutions or a complete capability matrix.
+On the new active-constraint case, 9 of 44 algorithms returned positive
+optimization statuses. COBYLA and SLSQP both reached the known solution
+in the fixed-build smoke run but returned the evaluation-limit status; the
+MoonBit SQP test solves the same constraints without box enforcement.
+These are not paired benchmarks and do not establish parity.
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This

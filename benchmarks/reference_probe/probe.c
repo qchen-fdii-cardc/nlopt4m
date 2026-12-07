@@ -9,6 +9,7 @@ struct probe_measurements {
     int bounded;
     int partial;
     int shifted;
+    int active_constraints;
     int objective_calls;
     int objective_gradients;
     int inequality_calls;
@@ -50,9 +51,9 @@ static double inequality(unsigned n, const double *x, double *gradient, void *da
     }
     if (gradient != NULL) {
         for (unsigned i = 0; i < n; ++i)
-            gradient[i] = i == 0 ? 1.0 : 0.0;
+            gradient[i] = i == 0 ? (m != NULL && m->active_constraints ? -1.0 : 1.0) : 0.0;
     }
-    return x[0] - 0.5;
+    return m != NULL && m->active_constraints ? 1.0 - x[0] : x[0] - 0.5;
 }
 
 static double equality(unsigned n, const double *x, double *gradient, void *data)
@@ -77,7 +78,8 @@ enum probe_case {
     BOX_EQUALITY,
     PARTIAL_BOUNDS,
     BOX_BOTH,
-    ACTIVE_BOX
+    ACTIVE_BOX,
+    ACTIVE_CONSTRAINTS
 };
 
 static int uses_subsidiary(nlopt_algorithm algorithm)
@@ -133,6 +135,7 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     measurements.bounded = scenario != UNBOUNDED;
     measurements.partial = scenario == PARTIAL_BOUNDS;
     measurements.shifted = scenario == ACTIVE_BOX;
+    measurements.active_constraints = scenario == ACTIVE_CONSTRAINTS;
     double value = NAN;
 
     if (name == NULL || opt == NULL) {
@@ -157,11 +160,13 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
                  nlopt_set_upper_bounds(opt, partial_upper) :
                  nlopt_set_upper_bounds1(opt, 2.0);
     }
-    if (result >= 0 && (scenario == BOX_INEQUALITY || scenario == BOX_BOTH)) {
+    if (result >= 0 && (scenario == BOX_INEQUALITY || scenario == BOX_BOTH ||
+                        scenario == ACTIVE_CONSTRAINTS)) {
         step = "inequality";
         result = nlopt_add_inequality_constraint(opt, inequality, &measurements, 1.0e-8);
     }
-    if (result >= 0 && (scenario == BOX_EQUALITY || scenario == BOX_BOTH)) {
+    if (result >= 0 && (scenario == BOX_EQUALITY || scenario == BOX_BOTH ||
+                        scenario == ACTIVE_CONSTRAINTS)) {
         step = "equality";
         result = nlopt_add_equality_constraint(opt, equality, &measurements, 1.0e-8);
     }
@@ -206,7 +211,8 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
                             scenario == BOX_INEQUALITY ? "box_inequality" :
                             scenario == BOX_EQUALITY ? "box_equality" :
                             scenario == PARTIAL_BOUNDS ? "partial_bounds" :
-                            scenario == BOX_BOTH ? "box_both" : "active_box";
+                            scenario == BOX_BOTH ? "box_both" :
+                            scenario == ACTIVE_BOX ? "active_box" : "active_constraints";
     fprintf(out,
             "\",\"runtime_version\":\"%d.%d.%d\","
             "\"case\":\"%s\",\"dimension\":2,\"seed\":42,\"maxeval\":100,"
@@ -251,13 +257,15 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
         fputs("null", out);
     fputs(",\"inequality_value\":", out);
     if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
-        (scenario == BOX_INEQUALITY || scenario == BOX_BOTH))
-        fprintf(out, "%.17g", x[0] - 0.5);
+        (scenario == BOX_INEQUALITY || scenario == BOX_BOTH ||
+         scenario == ACTIVE_CONSTRAINTS))
+        fprintf(out, "%.17g", scenario == ACTIVE_CONSTRAINTS ? 1.0 - x[0] : x[0] - 0.5);
     else
         fputs("null", out);
     fputs(",\"equality_value\":", out);
     if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
-        (scenario == BOX_EQUALITY || scenario == BOX_BOTH))
+        (scenario == BOX_EQUALITY || scenario == BOX_BOTH ||
+         scenario == ACTIVE_CONSTRAINTS))
         fprintf(out, "%.17g", x[1] - 0.25);
     else
         fputs("null", out);
@@ -295,7 +303,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else {
-            for (int scenario = BOX; scenario <= ACTIVE_BOX; ++scenario) {
+            for (int scenario = BOX; scenario <= ACTIVE_CONSTRAINTS; ++scenario) {
                 if (!probe_case(out, (nlopt_algorithm)i, major, minor, patch,
                                 (enum probe_case)scenario)) {
                     fprintf(stderr, "probe failed; output may be incomplete\n");

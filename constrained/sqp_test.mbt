@@ -23,6 +23,29 @@ test "SQP solves nonlinear equality and inequality constraints" {
 }
 
 ///|
+test "SQP solves the active-constraint reference probe with reversed inequality" {
+  let result = @nlopt4m.sqp_with_restoration(
+    x => {
+      value: x[0] * x[0] + x[1] * x[1],
+      gradient: [2.0 * x[0], 2.0 * x[1]],
+      constraints: {
+        equalities: [x[1] - 0.25],
+        inequalities: [x[0] - 1.0],
+        equality_jacobian: [[0.0, 1.0]],
+        inequality_jacobian: [[1.0, 0.0]],
+      },
+    },
+    [1.0, 1.0],
+  )
+  let solution = result.constrained
+  assert_true(solution.solution.termination is KktTolerance)
+  assert_true((solution.solution.x[0] - 1.0).abs() <= 1.0e-6)
+  assert_true((solution.solution.x[1] - 0.25).abs() <= 1.0e-6)
+  assert_true((solution.solution.value - 1.0625).abs() <= 1.0e-6)
+  assert_true(solution.constraint_violation <= 1.0e-6)
+}
+
+///|
 test "SQP restores inconsistent linearized equalities" {
   let result = @nlopt4m.sqp_with_restoration(
     x => {

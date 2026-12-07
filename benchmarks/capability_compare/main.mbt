@@ -41,7 +41,7 @@ fn problem_class(name : String) -> @benchmarks.NloptProblemClass raise {
         inequalities: false,
         equalities: true,
       }
-    "box_both" =>
+    "box_both" | "active_constraints" =>
       {
         dimension: 2,
         bounds: FiniteBounds,
@@ -170,6 +170,9 @@ fn compare_matrix(rows : ArrayView[Json]) -> Array[Json] raise {
     })
   }
   let active_cases = rows.any(row => row is { "case": String("active_box"), .. })
+  let constrained_cases = rows.any(row => {
+    row is { "case": String("active_constraints"), .. }
+  })
   for algorithm in catalog {
     for
       case_name in [
@@ -181,6 +184,9 @@ fn compare_matrix(rows : ArrayView[Json]) -> Array[Json] raise {
     }
     if active_cases && !seen.contains((algorithm.id, "active_box")) {
       invalid("incomplete active-bound probe cases")
+    }
+    if constrained_cases && !seen.contains((algorithm.id, "active_constraints")) {
+      invalid("incomplete active-constraint probe cases")
     }
   }
   output

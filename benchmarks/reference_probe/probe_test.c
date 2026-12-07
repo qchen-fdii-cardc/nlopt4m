@@ -26,6 +26,12 @@ int main(void)
     assert(gradient[0] == 0.0 && gradient[1] == 1.0);
     assert(measurements.inequality_calls == 1 && measurements.inequality_gradients == 1);
     assert(measurements.equality_calls == 1 && measurements.equality_gradients == 1);
+    measurements.active_constraints = 1;
+    assert(inequality(2, point, gradient, &measurements) == 0.0);
+    assert(gradient[0] == -1.0 && gradient[1] == 0.0);
+    const double infeasible[2] = { 0.0, 0.25 };
+    assert(inequality(2, infeasible, gradient, &measurements) == 1.0);
+    measurements.active_constraints = 0;
     FILE *out = tmpfile();
     assert(out != NULL);
 
@@ -100,6 +106,21 @@ int main(void)
     assert(fgets(row, sizeof(row), out) != NULL);
     assert(strstr(row, "\"case\":\"partial_bounds\"") != NULL);
     assert(strstr(row, "\"lower\":[-2,null],\"upper\":[2,null]") != NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LD_SLSQP, major, minor, patch, ACTIVE_CONSTRAINTS));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"active_constraints\"") != NULL);
+    assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    const char *ineq = strstr(row, "\"inequality_value\":");
+    const char *eq = strstr(row, "\"equality_value\":");
+    const char *objective = strstr(row, "\"value\":");
+    assert(ineq != NULL && strtod(ineq + strlen("\"inequality_value\":"), NULL) <= 1e-6);
+    assert(eq != NULL && fabs(strtod(eq + strlen("\"equality_value\":"), NULL)) <= 1e-6);
+    assert(objective != NULL && fabs(strtod(objective + strlen("\"value\":"), NULL) - 1.0625) <= 1e-5);
     assert(fclose(out) == 0);
 
     out = tmpfile();
