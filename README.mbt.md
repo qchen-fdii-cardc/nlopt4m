@@ -106,7 +106,7 @@ are missing from nlopt4m.
 | `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
 | `LN_PRAXIS` | Missing | Implement principal-axis search. |
 | `LN_COBYLA` | Related: `search.cobyla` | Compare the interpolation simplex, trust-region subproblem, constraint restoration and stopping against the pinned reference. |
-| `LN_NEWUOA` | Missing | Implement the unconstrained quadratic-model method. |
+| `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
@@ -204,7 +204,10 @@ rebuilds the model rather than updating a smaller interpolation set, and
 does not solve the box-constrained subproblem directly. It can require many
 more evaluations and is not verified equivalent. The pinned probes check the
 initial point and a one-evaluation limit for `LN_BOBYQA` and
-`LN_NEWUOA_BOUND` only.
+`LN_NEWUOA_BOUND` only. `search.unbounded_quadratic_search` uses the same
+full-model strategy without bounds and measures its step sizes in absolute
+units. A separate pinned `LN_NEWUOA` probe checks only the initial point and
+one-evaluation limit in the absence of bounds.
 `constrained.ccsaq` constructs convex separable quadratic models for a
 gradient objective and nonlinear inequalities, solves a bounded dual with
 an L1 infeasibility penalty, and retries when a trial violates model

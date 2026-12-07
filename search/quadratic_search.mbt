@@ -47,6 +47,49 @@ pub fn quadratic_search(
       "quadratic interpolation dimension overflow",
     )
   }
+  quadratic_search_impl(
+    objective,
+    initial,
+    BoxDomain(lo, hi, widths, axes),
+    initial_step,
+    step_tolerance,
+    max_iterations,
+    max_evaluations,
+    target_value,
+    observer,
+  )
+}
+
+///|
+priv enum QuadraticDomain {
+  BoxDomain(Array[Double], Array[Double], Array[Double], Array[Int32])
+  UnboundedDomain
+}
+
+///|
+fn quadratic_search_impl(
+  objective : (ArrayView[Double]) -> Double raise,
+  initial : ArrayView[Double],
+  domain : QuadraticDomain,
+  initial_step : Double,
+  step_tolerance : Double,
+  max_iterations : Int32,
+  max_evaluations : Int32,
+  target_value : Double?,
+  observer : ((SearchEvent) -> SearchControl raise)?,
+) -> SearchSolution raise {
+  let (lo, hi, widths, axes) = match domain {
+    BoxDomain(lo, hi, widths, axes) => (lo, hi, widths, axes)
+    UnboundedDomain =>
+      (
+        [],
+        [],
+        Array::make(initial.length(), 1.0),
+        [
+          for i in 0..<initial.length() => i
+        ],
+      )
+  }
   let start = initial.to_owned()
   let value = value_only(objective, start[:])
   let run : ValueSearch = {
@@ -81,14 +124,22 @@ pub fn quadratic_search(
     let hessian = [ for _ in 0..<n => Array::make(n, 0.0) ]
     for i in 0..<n {
       let axis = axes[i]
-      let forward = hi[axis] - current[axis]
-      let backward = current[axis] - lo[axis]
       let distance = radius * widths[axis]
       let first = current.copy()
-      first[axis] = if forward >= backward {
-        current[axis] + distance.min(forward)
-      } else {
-        current[axis] - distance.min(backward)
+      first[axis] = match domain {
+        BoxDomain(_, _, _, _) => {
+          let forward = hi[axis] - current[axis]
+          let backward = current[axis] - lo[axis]
+          if forward >= backward {
+            current[axis] + distance.min(forward)
+          } else {
+            current[axis] - distance.min(backward)
+          }
+        }
+        UnboundedDomain => current[axis] + distance
+      }
+      if !first[axis].is_finite() {
+        raise OptimizeError::NumericalFailure("quadratic sample overflow")
       }
       let t1 = (first[axis] - current[axis]) / widths[axis]
       if t1 == 0.0 {
@@ -99,13 +150,22 @@ pub fn quadratic_search(
         return run.result(iteration, reason)
       }
       let second = current.copy()
-      second[axis] = if t1 > 0.0 &&
-        backward >= 0.5 * (first[axis] - current[axis]) {
-        current[axis] - distance.min(backward)
-      } else if t1 < 0.0 && forward >= 0.5 * (current[axis] - first[axis]) {
-        current[axis] + distance.min(forward)
-      } else {
-        current[axis] + 0.5 * (first[axis] - current[axis])
+      second[axis] = match domain {
+        BoxDomain(_, _, _, _) => {
+          let forward = hi[axis] - current[axis]
+          let backward = current[axis] - lo[axis]
+          if t1 > 0.0 && backward >= 0.5 * (first[axis] - current[axis]) {
+            current[axis] - distance.min(backward)
+          } else if t1 < 0.0 && forward >= 0.5 * (current[axis] - first[axis]) {
+            current[axis] + distance.min(forward)
+          } else {
+            current[axis] + 0.5 * (first[axis] - current[axis])
+          }
+        }
+        UnboundedDomain => current[axis] - distance
+      }
+      if !second[axis].is_finite() {
+        raise OptimizeError::NumericalFailure("quadratic sample overflow")
       }
       let t2 = (second[axis] - current[axis]) / widths[axis]
       if t2 == 0.0 || t1 == t2 {
@@ -155,12 +215,19 @@ pub fn quadratic_search(
     let actual_step = Array::make(n, 0.0)
     for i in 0..<n {
       let axis = axes[i]
-      trial[axis] = crs_bounded_move(
-        current[axis],
-        solution.step[i] * widths[axis],
-        lo[axis],
-        hi[axis],
-      )
+      trial[axis] = match domain {
+        BoxDomain(_, _, _, _) =>
+          crs_bounded_move(
+            current[axis],
+            solution.step[i] * widths[axis],
+            lo[axis],
+            hi[axis],
+          )
+        UnboundedDomain => current[axis] + solution.step[i]
+      }
+      if !trial[axis].is_finite() {
+        raise OptimizeError::NumericalFailure("quadratic trial overflow")
+      }
       actual_step[i] = (trial[axis] - current[axis]) / widths[axis]
     }
     if trial == current {

@@ -34,6 +34,7 @@ pub using @search {
   esch,
   cobyla,
   quadratic_search,
+  unbounded_quadratic_search,
   type CobylaSolution,
   type CobylaEvent,
   type ValueConstraints,

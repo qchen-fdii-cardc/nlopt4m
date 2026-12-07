@@ -93,6 +93,8 @@ pub fn trust_region_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (Ar
 
 pub fn trust_region_subproblem(ArrayView[Double], ArrayView[Array[Double]], Double) -> @local.TrustRegionStep raise @common.OptimizeError
 
+pub fn unbounded_quadratic_search((ArrayView[Double]) -> Double raise, ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.SearchSolution raise
+
 // Errors
 
 // Types and methods

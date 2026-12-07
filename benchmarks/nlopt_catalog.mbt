@@ -356,7 +356,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    None,
+    Some("search.unbounded_quadratic_search"),
   )
   add_nlopt_family(
     algorithms,

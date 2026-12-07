@@ -177,6 +177,21 @@ static void check_local_initialization(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+static void check_unbounded_newuoa_initialization(void)
+{
+    double x[] = { 0.25, 0.5 };
+    double value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_NEWUOA, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 1);
+    assert(trace.points[0][0] == 0.25 && trace.points[0][1] == 0.5);
+    nlopt_destroy(opt);
+}
+
 static double trace_constraint(unsigned n, const double *x, double *gradient,
                                void *data)
 {
@@ -334,6 +349,7 @@ int main(void)
     check_local_initialization(NLOPT_LN_SBPLX);
     check_local_initialization(NLOPT_LN_BOBYQA);
     check_local_initialization(NLOPT_LN_NEWUOA_BOUND);
+    check_unbounded_newuoa_initialization();
     check_constrained_initialization(NLOPT_GN_ISRES);
     check_constrained_initialization(NLOPT_LN_COBYLA);
     check_esch_initialization();
