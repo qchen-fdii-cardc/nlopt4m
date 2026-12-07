@@ -88,6 +88,7 @@ test "comparison records allow Rosenbrock without widening sphere records" {
     "lbfgs",
   ])
   validate_comparison_selection([Rosenbrock], [Lbfgs, NelderMead])
+  validate_comparison_selection([Booth], [Lbfgs, Direct])
   try validate_sphere_selection([Rosenbrock], [Lbfgs]) catch {
     @benchmarks.BenchmarkError::InvalidInput(_) => ()
     error => fail("unexpected error: \{Repr(error)}")

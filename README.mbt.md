@@ -398,8 +398,8 @@ Export starts as JSONL, for example:
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 
-An experimental standalone NLopt-C adapter supports Sphere, Rosenbrock and
-Rastrigin with
+An experimental standalone NLopt-C adapter supports Sphere, Rosenbrock,
+Rastrigin and Booth with
 `LD_LBFGS`, `LD_VAR1`, `LD_VAR2`, `LN_NELDERMEAD` and `GN_DIRECT`. For Sphere, the exported reference start for seed 0 is
 `[2.0907541542656185,-0.3407827771038985]`:
 
@@ -437,7 +437,7 @@ Use the pinned NLopt build, record build and machine metadata separately, and
 do not treat this limited prototype as the planned full comparison harness.
 The C and MoonBit tests independently check Sphere objective and gradient
 at `[1,2]` and `[5,-5]`, Rosenbrock at `[1,2,3]` and `[-3,3]`, and
-Rastrigin at `[0.25,0.5]`;
+Rastrigin at `[0.25,0.5]`, and Booth at `[0,0]` and `[2,-1]`;
 the C test also checks box-boundary scoring:
 
 ```sh
@@ -472,6 +472,10 @@ Similarly, `--rastrigin` and `--comparison-records --problem rastrigin`
 select the multimodal Rastrigin problem (dimension at least 1), with scoring
 box `[-5.12,5.12]` and Nelder-Mead step `0.1 * 10.24`. A local solver may
 terminate at a nonglobal minimum; such runs count as misses, not errors.
+Booth uses `--booth` and `--problem booth`, requires dimension 2, and uses
+the box `[-10,10]` with a Nelder-Mead step of 2. Unlike Sphere and Rastrigin,
+its minimizer `[1,3]` is not at the box center, making it a useful DIRECT
+comparison.
 
 The MoonBit BFGS baseline can also be compared separately with NLopt's two
 variable-metric variants on the same exported start:
@@ -509,7 +513,8 @@ repeat counts when selecting a family:
 moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-var1-run 0 2 2 1000 "NLopt commit, license, build options, compiler and flags" 1 2 bfgs-var1
 ```
 
-An optional problem argument after the family selects Rosenbrock or Rastrigin
+An optional problem argument after the family selects Rosenbrock, Rastrigin
+or Booth
 (the default is Sphere):
 
 ```sh
@@ -523,6 +528,12 @@ not independent optimization trials. For example:
 ```sh
 moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-direct-run 0 1 2 100 "NLopt commit, license, build options, compiler and flags" 1 2 direct rosenbrock
 ```
+
+For an off-center DIRECT comparison, replace the final arguments with
+`0 1 2 300 "NLopt commit, license, build options, compiler and flags" 1 2 direct booth`
+and use a new output directory. In one pinned-build Booth smoke run, nlopt4m
+and NLopt reached `1e-6` after 509 and 481 evaluations respectively.
+This single deterministic case does not establish parity or performance.
 
 In one smoke run of this two-dimensional Rosenbrock setup, the 200-evaluation
 budget produced best values 0.0733 for nlopt4m and 0.01235 for NLopt 2.11.0;

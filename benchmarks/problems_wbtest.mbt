@@ -122,3 +122,13 @@ test "Rastrigin comparison oracle agrees at the C adapter fixture" {
   assert_true((gradient[0] - (0.5 + 20.0 * @math.PI)).abs() < 1.0e-12)
   assert_true((gradient[1] - 1.0).abs() < 1.0e-12)
 }
+
+///|
+test "Booth comparison oracle agrees at the C adapter fixtures" {
+  let (value, gradient) = objective(Booth, [2.0, -1.0])
+  assert_eq(value, 53.0)
+  assert_eq(gradient, [-22.0, -32.0])
+  let (center, center_gradient) = objective(Booth, [0.0, 0.0])
+  assert_eq(center, 74.0)
+  assert_eq(center_gradient, [-34.0, -38.0])
+}

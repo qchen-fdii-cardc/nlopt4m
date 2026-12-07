@@ -101,6 +101,11 @@ fn comparison_value(
         let angle = 2.0 * @math.PI * coordinate
         value += coordinate * coordinate + 10.0 * (1.0 - @math.cos(angle))
       }
+    Booth => {
+      let a = x[0] + 2.0 * x[1] - 7.0
+      let b = 2.0 * x[0] + x[1] - 5.0
+      value = a * a + b * b
+    }
     _ => abort("unsupported comparison problem")
   }
   value
@@ -142,6 +147,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     "sphere" => (Sphere, 5.0)
     "rosenbrock" => (Rosenbrock, 3.0)
     "rastrigin" => (Rastrigin, 5.12)
+    "booth" => (Booth, 10.0)
     _ => {
       invalid("unsupported comparison problem")
       (Sphere, 5.0)
@@ -151,6 +157,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   let reference_seed = seed_value(reference.seed)
   let run_seed = @string.parse_uint64(run.seed[:])
   if start.dimension < (if problem is Rosenbrock { 2 } else { 1 }) ||
+    (problem is Booth && start.dimension != 2) ||
     start.dimension > 128 {
     invalid("invalid comparison dimension")
   }
@@ -179,6 +186,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       Sphere => "Sphere"
       Rosenbrock => "Rosenbrock"
       Rastrigin => "Rastrigin"
+      Booth => "Booth"
       _ => abort("unsupported comparison problem")
     }) ||
     reference.problem != start.problem ||

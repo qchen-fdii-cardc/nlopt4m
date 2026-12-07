@@ -86,7 +86,8 @@ fn validate_comparison_selection(
   if problems.length() != 1 ||
     !(problems[0] is Sphere ||
     problems[0] is Rosenbrock ||
-    problems[0] is Rastrigin) ||
+    problems[0] is Rastrigin ||
+    problems[0] is Booth) ||
     algorithms.is_empty() ||
     !algorithms.all(algorithm => {
       algorithm is Bfgs ||
@@ -95,7 +96,7 @@ fn validate_comparison_selection(
       algorithm is Direct
     }) {
     raise @benchmarks.BenchmarkError::InvalidInput(
-      "--comparison-records requires sphere, rosenbrock or rastrigin and bfgs,lbfgs,nelder-mead,direct",
+      "--comparison-records requires sphere, rosenbrock, rastrigin or booth and bfgs,lbfgs,nelder-mead,direct",
     )
   }
 }
@@ -149,6 +150,11 @@ fn main raise {
   }
   if comparison_records {
     validate_comparison_selection(problems[:], algorithms[:])
+    if problems[0] is Booth && dimension != 2 {
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "Booth comparisons require dimension 2",
+      )
+    }
   }
   if args.contains("--starts") {
     for problem in problems {

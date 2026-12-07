@@ -88,6 +88,8 @@ async fn reference_run(
     args.push("--rosenbrock")
   } else if problem == "rastrigin" {
     args.push("--rastrigin")
+  } else if problem == "booth" {
+    args.push("--booth")
   }
   let result = @process.run(
     executable[:],
@@ -370,7 +372,7 @@ async fn main {
     args.length() != 11 &&
     args.length() != 12 {
     fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2|direct [sphere|rosenbrock|rastrigin]]]",
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2|direct [sphere|rosenbrock|rastrigin|booth]]]",
     )
   }
   let adapter = args[1]
@@ -391,7 +393,10 @@ async fn main {
   }
   let family = if args.length() >= 11 { args[10] } else { "default" }
   let problem = if args.length() == 12 { args[11] } else { "sphere" }
-  if problem != "sphere" && problem != "rosenbrock" && problem != "rastrigin" {
+  if problem != "sphere" &&
+    problem != "rosenbrock" &&
+    problem != "rastrigin" &&
+    problem != "booth" {
     fail("unknown comparison problem")
   }
   let algorithms = match family {
@@ -404,7 +409,8 @@ async fn main {
   if !valid_parameters(first, count, dimension, budget, args[7]) ||
     !valid_repetitions(count, warmups, repeats) ||
     (family == "direct" && count != 1) ||
-    (problem == "rosenbrock" && dimension < 2) {
+    (problem == "rosenbrock" && dimension < 2) ||
+    (problem == "booth" && dimension != 2) {
     fail(
       "invalid count, dimension, budget, seed range, build description, warmups, or repeats; DIRECT requires count=1",
     )
