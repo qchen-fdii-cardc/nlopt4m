@@ -48,6 +48,9 @@ fn direct_selected(
   for rectangle in rectangles {
     if rectangle.splittable {
       let radius = direct_radius(rectangle.half[:])
+      if !radius.is_finite() {
+        raise OptimizeError::NumericalFailure("DIRECT rectangle size overflow")
+      }
       if radius > 0.0 {
         match index.get(radius) {
           Some(i) => groups[i].value = groups[i].value.min(rectangle.value)
@@ -145,6 +148,54 @@ pub fn direct(
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
 ) -> SearchSolution raise {
+  direct_impl(
+    objective, lower, upper, true, epsilon, max_iterations, max_evaluations, target_value,
+  )
+}
+
+///|
+/// Deterministic DIRECT-style search without rescaling the finite box.
+/// Rectangles are selected and divided using their original coordinate
+/// lengths, so differently scaled variables receive different weights.
+/// The starting point, stopping rules, error behavior, and budget accounting
+/// are otherwise the same as `direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct_noscal(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct_noscal(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  direct_impl(
+    objective, lower, upper, false, epsilon, max_iterations, max_evaluations, target_value,
+  )
+}
+
+///|
+fn direct_impl(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  scaled : Bool,
+  epsilon : Double,
+  max_iterations : Int32,
+  max_evaluations : Int32,
+  target_value : Double?,
+) -> SearchSolution raise {
   if !epsilon.is_finite() || epsilon < 0.0 {
     raise OptimizeError::InvalidInput(
       "DIRECT epsilon must be finite and nonnegative",
@@ -167,7 +218,17 @@ pub fn direct(
   let rectangles : Array[DirectRectangle] = [
     {
       center,
-      half: widths.map(width => if width > 0.0 { 0.5 } else { 0.0 }),
+      half: widths.map(width => {
+        if scaled {
+          if width > 0.0 {
+            0.5
+          } else {
+            0.0
+          }
+        } else {
+          width * 0.5
+        }
+      }),
       value: initial,
       splittable: true,
     },
@@ -191,7 +252,11 @@ pub fn direct(
       let candidates : Array[(Int32, Array[Double], Array[Double])] = []
       for i in 0..<widths.length() {
         if rectangle.half[i] == longest && longest > 0.0 {
-          let offset = widths[i] * (longest * (2.0 / 3.0))
+          let offset = if scaled {
+            widths[i] * (longest * (2.0 / 3.0))
+          } else {
+            longest * (2.0 / 3.0)
+          }
           let negative = rectangle.center.copy()
           let positive = rectangle.center.copy()
           negative[i] = (negative[i] - offset).clamp(min=lo[i], max=hi[i])

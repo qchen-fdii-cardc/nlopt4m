@@ -20,6 +20,7 @@ pub using @line_search {armijo, strong_wolfe, type ArmijoStep, type WolfeStep}
 ///|
 pub using @search {
   direct,
+  direct_noscal,
   pattern_search,
   nelder_mead,
   differential_evolution,

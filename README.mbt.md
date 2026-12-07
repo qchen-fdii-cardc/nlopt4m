@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
-| Global search | Seeded differential evolution and particle swarm; deterministic scaled DIRECT-style search |
+| Global search | Seeded differential evolution and particle swarm; deterministic scaled and unscaled DIRECT-style search |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -64,9 +64,9 @@ Matching method names do not guarantee identical iterations or results.
   below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
   complete algorithm catalog. For example, COBYLA, BOBYQA, and MMA
-  are not implemented. The independent DIRECT-style search has not been
-  validated against NLopt. The available SQP and augmented-Lagrangian solvers
-  should not be assumed to reproduce NLopt's corresponding implementations.
+  are not implemented. Independent DIRECT-style searches are not yet
+  validated for NLopt equivalence. The available SQP and augmented-Lagrangian
+  solvers should not be assumed to reproduce NLopt's corresponding implementations.
 
 ## Next stage: NLopt alignment and native benchmarks
 
@@ -90,7 +90,8 @@ are missing from nlopt4m.
 | NLopt identifiers | nlopt4m today | Work required |
 | --- | --- | --- |
 | `GN_DIRECT` | Related: `search.direct` | Compare center initialization, subdivision, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
-| `GN_DIRECT_L`, `GN_DIRECT_L_RAND`, `GN_DIRECT_NOSCAL`, `GN_DIRECT_L_NOSCAL`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement local bias, random tie-breaking, and scaled/unscaled variants. |
+| `GN_DIRECT_NOSCAL` | Related: `search.direct_noscal` | Compare unscaled rectangle selection, subdivision and stopping against the pinned reference; it is not yet verified equivalent. |
+| `GN_DIRECT_L`, `GN_DIRECT_L_RAND`, `GN_DIRECT_L_NOSCAL`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement local bias, random tie-breaking, and scaled/unscaled variants. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Missing | Address the original implementation variants and their inequality and stopping behavior separately; do not label modern DIRECT as these variants. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
 | `GN_CRS2_LM` | Missing | Implement controlled random search with local mutation. |
@@ -128,6 +129,12 @@ To print the inventory as JSONL, run
 `NloptAlgorithm::assess` can screen obvious problem-class incompatibilities;
 its `Candidate` result is not a guarantee of build availability or applicability,
 and subsidiary algorithms must be checked separately.
+
+The unscaled DIRECT regression probes use the asymmetric box
+`[-9,9] x [-1,1]`: both `search.direct_noscal` and the pinned NLopt 2.11.0
+`GN_DIRECT_NOSCAL` first sample along the longer physical side and continue
+along it, while the scaled solver also samples the other side. This narrow
+geometry check is not a full trace or convergence comparison.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:
@@ -239,7 +246,7 @@ reference is an external, separately built dependency, not vendored here.
    criteria. Preserve native NLopt status codes alongside nlopt4m termination
    reasons. **Gate:** every identifier has an explicit status and supported
    problem classes; unavailable and unsupported combinations are reported.
-2. **Build the comparison harness before claiming parity.** Extend the
+2. **Maintain the comparison harness without delaying missing algorithms.** Extend the
    existing `benchmarks/` catalog and runner with a versioned experiment
    manifest and separate nlopt4m-native and NLopt-C adapters. Keep the C
    dependency optional and isolated from the solver packages. Use one shared
@@ -249,7 +256,9 @@ reference is an external, separately built dependency, not vendored here.
    timing. Provide a smoke comparison for L-BFGS and Nelder-Mead on their
    common supported domains, explicitly labeled as family comparisons.
    **Gate:** repeatable paired records, oracle agreement, failure propagation,
-   and tests for missing NLopt and unavailable algorithms.
+   and tests for missing NLopt and unavailable algorithms. The current
+   baseline is sufficient to begin implementing missing methods; expand the
+   harness as needed for each method rather than waiting for the full matrix.
 3. **Implement shared semantics and high-priority methods.** Add evaluation
    accounting, optional gradients, bounds and constraint plumbing, stop
    criteria, initial steps, and local-solver composition as needed without

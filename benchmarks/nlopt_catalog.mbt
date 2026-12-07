@@ -117,8 +117,18 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
+    ["NLOPT_GN_DIRECT_NOSCAL"],
+    ValueOnly,
+    FiniteBox,
+    NoNonlinearConstraints,
+    false,
+    Standard,
+    Some("search.direct_noscal"),
+  )
+  add_nlopt_family(
+    algorithms,
     [
-      "NLOPT_GN_DIRECT_L", "NLOPT_GN_DIRECT_L_RAND", "NLOPT_GN_DIRECT_NOSCAL", "NLOPT_GN_DIRECT_L_NOSCAL",
+      "NLOPT_GN_DIRECT_L", "NLOPT_GN_DIRECT_L_RAND", "NLOPT_GN_DIRECT_L_NOSCAL",
       "NLOPT_GN_DIRECT_L_RAND_NOSCAL", "NLOPT_GN_CRS2_LM", "NLOPT_GN_ESCH",
     ],
     ValueOnly,

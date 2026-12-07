@@ -5,8 +5,50 @@
 #include <assert.h>
 #include <string.h>
 
+struct direct_trace {
+    int calls;
+    double points[5][2];
+};
+
+static double trace_direct(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct direct_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    if (trace->calls < 5) {
+        trace->points[trace->calls][0] = x[0];
+        trace->points[trace->calls][1] = x[1];
+    }
+    ++trace->calls;
+    return 0.0;
+}
+
+static void check_unscaled_direct(void)
+{
+    const double lower[] = { -9.0, -1.0 };
+    const double upper[] = { 9.0, 1.0 };
+    double x[] = { 0.0, 0.0 };
+    double value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT_NOSCAL, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 5) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(trace.calls >= 5);
+    assert(trace.points[0][0] == 0.0 && trace.points[0][1] == 0.0);
+    assert(fabs(fabs(trace.points[1][0]) - 6.0) < 1e-12);
+    assert(fabs(fabs(trace.points[2][0]) - 6.0) < 1e-12);
+    assert(fabs(trace.points[1][0] + trace.points[2][0]) < 1e-12);
+    assert(trace.points[1][1] == 0.0 && trace.points[2][1] == 0.0);
+    assert(trace.points[3][1] == 0.0 && fabs(trace.points[3][0]) > 1.9);
+    nlopt_destroy(opt);
+}
+
 int main(void)
 {
+    check_unscaled_direct();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };
