@@ -353,6 +353,29 @@ Export starts as JSONL, for example:
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 
+An experimental standalone NLopt-C Sphere adapter supports `LD_LBFGS` and
+`LN_NELDERMEAD`. For example, the exported reference start for seed 0 is
+`[2.0907541542656185,-0.3407827771038985]`:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/reference_probe/sphere_bench.c -lnlopt -lm -o sphere-bench
+./sphere-bench sphere-lbfgs.jsonl LD_LBFGS 0 reference-chacha8 2 1000 2.0907541542656185 -0.3407827771038985
+moon run benchmarks/cmd --target native --release -- --problem sphere --algorithms lbfgs --seeds 0..1 --dimension 2 --budget-per-dimension 1000 --reference-start
+```
+
+The adapter takes a new output file, algorithm, seed, initialization label,
+dimension, per-dimension budget, and exactly that many coordinates. The seed
+and label identify the provided start; the adapter does not generate or verify
+it. It records the actual coordinates, library version, budget, raw NLopt
+result, call counts, first feasible target hit, best feasible point and timing.
+L-BFGS is unbounded, like the current MoonBit runner; Nelder-Mead uses
+`[-5,5]` bounds and an initial step of 1. Both use target `1e-6`, but other
+solver stopping rules and implementation details differ. NLopt can exceed
+its evaluation limit. The two adapters currently have different bookkeeping,
+so their timings are exploratory, not a controlled performance comparison.
+Use the pinned NLopt build, record build and machine metadata separately, and
+do not treat this limited prototype as the planned full comparison harness.
+
 ## Development and release
 
 To browse the local API documentation, run `moon doc --serve` and open
