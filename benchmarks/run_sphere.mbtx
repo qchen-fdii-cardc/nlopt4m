@@ -1,0 +1,271 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+async fn capture(program : String, args : ArrayView[String]) -> String {
+  let result = @process.run(program[:], args, stdout=Collect, stderr=Collect)
+  let output = result.stdout_text()
+  let diagnostics = result.stderr_text()
+  if result.exit_code != 0 {
+    fail(
+      "\{program} exited \{result.exit_code}; stderr: \{diagnostics}; stdout: \{output}",
+    )
+  }
+  if diagnostics != "" {
+    println("\{program} diagnostics: \{diagnostics}")
+  }
+  output
+}
+
+///|
+async fn local_run(
+  seed : String,
+  dimension : String,
+  budget : String,
+  algorithm : String,
+  path : String,
+) -> String {
+  let result = @process.run(
+    "moon",
+    [
+      "run", "benchmarks/cmd", "--target", "native", "--release", "--", "--sphere-records",
+      "--problem", "sphere", "--algorithms", algorithm, "--seeds", seed, "--dimension",
+      dimension, "--budget-per-dimension", budget, "--reference-start",
+    ],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  let output = result.stdout_text()
+  let diagnostics = result.stderr_text()
+  @fs.write_text(path[:], output[:], create_mode=CreateNew)
+  if diagnostics != "" {
+    let log = "\{path}.stderr"
+    @fs.write_text(log[:], diagnostics[:], create_mode=CreateNew)
+  }
+  if result.exit_code != 0 {
+    fail(
+      "MoonBit benchmark exited \{result.exit_code}; records saved to \{path}",
+    )
+  }
+  output
+}
+
+///|
+async fn reference_run(
+  executable : String,
+  algorithm : String,
+  seed : String,
+  dimension : String,
+  budget : String,
+  coordinates : Array[String],
+  path : String,
+) -> String {
+  let args = [path, algorithm, seed, "reference-chacha8", dimension, budget]
+  for coordinate in coordinates {
+    args.push(coordinate)
+  }
+  let result = @process.run(
+    executable[:],
+    args[:],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  let stdout = result.stdout_text()
+  let stderr = result.stderr_text()
+  if stdout != "" {
+    let log = "\{path}.stdout"
+    @fs.write_text(log[:], stdout[:], create_mode=CreateNew)
+  }
+  if stderr != "" {
+    let log = "\{path}.stderr"
+    @fs.write_text(log[:], stderr[:], create_mode=CreateNew)
+  }
+  if result.exit_code != 0 {
+    fail(
+      "NLopt adapter exited \{result.exit_code}; inspect \{path} and its logs",
+    )
+  }
+  let output = @fs.read_text(path[:])
+  let json = @json.parse(
+    output[:],
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  )
+  guard json is { "runtime_version": String("2.11.0"), .. } else {
+    fail("NLopt adapter must use the pinned 2.11.0 runtime; inspect \{path}")
+  }
+  output
+}
+
+///|
+fn valid_parameters(
+  first : UInt64,
+  count : Int32,
+  dimension : Int32,
+  budget : Int32,
+  description : String,
+) -> Bool {
+  count >= 1 &&
+  count <= 1000 &&
+  dimension >= 1 &&
+  dimension <= 128 &&
+  budget >= 1 &&
+  budget <= 2147483647 / dimension &&
+  first <= 18446744073709551615UL - (count - 1).to_uint64() &&
+  description != ""
+}
+
+///|
+test "reject invalid experiment ranges without overflowing" {
+  assert_true(valid_parameters(18446744073709551615UL, 1, 1, 1, "build"))
+  assert_false(valid_parameters(18446744073709551615UL, 2, 1, 1, "build"))
+  assert_false(valid_parameters(0UL, 0, 1, 1, "build"))
+  assert_false(valid_parameters(0UL, 1, 0, 1, "build"))
+  assert_false(valid_parameters(0UL, 1, 2, 2147483647, "build"))
+  assert_false(valid_parameters(0UL, 1, 1, 1, ""))
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  if args.length() != 8 {
+    fail(
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION",
+    )
+  }
+  let adapter = args[1]
+  let directory = args[2]
+  let first = @string.parse_uint64(args[3][:])
+  let count = @string.parse_int(args[4][:])
+  let dimension = @string.parse_int(args[5][:])
+  let budget = @string.parse_int(args[6][:])
+  if !valid_parameters(first, count, dimension, budget, args[7]) {
+    fail("invalid count, dimension, budget, seed range, or build description")
+  }
+  @fs.mkdir(directory[:], allow_existing=false)
+  let moon_version = capture("moon", ["version", "--all"])
+  let revision = capture("git", ["rev-parse", "HEAD"])
+  let worktree = capture("git", ["status", "--porcelain"])
+  let machine = capture("uname", ["-a"])
+  let manifest : Json = {
+    "schema_version": 1,
+    "problem": "sphere",
+    "algorithms": ["lbfgs", "nelder-mead"],
+    "first_seed": Json::number(first.to_double(), repr=first.to_string()),
+    "count": @json.to_json(count),
+    "dimension": @json.to_json(dimension),
+    "budget_per_dimension": @json.to_json(budget),
+    "initialization": "reference-chacha8",
+    "target_value": 0.000001,
+    "expected_nlopt_version": "2.11.0",
+    "reference_adapter": @json.to_json(adapter),
+    "reference_build_description": @json.to_json(args[7]),
+    "moon_version": @json.to_json(moon_version),
+    "revision": @json.to_json(revision),
+    "worktree_status": @json.to_json(worktree),
+    "machine": @json.to_json(machine),
+  }
+  let manifest_path = "\{directory}/manifest.json"
+  @fs.write_text(
+    manifest_path[:],
+    manifest.stringify(indent=2)[:],
+    create_mode=CreateNew,
+  )
+  let all_local = StringBuilder()
+  let all_reference = StringBuilder()
+  for index in 0..<count {
+    let seed = (first + index.to_uint64()).to_string()
+    let starts = capture("moon", [
+      "run",
+      "benchmarks/cmd",
+      "--target",
+      "native",
+      "--release",
+      "--",
+      "--starts",
+      "--problem",
+      "sphere",
+      "--seeds",
+      seed,
+      "--dimension",
+      dimension.to_string(),
+      "--reference-start",
+    ])
+    let start_json = @json.parse(
+      starts[:],
+      reject_duplicate_keys=true,
+      preserve_number_repr=true,
+    )
+    guard start_json is { "x": Array(x), .. } && x.length() == dimension else {
+      fail("invalid generated start for seed \{seed}")
+    }
+    let coordinates = x.map(value => value.stringify())
+    let algorithms = [("lbfgs", "LD_LBFGS"), ("nelder-mead", "LN_NELDERMEAD")]
+    for i in 0..<algorithms.length() {
+      let (name, reference_name) = algorithms[i]
+      let local_path = "\{directory}/local-\{seed}-\{name}.jsonl"
+      let reference_path = "\{directory}/nlopt-\{seed}-\{name}.jsonl"
+      if (index + i) % 2 == 0 {
+        let l = local_run(
+          seed,
+          dimension.to_string(),
+          budget.to_string(),
+          name,
+          local_path,
+        )
+        let r = reference_run(
+          adapter,
+          reference_name,
+          seed,
+          dimension.to_string(),
+          budget.to_string(),
+          coordinates,
+          reference_path,
+        )
+        all_local.write_string(l)
+        all_reference.write_string(r)
+      } else {
+        let r = reference_run(
+          adapter,
+          reference_name,
+          seed,
+          dimension.to_string(),
+          budget.to_string(),
+          coordinates,
+          reference_path,
+        )
+        let l = local_run(
+          seed,
+          dimension.to_string(),
+          budget.to_string(),
+          name,
+          local_path,
+        )
+        all_local.write_string(l)
+        all_reference.write_string(r)
+      }
+    }
+  }
+  let local_path = "\{directory}/local.jsonl"
+  let reference_path = "\{directory}/nlopt.jsonl"
+  @fs.write_text(local_path[:], all_local.to_string()[:], create_mode=CreateNew)
+  @fs.write_text(
+    reference_path[:],
+    all_reference.to_string()[:],
+    create_mode=CreateNew,
+  )
+  let comparison = capture("moon", [
+    "run", "benchmarks/sphere_compare", "--target", "native", "--release", "--",
+    local_path, reference_path,
+  ])
+  let comparison_path = "\{directory}/comparison.jsonl"
+  @fs.write_text(comparison_path[:], comparison[:], create_mode=CreateNew)
+  println("Wrote paired Sphere records to \{directory}")
+}

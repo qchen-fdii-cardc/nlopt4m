@@ -394,6 +394,23 @@ with both raw records and evaluation costs. It rejects missing or duplicate
 pairs, malformed records and mixed NLopt runtime versions. NLopt hits after
 the requested budget do not count as within-budget hits.
 
+For an automated multi-seed smoke run from the repository root, first compile
+`sphere-bench` against the pinned NLopt build, then run:
+
+```sh
+moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-sphere-run 0 2 2 1000 "NLopt commit and build options; compiler and flags"
+```
+
+The arguments are the adapter, a **new** output directory, first UInt64 seed,
+seed count, dimension, per-dimension budget, and a user-supplied reference
+build description. The script verifies runtime version 2.11.0, alternates
+implementation order, retains individual records and diagnostics, writes a
+manifest with toolchain, revision, dirty status and machine information, then
+validates and writes paired JSONL. It refuses to overwrite an existing
+directory and leaves partial records available if a command fails. The build
+description is not independently verified. These runs do not yet include
+warmups, repeated timing trials, or matched instrumentation overhead.
+
 Prototype check: with the pinned NLopt 2.11.0 build described above, the
 two-dimensional Sphere example above reached the target in 3 evaluations for
 L-BFGS and 54 for Nelder-Mead; the corresponding MoonBit runs also first hit
