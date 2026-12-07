@@ -33,6 +33,7 @@ pub using @search {
   isres,
   esch,
   cobyla,
+  quadratic_search,
   type CobylaSolution,
   type CobylaEvent,
   type ValueConstraints,

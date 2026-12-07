@@ -158,14 +158,14 @@ static void check_mlsl_initialization(nlopt_algorithm algorithm,
     nlopt_destroy(opt);
 }
 
-static void check_sbplx_initialization(void)
+static void check_local_initialization(nlopt_algorithm algorithm)
 {
     const double lower[] = { -1.0, -1.0 };
     const double upper[] = { 1.0, 1.0 };
     double x[] = { 0.25, 0.5 };
     double value;
     struct direct_trace trace = { 0 };
-    nlopt_opt opt = nlopt_create(NLOPT_LN_SBPLX, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     assert(opt != NULL);
     assert(nlopt_set_lower_bounds(opt, lower) > 0);
     assert(nlopt_set_upper_bounds(opt, upper) > 0);
@@ -283,7 +283,9 @@ int main(void)
     check_mlsl_initialization(NLOPT_GN_MLSL_LDS, NLOPT_LN_NELDERMEAD);
     check_mlsl_initialization(NLOPT_GD_MLSL, NLOPT_LD_SLSQP);
     check_mlsl_initialization(NLOPT_GD_MLSL_LDS, NLOPT_LD_SLSQP);
-    check_sbplx_initialization();
+    check_local_initialization(NLOPT_LN_SBPLX);
+    check_local_initialization(NLOPT_LN_BOBYQA);
+    check_local_initialization(NLOPT_LN_NEWUOA_BOUND);
     check_constrained_initialization(NLOPT_GN_ISRES);
     check_constrained_initialization(NLOPT_LN_COBYLA);
     check_esch_initialization();

@@ -71,6 +71,8 @@ pub fn projected_gradient_norm(ArrayView[Double], ArrayView[Double], ArrayView[D
 
 pub fn quadratic_minimize(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> @constrained.QuadraticSolution raise @common.OptimizeError
 
+pub fn quadratic_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.SearchSolution raise
+
 pub fn solve_dense(ArrayView[Array[Double]], ArrayView[Double]) -> Array[Double] raise @common.OptimizeError
 
 pub fn sqp_with_restoration((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_subproblem_iterations? : Int32, max_subproblem_evaluations? : Int32, max_restoration_iterations? : Int32, restoration_damping? : Double, restoration_reduction? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @constrained.SqpSolution raise

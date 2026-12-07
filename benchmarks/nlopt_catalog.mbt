@@ -350,13 +350,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_LN_PRAXIS", "NLOPT_LN_NEWUOA_BOUND", "NLOPT_LN_BOBYQA"],
+    ["NLOPT_LN_PRAXIS"],
     ValueOnly,
     UnconstrainedOrBox,
     NoNonlinearConstraints,
     false,
     Standard,
     None,
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_LN_NEWUOA_BOUND", "NLOPT_LN_BOBYQA"],
+    ValueOnly,
+    UnconstrainedOrBox,
+    NoNonlinearConstraints,
+    false,
+    Standard,
+    Some("search.quadratic_search"),
   )
   add_nlopt_family(
     algorithms,

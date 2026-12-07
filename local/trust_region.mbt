@@ -136,9 +136,49 @@ pub fn trust_region_subproblem(
       match spectral_coordinates(values[:], projected[:], hi) {
         Some(z) => {
           if gradient_norm(z[:]) < radius * (1.0 - 1.0e-8) {
-            raise OptimizeError::NumericalFailure(
-              "trust-region secular equation did not converge",
-            )
+            let resolution = 2.220446049250313e-16 * lower.abs()
+            if lower <= 0.0 || hi - lower > 2.0 * resolution {
+              raise OptimizeError::NumericalFailure(
+                "trust-region secular equation did not converge",
+              )
+            }
+            let other = z.mapi((i, value) => {
+              if values[i] == values[minimum] {
+                0.0
+              } else {
+                value
+              }
+            })
+            let projected_minimum = projected.mapi((i, value) => {
+              if values[i] == values[minimum] {
+                value
+              } else {
+                0.0
+              }
+            })
+            let other_norm = gradient_norm(other[:])
+            if other_norm > radius {
+              raise OptimizeError::NumericalFailure(
+                "trust-region near-hard case is outside the radius",
+              )
+            }
+            let relative = other_norm / radius
+            let remaining = radius *
+              ((1.0 - relative) * (1.0 + relative)).max(0.0).sqrt()
+            let projected_norm = gradient_norm(projected_minimum[:])
+            for i in 0..<z.length() {
+              if values[i] == values[minimum] {
+                z[i] = if projected_norm == 0.0 {
+                  if i == minimum {
+                    remaining
+                  } else {
+                    0.0
+                  }
+                } else {
+                  -remaining * (projected_minimum[i] / projected_norm)
+                }
+              }
+            }
           }
           z
         }

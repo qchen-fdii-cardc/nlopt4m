@@ -65,6 +65,23 @@ test "spectral trust-region handles singular and indefinite hard cases" {
 }
 
 ///|
+test "spectral trust-region handles near-hard case below multiplier precision" {
+  let step = @nlopt4m.trust_region_subproblem([1.0e-17], [[-2.0]], 0.1)
+  assert_true((step.step[0] + 0.1).abs() < 1.0e-12)
+  assert_true(step.value < -0.009)
+  let repeated = @nlopt4m.trust_region_subproblem(
+    [1.0e-17, 2.0e-17, 0.3],
+    [[-2.0, 0.0, 0.0], [0.0, -2.0, 0.0], [0.0, 0.0, 1.0]],
+    1.0,
+  )
+  let x = repeated.step
+  assert_true(x[0] < 0.0 && x[1] < 0.0)
+  assert_true((x[1] - 2.0 * x[0]).abs() < 1.0e-12)
+  assert_true((x[2] + 0.1).abs() < 1.0e-12)
+  assert_true((x[0] * x[0] + x[1] * x[1] + x[2] * x[2] - 1.0).abs() < 1.0e-12)
+}
+
+///|
 test "spectral trust-region rejects invalid inputs" {
   try
     @nlopt4m.trust_region_subproblem([1.0, 2.0], [[1.0, 2.0], [0.0, 1.0]], 1.0)

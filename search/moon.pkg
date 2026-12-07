@@ -2,6 +2,7 @@ import {
   "qchen-fdii-cardc/nlopt4m/common",
   "qchen-fdii-cardc/nlopt4m/bounded",
   "qchen-fdii-cardc/nlopt4m/constrained",
+  "qchen-fdii-cardc/nlopt4m/local",
   "qchen-fdii-cardc/nlopt4m/internal/bounds",
   "qchen-fdii-cardc/nlopt4m/internal/rng",
   "qchen-fdii-cardc/nlopt4m/internal/support",
