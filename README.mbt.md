@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search, Nelder-Mead and Subplex-style subspace search |
-| Global search | Seeded differential evolution, particle swarm, CRS2-LM-style search, constrained ISRES-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
+| Global search | Seeded differential evolution, particle swarm, CRS2-LM- and ESCH-style searches, constrained ISRES-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -100,7 +100,8 @@ are missing from nlopt4m.
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
 | `GN_ISRES` | Related: `search.isres` | Compare stochastic ranking, differential variation, mutation, constraint handling and stopping against the pinned reference. |
-| `GN_ESCH`, `GN_AGS` | Missing | Implement ESCH and AGS; the NLopt AGS reference requires C++ support and has dimensional limitations. |
+| `GN_ESCH` | Related: `search.esch` | Compare sampling, crossover, mutation, selection and stopping against the pinned reference. |
+| `GN_AGS` | Missing | Implement AGS; the NLopt reference requires C++ support and has dimensional limitations. |
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
 | `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
 | `LN_PRAXIS` | Missing | Implement principal-axis search. |
@@ -181,6 +182,11 @@ point (or the least-violating point). Its random stream, normalized mutation
 scales, survivor selection and constraint handling differ from NLopt. The
 pinned reference probe checks only the initial point, both constraint callback
 types and the one-evaluation limit, not full ISRES equivalence.
+`search.esch` combines single-point recombination, Cauchy-distributed
+coordinate replacement and elitist parent selection. It uses independent
+per-coordinate mutation and a truncated Cauchy distribution centered in the
+box, rather than NLopt's exact sampling and fixed mutation count. The pinned
+reference probe checks only the initial point and one-evaluation limit.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

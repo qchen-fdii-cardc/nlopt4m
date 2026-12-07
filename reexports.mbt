@@ -31,6 +31,7 @@ pub using @search {
   mlsl_halton_projected_gradient,
   subplex,
   isres,
+  esch,
   type ValueConstraints,
   type IsresSolution,
   type IsresEvent,

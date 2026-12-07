@@ -25,6 +25,8 @@ pub fn direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], Arr
 
 pub fn directional_difference(EvaluationContext, ArrayView[Double], ArrayView[Double], Double) -> Double raise
 
+pub fn esch((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, offspring_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
+
 pub fn isres((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, constraint_tolerance? : Double, ranking_probability? : Double, target_value? : Double, observer? : (IsresEvent) -> SearchControl raise) -> IsresSolution raise
 
 pub fn mlsl_halton_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], samples_per_generation? : Int32, max_generations? : Int32, max_evaluations? : Int32, local_max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
