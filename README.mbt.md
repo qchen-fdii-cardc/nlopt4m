@@ -393,8 +393,8 @@ Export starts as JSONL, for example:
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 
-An experimental standalone NLopt-C Sphere adapter supports `LD_LBFGS` and
-`LN_NELDERMEAD`. For example, the exported reference start for seed 0 is
+An experimental standalone NLopt-C Sphere adapter supports `LD_LBFGS`,
+`LD_VAR1`, `LD_VAR2` and `LN_NELDERMEAD`. For example, the exported reference start for seed 0 is
 `[2.0907541542656185,-0.3407827771038985]`:
 
 ```sh
@@ -417,7 +417,8 @@ best feasible point observed within that budget; these remain distinct from
 the raw hit and final result when NLopt overshoots. `within_budget_seconds`
 is measured at the budget-th callback, or at solver termination if it stops
 earlier; raw total time is retained separately.
-L-BFGS is unbounded, like the current MoonBit runner; Nelder-Mead uses
+L-BFGS and the variable-metric comparisons are unbounded, like the current
+MoonBit gradient runners; Nelder-Mead uses
 `[-5,5]` bounds and an initial step of 1. Both use target `1e-6`, but other
 solver stopping rules and implementation details differ. NLopt can exceed
 its evaluation limit. The two adapters currently have different bookkeeping,
@@ -435,7 +436,7 @@ moon test benchmarks --target native --deny-warn
 
 `--sphere-records` emits versioned MoonBit JSONL records with the actual
 initial point and the complete original run record. It requires `--problem
-sphere` and only `lbfgs` and/or `nelder-mead`; it rejects transforms, noise,
+sphere` and only `bfgs`, `lbfgs` and/or `nelder-mead`; it rejects transforms, noise,
 summary and other incompatible options. Record the target and build metadata
 separately, and compare the emitted coordinates with the C adapter input.
 The comparator accepts one MoonBit JSONL file and one or more NLopt JSONL
@@ -448,6 +449,22 @@ Paired schema version 2 includes per-target raw first-hit evaluations and
 times, within-budget hit flags and costs. Reference schema version 2 records
 remain supported but only supply the `1e-6` target; missing looser targets
 are not treated as misses.
+
+The MoonBit BFGS baseline can also be compared separately with NLopt's two
+variable-metric variants on the same exported start:
+
+```sh
+./sphere-bench sphere-var1.jsonl LD_VAR1 0 reference-chacha8 2 1000 2.0907541542656185 -0.3407827771038985
+./sphere-bench sphere-var2.jsonl LD_VAR2 0 reference-chacha8 2 1000 2.0907541542656185 -0.3407827771038985
+(set -C; moon run benchmarks/cmd --target native --release -- --sphere-records --problem sphere --algorithms bfgs --seeds 0..1 --dimension 2 --budget-per-dimension 1000 --reference-start > sphere-bfgs.jsonl)
+moon run benchmarks/sphere_compare --target native --release -- --targets-summary sphere-bfgs.jsonl sphere-var1.jsonl
+moon run benchmarks/sphere_compare --target native --release -- --targets-summary sphere-bfgs.jsonl sphere-var2.jsonl
+```
+
+These are family comparisons (`bfgs-var1` and `bfgs-var2`), not claims that
+the update or line search is equivalent. Compare each variant separately:
+the pairing key intentionally rejects multiple reference records for one
+local run. The automated runner below still runs only L-BFGS and Nelder-Mead.
 
 For an automated multi-seed smoke run from the repository root, first compile
 `sphere-bench` against the pinned NLopt build, then run:

@@ -60,9 +60,11 @@ fn validate_sphere_selection(
   if problems.length() != 1 ||
     !(problems[0] is Sphere) ||
     algorithms.is_empty() ||
-    !algorithms.all(algorithm => algorithm is Lbfgs || algorithm is NelderMead) {
+    !algorithms.all(algorithm => {
+      algorithm is Bfgs || algorithm is Lbfgs || algorithm is NelderMead
+    }) {
     raise @benchmarks.BenchmarkError::InvalidInput(
-      "--sphere-records requires --problem sphere and only lbfgs,nelder-mead algorithms",
+      "--sphere-records requires --problem sphere and only bfgs,lbfgs,nelder-mead algorithms",
     )
   }
 }

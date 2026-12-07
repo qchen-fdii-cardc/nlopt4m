@@ -27,6 +27,8 @@ static void check_run(const char *path, const char *algorithm)
     assert(strtod(initial, &end) == 2.0907541542656185 && *end == ',');
     assert(strtod(end + 1, &end) == -0.3407827771038985 && *end == ']');
     assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    if (strcmp(algorithm, "LD_VAR1") == 0 || strcmp(algorithm, "LD_VAR2") == 0)
+        assert(strstr(row, "\"solver_bounds\":null,\"initial_step\":null,\"vector_storage\":null") != NULL);
     const char *hit = strstr(row, "\"hit_evaluation\":");
     const char *best = strstr(row, "\"best_value\":");
     assert(hit != NULL && strtol(hit + strlen("\"hit_evaluation\":"), NULL, 10) > 0);
@@ -131,14 +133,18 @@ int main(void)
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);
-    char first[128], second[128], third[128], fourth[128], invalid[128];
+    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], invalid[128];
     assert(snprintf(first, sizeof(first), "%s/lbfgs.jsonl", dir) > 0);
     assert(snprintf(second, sizeof(second), "%s/nelder.jsonl", dir) > 0);
     assert(snprintf(third, sizeof(third), "%s/budget.jsonl", dir) > 0);
     assert(snprintf(fourth, sizeof(fourth), "%s/overshoot.jsonl", dir) > 0);
+    assert(snprintf(fifth, sizeof(fifth), "%s/var1.jsonl", dir) > 0);
+    assert(snprintf(sixth, sizeof(sixth), "%s/var2.jsonl", dir) > 0);
     assert(snprintf(invalid, sizeof(invalid), "%s/invalid.jsonl", dir) > 0);
     check_run(first, "LD_LBFGS");
     check_run(second, "LN_NELDERMEAD");
+    check_run(fifth, "LD_VAR1");
+    check_run(sixth, "LD_VAR2");
     check_budget(third);
     check_overshoot(fourth);
     char *bad_args[] = {
@@ -151,6 +157,8 @@ int main(void)
     assert(unlink(second) == 0);
     assert(unlink(third) == 0);
     assert(unlink(fourth) == 0);
+    assert(unlink(fifth) == 0);
+    assert(unlink(sixth) == 0);
     assert(rmdir(dir) == 0);
     return 0;
 }

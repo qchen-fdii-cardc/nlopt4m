@@ -17,6 +17,7 @@ fn reference_key(
 ) -> (String, UInt64, Int32, Int32, String) raise {
   let family = match reference.algorithm {
     "NLOPT_LD_LBFGS" => "Lbfgs"
+    "NLOPT_LD_VAR1" | "NLOPT_LD_VAR2" => "Bfgs"
     "NLOPT_LN_NELDERMEAD" => "NelderMead"
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(

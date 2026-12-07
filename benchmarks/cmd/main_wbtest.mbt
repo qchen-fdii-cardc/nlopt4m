@@ -47,7 +47,7 @@ test "sphere records retain their start and raw local run" {
 
 ///|
 test "sphere record selection is limited to the supported comparison" {
-  validate_sphere_selection([Sphere], [Lbfgs, NelderMead])
+  validate_sphere_selection([Sphere], [Bfgs, Lbfgs, NelderMead])
   let cases : Array[
     (Array[@benchmarks.Problem], Array[@benchmarks.BenchmarkAlgorithm]),
   ] = [
@@ -55,7 +55,7 @@ test "sphere record selection is limited to the supported comparison" {
     ([Rosenbrock], [Lbfgs]),
     ([Sphere, Rosenbrock], [Lbfgs]),
     ([Sphere], []),
-    ([Sphere], [Bfgs]),
+    ([Sphere], [DifferentialEvolution]),
   ]
   for (problems, algorithms) in cases {
     try validate_sphere_selection(problems[:], algorithms[:]) catch {

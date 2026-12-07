@@ -165,6 +165,24 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     invalid("sphere experiment inputs do not match")
   }
   let family = match (run.algorithm, reference.algorithm) {
+    ("Bfgs", "NLOPT_LD_VAR1" | "NLOPT_LD_VAR2") if reference.solver_bounds
+      is None &&
+      reference.initial_step is None &&
+      reference.vector_storage is None &&
+      (
+        run.derivative_mode == "analytic-forward-chain-rule" ||
+        (
+          run.evaluations == 0 &&
+          run.gradient_calls == 0 &&
+          run.error is Some(_) &&
+          run.derivative_mode == "value-only"
+        )
+      ) =>
+      if reference.algorithm == "NLOPT_LD_VAR1" {
+        "bfgs-var1"
+      } else {
+        "bfgs-var2"
+      }
     ("Lbfgs", "NLOPT_LD_LBFGS") if reference.solver_bounds is None &&
       reference.initial_step is None &&
       reference.vector_storage is Some(10) &&

@@ -170,10 +170,14 @@ int main(int argc, char **argv)
     nlopt_algorithm algorithm;
     if (strcmp(argv[2], "LD_LBFGS") == 0)
         algorithm = NLOPT_LD_LBFGS;
+    else if (strcmp(argv[2], "LD_VAR1") == 0)
+        algorithm = NLOPT_LD_VAR1;
+    else if (strcmp(argv[2], "LD_VAR2") == 0)
+        algorithm = NLOPT_LD_VAR2;
     else if (strcmp(argv[2], "LN_NELDERMEAD") == 0)
         algorithm = NLOPT_LN_NELDERMEAD;
     else {
-        fprintf(stderr, "algorithm must be LD_LBFGS or LN_NELDERMEAD\n");
+        fprintf(stderr, "algorithm must be LD_LBFGS, LD_VAR1, LD_VAR2, or LN_NELDERMEAD\n");
         return 2;
     }
     int n, budget_per_dimension;
