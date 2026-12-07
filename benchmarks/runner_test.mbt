@@ -142,6 +142,35 @@ test "external-pattern uses the deterministic midpoint and strict budget" {
 }
 
 ///|
+test "DIRECT benchmark uses the box center and preserves the budget" {
+  let first = @benchmarks.run(
+    Rosenbrock,
+    Direct,
+    0UL,
+    dimension=2,
+    budget_per_dimension=100,
+  )
+  let second = @benchmarks.run(
+    Rosenbrock,
+    Direct,
+    9UL,
+    dimension=2,
+    budget_per_dimension=100,
+    reference_start=true,
+  )
+  assert_true(first.error is None && second.error is None)
+  assert_eq(first.initialization, "box-center")
+  assert_eq(first.initialization, second.initialization)
+  assert_eq(first.derivative_mode, "value-only")
+  assert_eq(first.gradient_calls, 0)
+  assert_eq(first.best_x, second.best_x)
+  assert_eq(first.best_value, second.best_value)
+  assert_eq(first.evaluations, second.evaluations)
+  assert_true(first.evaluations <= first.budget)
+  assert_true(first.best_value is Some(value) && value < 1.0)
+}
+
+///|
 test "ERT charges failures and represents no successes as absent" {
   let a = @benchmarks.RunRecord::{
     problem: Sphere,

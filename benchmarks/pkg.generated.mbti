@@ -44,6 +44,7 @@ pub(all) enum BenchmarkAlgorithm {
   PatternSearch
   NelderMead
   ExternalPattern
+  Direct
 }
 pub fn BenchmarkAlgorithm::id(Self) -> String
 

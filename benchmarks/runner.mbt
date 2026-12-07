@@ -15,6 +15,7 @@ pub(all) enum BenchmarkAlgorithm {
   PatternSearch
   NelderMead
   ExternalPattern
+  Direct
 }
 
 ///|
@@ -109,7 +110,7 @@ fn start_point(
 ///|
 /// Return the seeded local-search start used by `run`. Fixed-dimension
 /// problems use their own dimension, regardless of the requested dimension.
-/// Population and external-pattern algorithms use their own initialization.
+/// Population, DIRECT, and external-pattern algorithms use their own initialization.
 ///
 /// ```mbt check
 /// test {
@@ -377,6 +378,17 @@ pub fn run(
         )
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
       }
+      Direct => {
+        let result = @nlopt4m.direct(
+          measure,
+          lower[:],
+          upper[:],
+          max_evaluations=budget,
+          max_iterations=budget,
+          target_value?=solver_target,
+        )
+        ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
+      }
       ExternalPattern => {
         let result = external_pattern(measure, n, lo, hi, budget, solver_target)
         ("\{Repr(result.termination)}", None, Some((result.x, result.value)))
@@ -448,6 +460,8 @@ pub fn run(
     initialization: if algorithm is DifferentialEvolution ||
       algorithm is ParticleSwarm {
       "population"
+    } else if algorithm is Direct {
+      "box-center"
     } else if algorithm is ExternalPattern {
       "midpoint"
     } else if reference_start {

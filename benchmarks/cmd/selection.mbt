@@ -53,6 +53,7 @@ fn selected_algorithms(
   let selected = []
   let available = defaults.copy()
   available.push(ExternalPattern)
+  available.push(Direct)
   for name in names.split(",") {
     let mut found = false
     for algorithm in available {

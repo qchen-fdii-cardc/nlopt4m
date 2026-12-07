@@ -54,9 +54,9 @@ Matching method names do not guarantee identical iterations or results.
   `sqp_with_restoration` returns successful restoration events on success,
   but does not expose nlopt4r's `SqpError` with failed restoration history and
   the last constrained multiplier state.
-- **Benchmark tools:** the 35-problem catalog and all seven benchmark algorithm
+- **Benchmark tools:** the 35-problem catalog and eight benchmark algorithm
   choices are available, along with upstream-shaped record import and export.
-  Six algorithms run by default; `external-pattern` is opt-in. The
+  Six algorithms run by default; `external-pattern` and `direct` are opt-in. The
   CLI writes to standard output instead of nlopt4r's `--output` file option,
   and existing records are summarized by a separate native command. The
   integrated NLopt-linked benchmark executable and a CLI for replaying a saved
@@ -389,7 +389,10 @@ The upstream record schema cannot record this choice, so keep those runs
 separate from ordinary benchmark records when summarizing them in nlopt4r.
 `benchmark_start` returns the exact seeded start for local benchmark runs so
 an external reference adapter can use the same point. Population algorithms
-and `external-pattern` use separate initialization.
+and `external-pattern` use separate initialization. The opt-in `direct`
+benchmark starts at the box center and records `box-center`; changing only
+the seed does not give independent DIRECT runs on an untransformed,
+noise-free problem.
 Export starts as JSONL, for example:
 `moon run benchmarks/cmd --target native --release -- --starts --problem sphere --dimension 2 --seeds 0..3 --reference-start`.
 Solver failures are included in run records and cause a nonzero exit after all

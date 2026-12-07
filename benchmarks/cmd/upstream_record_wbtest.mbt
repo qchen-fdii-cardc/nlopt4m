@@ -114,6 +114,16 @@ test "upstream records encode noisy stream metadata" {
 }
 
 ///|
+test "upstream-shaped records round trip DIRECT" {
+  let record = @benchmarks.run(Rosenbrock, Direct, 0UL, dimension=2)
+  let text = upstream_record(record).stringify()
+  let imported = @benchmarks.read_upstream_jsonl(text[:])
+  assert_eq(imported.length(), 1)
+  assert_true(imported[0].record.algorithm is Direct)
+  assert_eq(imported[0].record.best_value, record.best_value)
+}
+
+///|
 test "upstream reader rejects corrupted or incompatible records" {
   let record = @benchmarks.run(Booth, ExternalPattern, 0UL, dimension=2)
   let json = upstream_record(record)

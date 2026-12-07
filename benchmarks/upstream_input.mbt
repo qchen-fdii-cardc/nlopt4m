@@ -246,6 +246,7 @@ fn decode_upstream_record(json : Json) -> ImportedRun raise BenchmarkError {
     PatternSearch,
     NelderMead,
     ExternalPattern,
+    Direct,
   ]
   let mut selected_algorithm = None
   for candidate in algorithms {
