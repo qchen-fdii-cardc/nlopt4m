@@ -398,19 +398,24 @@ For an automated multi-seed smoke run from the repository root, first compile
 `sphere-bench` against the pinned NLopt build, then run:
 
 ```sh
-moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-sphere-run 0 2 2 1000 "NLopt commit and build options; compiler and flags"
+moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-sphere-run 0 2 2 1000 "NLopt commit and build options; compiler and flags" 1 2
 ```
 
 The arguments are the adapter, a **new** output directory, first UInt64 seed,
-seed count, dimension, per-dimension budget, and a user-supplied reference
-build description. The script verifies runtime version 2.11.0, alternates
+seed count, dimension, per-dimension budget, a user-supplied reference build
+description, and optional warmup and repeat counts (default 0 and 1).
+Each warmup uses the first seed for both methods and is excluded from
+summaries; each repeat has separate raw records and summaries so repeated
+measurements are not mistaken for independent seeds. With a single repeat,
+the measured files are stored directly in the output directory.
+The script verifies runtime version 2.11.0, alternates
 implementation order, retains individual records and diagnostics, writes a
 manifest with toolchain, revision, dirty status and machine information, then
 validates and writes paired JSONL. It refuses to overwrite an existing
 directory and leaves partial records available if a command fails. The build
-description is not independently verified. These runs do not yet include
-warmups, repeated timing trials, or matched instrumentation overhead.
-The accompanying `summary.jsonl` groups pairs by algorithm and configuration,
+description is not independently verified. Each run starts a fresh process,
+so warmups do not warm solver state; instrumentation overhead is not matched.
+The accompanying `summary.jsonl` in each repeat groups pairs by algorithm and configuration,
 reports paired hit outcomes and errors, and computes ERT as total hit-or-miss
 cost divided by the number of hits. ERT is null when no run hits; target hits
 and errors are counted separately. Its time figures remain exploratory.

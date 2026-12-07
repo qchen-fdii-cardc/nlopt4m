@@ -123,6 +123,17 @@ fn valid_parameters(
 }
 
 ///|
+fn valid_repetitions(count : Int32, warmups : Int32, repeats : Int32) -> Bool {
+  count >= 1 &&
+  count <= 1000 &&
+  warmups >= 0 &&
+  warmups <= 20 &&
+  repeats >= 1 &&
+  repeats <= 100 &&
+  count * repeats <= 10000
+}
+
+///|
 test "reject invalid experiment ranges without overflowing" {
   assert_true(valid_parameters(18446744073709551615UL, 1, 1, 1, "build"))
   assert_false(valid_parameters(18446744073709551615UL, 2, 1, 1, "build"))
@@ -130,55 +141,23 @@ test "reject invalid experiment ranges without overflowing" {
   assert_false(valid_parameters(0UL, 1, 0, 1, "build"))
   assert_false(valid_parameters(0UL, 1, 2, 2147483647, "build"))
   assert_false(valid_parameters(0UL, 1, 1, 1, ""))
+  assert_true(valid_repetitions(1000, 20, 10))
+  assert_false(valid_repetitions(1000, 0, 11))
+  assert_false(valid_repetitions(1, -1, 1))
+  assert_false(valid_repetitions(1, 0, 0))
 }
 
 ///|
-async fn main {
-  let args = @env.args()
-  if args.length() != 8 {
-    fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION",
-    )
-  }
-  let adapter = args[1]
-  let directory = args[2]
-  let first = @string.parse_uint64(args[3][:])
-  let count = @string.parse_int(args[4][:])
-  let dimension = @string.parse_int(args[5][:])
-  let budget = @string.parse_int(args[6][:])
-  if !valid_parameters(first, count, dimension, budget, args[7]) {
-    fail("invalid count, dimension, budget, seed range, or build description")
-  }
-  @fs.mkdir(directory[:], allow_existing=false)
-  let moon_version = capture("moon", ["version", "--all"])
-  let revision = capture("git", ["rev-parse", "HEAD"])
-  let worktree = capture("git", ["status", "--porcelain"])
-  let machine = capture("uname", ["-a"])
-  let manifest : Json = {
-    "schema_version": 1,
-    "problem": "sphere",
-    "algorithms": ["lbfgs", "nelder-mead"],
-    "first_seed": Json::number(first.to_double(), repr=first.to_string()),
-    "count": @json.to_json(count),
-    "dimension": @json.to_json(dimension),
-    "budget_per_dimension": @json.to_json(budget),
-    "initialization": "reference-chacha8",
-    "target_value": 0.000001,
-    "expected_nlopt_version": "2.11.0",
-    "execution_order": "alternate by seed index and algorithm index",
-    "reference_adapter": @json.to_json(adapter),
-    "reference_build_description": @json.to_json(args[7]),
-    "moon_version": @json.to_json(moon_version),
-    "revision": @json.to_json(revision),
-    "worktree_status": @json.to_json(worktree),
-    "machine": @json.to_json(machine),
-  }
-  let manifest_path = "\{directory}/manifest.json"
-  @fs.write_text(
-    manifest_path[:],
-    manifest.stringify(indent=2)[:],
-    create_mode=CreateNew,
-  )
+async fn run_set(
+  adapter : String,
+  directory : String,
+  first : UInt64,
+  count : Int32,
+  dimension : Int32,
+  budget : Int32,
+  sequence : Int32,
+  summarize : Bool,
+) -> Unit {
   let all_local = StringBuilder()
   let all_reference = StringBuilder()
   for index in 0..<count {
@@ -213,7 +192,7 @@ async fn main {
       let (name, reference_name) = algorithms[i]
       let local_path = "\{directory}/local-\{seed}-\{name}.jsonl"
       let reference_path = "\{directory}/nlopt-\{seed}-\{name}.jsonl"
-      if (index + i) % 2 == 0 {
+      if (index + i + sequence) % 2 == 0 {
         let l = local_run(
           seed,
           dimension.to_string(),
@@ -254,6 +233,9 @@ async fn main {
       }
     }
   }
+  if !summarize {
+    return
+  }
   let local_path = "\{directory}/local.jsonl"
   let reference_path = "\{directory}/nlopt.jsonl"
   @fs.write_text(local_path[:], all_local.to_string()[:], create_mode=CreateNew)
@@ -274,5 +256,81 @@ async fn main {
   ])
   let summary_path = "\{directory}/summary.jsonl"
   @fs.write_text(summary_path[:], summary[:], create_mode=CreateNew)
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  if args.length() != 8 && args.length() != 10 {
+    fail(
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS]",
+    )
+  }
+  let adapter = args[1]
+  let directory = args[2]
+  let first = @string.parse_uint64(args[3][:])
+  let count = @string.parse_int(args[4][:])
+  let dimension = @string.parse_int(args[5][:])
+  let budget = @string.parse_int(args[6][:])
+  let warmups = if args.length() == 10 {
+    @string.parse_int(args[8][:])
+  } else {
+    0
+  }
+  let repeats = if args.length() == 10 {
+    @string.parse_int(args[9][:])
+  } else {
+    1
+  }
+  if !valid_parameters(first, count, dimension, budget, args[7]) ||
+    !valid_repetitions(count, warmups, repeats) {
+    fail(
+      "invalid count, dimension, budget, seed range, build description, warmups, or repeats",
+    )
+  }
+  @fs.mkdir(directory[:], allow_existing=false)
+  let moon_version = capture("moon", ["version", "--all"])
+  let revision = capture("git", ["rev-parse", "HEAD"])
+  let worktree = capture("git", ["status", "--porcelain"])
+  let machine = capture("uname", ["-a"])
+  let manifest : Json = {
+    "schema_version": 2,
+    "problem": "sphere",
+    "algorithms": ["lbfgs", "nelder-mead"],
+    "first_seed": Json::number(first.to_double(), repr=first.to_string()),
+    "count": @json.to_json(count),
+    "dimension": @json.to_json(dimension),
+    "budget_per_dimension": @json.to_json(budget),
+    "warmups": @json.to_json(warmups),
+    "repeats": @json.to_json(repeats),
+    "initialization": "reference-chacha8",
+    "target_value": 0.000001,
+    "expected_nlopt_version": "2.11.0",
+    "execution_order": "alternate by seed, algorithm, and set index",
+    "reference_adapter": @json.to_json(adapter),
+    "reference_build_description": @json.to_json(args[7]),
+    "moon_version": @json.to_json(moon_version),
+    "revision": @json.to_json(revision),
+    "worktree_status": @json.to_json(worktree),
+    "machine": @json.to_json(machine),
+  }
+  let manifest_path = "\{directory}/manifest.json"
+  @fs.write_text(
+    manifest_path[:],
+    manifest.stringify(indent=2)[:],
+    create_mode=CreateNew,
+  )
+  for i in 0..<warmups {
+    let path = "\{directory}/warmup-\{i}"
+    @fs.mkdir(path[:], allow_existing=false)
+    run_set(adapter, path, first, 1, dimension, budget, i, false)
+  }
+  for i in 0..<repeats {
+    let path = if repeats == 1 { directory } else { "\{directory}/repeat-\{i}" }
+    if repeats > 1 {
+      @fs.mkdir(path[:], allow_existing=false)
+    }
+    run_set(adapter, path, first, count, dimension, budget, i, true)
+  }
   println("Wrote paired Sphere records to \{directory}")
 }
