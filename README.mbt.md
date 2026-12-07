@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
-| Global search | Seeded differential evolution and particle swarm |
+| Global search | Seeded differential evolution and particle swarm; deterministic scaled DIRECT-style search |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -63,8 +63,9 @@ Matching method names do not guarantee identical iterations or results.
   record are not included; the standalone comparison prototype is described
   below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
-  complete algorithm catalog. For example, COBYLA, BOBYQA, DIRECT, and MMA
-  are not implemented. The available SQP and augmented-Lagrangian solvers
+  complete algorithm catalog. For example, COBYLA, BOBYQA, and MMA
+  are not implemented. The independent DIRECT-style search has not been
+  validated against NLopt. The available SQP and augmented-Lagrangian solvers
   should not be assumed to reproduce NLopt's corresponding implementations.
 
 ## Next stage: NLopt alignment and native benchmarks
@@ -88,7 +89,8 @@ are missing from nlopt4m.
 
 | NLopt identifiers | nlopt4m today | Work required |
 | --- | --- | --- |
-| `GN_DIRECT`, `GN_DIRECT_L`, `GN_DIRECT_L_RAND`, `GN_DIRECT_NOSCAL`, `GN_DIRECT_L_NOSCAL`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement DIRECT, local bias, random tie-breaking, and scaled/unscaled variants. |
+| `GN_DIRECT` | Related: `search.direct` | Compare center initialization, subdivision, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
+| `GN_DIRECT_L`, `GN_DIRECT_L_RAND`, `GN_DIRECT_NOSCAL`, `GN_DIRECT_L_NOSCAL`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement local bias, random tie-breaking, and scaled/unscaled variants. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Missing | Address the original implementation variants and their inequality and stopping behavior separately; do not label modern DIRECT as these variants. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
 | `GN_CRS2_LM` | Missing | Implement controlled random search with local mutation. |

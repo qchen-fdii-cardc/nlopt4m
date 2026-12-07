@@ -26,6 +26,11 @@ test "NLopt catalog distinguishes constraints and build requirements" {
   let catalog = @benchmarks.nlopt_catalog()
   for algorithm in catalog {
     match algorithm.id {
+      "NLOPT_GN_DIRECT" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.direct"))
+      }
+      "NLOPT_GN_DIRECT_L" => assert_true(algorithm.alignment is Missing)
       "NLOPT_LN_COBYLA" => {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.derivative is ValueOnly)

@@ -30,7 +30,8 @@ pub(all) struct SearchEvent {
 
 ///|
 /// Best point evaluated by a value-only search. Iterations count completed
-/// polls or simplex iterations; evaluations include all attempted trials.
+/// polls, simplex iterations, or DIRECT subdivision rounds; evaluations
+/// include all attempted trials.
 #derive(Debug)
 pub(all) struct SearchSolution {
   x : Array[Double]

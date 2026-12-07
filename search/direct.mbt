@@ -1,0 +1,260 @@
+///|
+priv struct DirectRectangle {
+  center : Array[Double]
+  half : Array[Double]
+  value : Double
+  mut splittable : Bool
+}
+
+///|
+priv struct DirectGroup {
+  radius : Double
+  mut value : Double
+}
+
+///|
+priv struct DirectSplit {
+  dimension : Int32
+  negative : Array[Double]
+  positive : Array[Double]
+  negative_value : Double
+  positive_value : Double
+}
+
+///|
+fn direct_radius(half : ArrayView[Double]) -> Double {
+  let sizes = half.filter(value => value > 0.0)
+  if sizes.is_empty() {
+    return 0.0
+  }
+  sizes.sort_by((a, b) => a.compare(b))
+  let scale = sizes[sizes.length() - 1]
+  let mut squares = 0.0
+  for size in sizes {
+    let normalized = size / scale
+    squares += normalized * normalized
+  }
+  scale * squares.sqrt()
+}
+
+///|
+fn direct_selected(
+  rectangles : ArrayView[DirectRectangle],
+  best : Double,
+  epsilon : Double,
+) -> Array[Int32] raise OptimizeError {
+  let groups : Array[DirectGroup] = []
+  let index : Map[Double, Int32] = Map([])
+  for rectangle in rectangles {
+    if rectangle.splittable {
+      let radius = direct_radius(rectangle.half[:])
+      if radius > 0.0 {
+        match index.get(radius) {
+          Some(i) => groups[i].value = groups[i].value.min(rectangle.value)
+          None => {
+            index[radius] = groups.length()
+            groups.push({ radius, value: rectangle.value, })
+          }
+        }
+      }
+    }
+  }
+  let selected = Array::make(groups.length(), false)
+  for i in 0..<groups.length() {
+    let current = groups[i]
+    // Intersect the slopes K >= 0 for which this size is on the lower
+    // envelope and meets the sufficient-improvement condition.
+    let improvement = current.value - best + epsilon * best.abs()
+    if !improvement.is_finite() {
+      raise OptimizeError::NumericalFailure("DIRECT improvement overflow")
+    }
+    let mut lower = (improvement / current.radius).max(0.0)
+    if !lower.is_finite() {
+      raise OptimizeError::NumericalFailure("DIRECT slope overflow")
+    }
+    let mut upper : Double? = None
+    for j in 0..<groups.length() {
+      if i != j {
+        let other = groups[j]
+        let difference = current.value - other.value
+        let slope = difference / (current.radius - other.radius)
+        if !difference.is_finite() || !slope.is_finite() {
+          raise OptimizeError::NumericalFailure("DIRECT slope overflow")
+        }
+        if current.radius > other.radius {
+          lower = lower.max(slope)
+        } else {
+          upper = Some(
+            match upper {
+              Some(existing) => existing.min(slope)
+              None => slope
+            },
+          )
+        }
+      }
+    }
+    selected[i] = match upper {
+      Some(value) => lower <= value
+      None => true
+    }
+  }
+  let result = []
+  for i, rectangle in rectangles {
+    if rectangle.splittable {
+      let radius = direct_radius(rectangle.half[:])
+      if index.get(radius) is Some(group) &&
+        selected[group] &&
+        rectangle.value == groups[group].value {
+        result.push(i)
+      }
+    }
+  }
+  result
+}
+
+///|
+/// Deterministic DIRECT-style global search on a finite box, scaled to the
+/// unit hypercube. It starts at the box center and partitions potentially
+/// optimal rectangles along their longest dimensions. `epsilon` is the
+/// relative sufficient-improvement parameter; it defaults to zero.
+///
+/// The returned best includes evaluations from an interrupted subdivision.
+/// Fixed coordinates are allowed; rectangles whose subdivisions cannot be
+/// represented are skipped. The bounds are copied before calling the objective.
+/// A target or stagnation is not a certificate of global optimality.
+/// Callback errors propagate, non-finite objectives are rejected, and
+/// numerical overflow in the selection calculation raises an error.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  if !epsilon.is_finite() || epsilon < 0.0 {
+    raise OptimizeError::InvalidInput(
+      "DIRECT epsilon must be finite and nonnegative",
+    )
+  }
+  validate_search_limits(max_iterations, max_evaluations, target_value)
+  let (lo, hi, widths) = validate_box(lower, lower, upper)
+  let center = lo.mapi((i, value) => value + widths[i] * 0.5)
+  let initial = value_only(objective, center[:])
+  let run : ValueSearch = {
+    objective,
+    max_evaluations,
+    target_value,
+    best: center.copy(),
+    best_value: initial,
+    evaluations: 1,
+    observer: None,
+    cancelled: false,
+  }
+  let rectangles : Array[DirectRectangle] = [
+    {
+      center,
+      half: widths.map(width => if width > 0.0 { 0.5 } else { 0.0 }),
+      value: initial,
+      splittable: true,
+    },
+  ]
+  let mut iterations = 0
+  for ;; {
+    if run.stop() is Some(reason) {
+      return run.result(iterations, reason)
+    }
+    if iterations >= max_iterations {
+      return run.result(iterations, MaxIterations)
+    }
+    let selected = direct_selected(rectangles[:], run.best_value, epsilon)
+    if selected.is_empty() {
+      return run.result(iterations, Stagnated)
+    }
+    let mut divided = false
+    for index in selected {
+      let rectangle = rectangles[index]
+      let longest = rectangle.half.fold(init=0.0, (a, b) => a.max(b))
+      let candidates : Array[(Int32, Array[Double], Array[Double])] = []
+      for i in 0..<widths.length() {
+        if rectangle.half[i] == longest && longest > 0.0 {
+          let offset = widths[i] * (longest * (2.0 / 3.0))
+          let negative = rectangle.center.copy()
+          let positive = rectangle.center.copy()
+          negative[i] = (negative[i] - offset).clamp(min=lo[i], max=hi[i])
+          positive[i] = (positive[i] + offset).clamp(min=lo[i], max=hi[i])
+          if negative[i] == rectangle.center[i] ||
+            positive[i] == rectangle.center[i] {
+            candidates.clear()
+            break
+          }
+          candidates.push((i, negative, positive))
+        }
+      }
+      if candidates.is_empty() {
+        rectangle.splittable = false
+        continue
+      }
+      let splits : Array[DirectSplit] = []
+      for (dimension, negative, positive) in candidates {
+        let negative_value = run.evaluate(negative)
+        if run.stop() is Some(reason) {
+          return run.result(iterations, reason)
+        }
+        let positive_value = run.evaluate(positive)
+        if run.stop() is Some(reason) {
+          return run.result(iterations, reason)
+        }
+        splits.push({
+          dimension,
+          negative,
+          positive,
+          negative_value,
+          positive_value,
+        })
+      }
+      splits.sort_by((a, b) => {
+        let order = a.negative_value
+          .min(a.positive_value)
+          .compare(b.negative_value.min(b.positive_value))
+        if order == 0 {
+          a.dimension.compare(b.dimension)
+        } else {
+          order
+        }
+      })
+      for split in splits {
+        rectangle.half[split.dimension] /= 3.0
+        rectangles.push({
+          center: split.negative,
+          half: rectangle.half.copy(),
+          value: split.negative_value,
+          splittable: true,
+        })
+        rectangles.push({
+          center: split.positive,
+          half: rectangle.half.copy(),
+          value: split.positive_value,
+          splittable: true,
+        })
+      }
+      divided = true
+    }
+    if divided {
+      iterations += 1
+    }
+  }
+}
