@@ -11,6 +11,70 @@ priv suberror MlslStop {
 }
 
 ///|
+priv struct MlslLocalResult {
+  x : Array[Double]
+  value : Double
+  refined : Bool
+}
+
+///|
+fn mlsl_local_search(
+  run : ValueSearch,
+  point : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  budget : Int32,
+  gradient_objective : ((ArrayView[Double]) -> (Double, Array[Double]) raise)?,
+  gradient_tolerance : Double,
+) -> MlslLocalResult raise {
+  match gradient_objective {
+    None => {
+      let result = nelder_mead(
+        x => {
+          let value = run.evaluate(x.to_owned())
+          if run.stop() is Some(_) {
+            raise MlslStop
+          }
+          value
+        },
+        point,
+        lower,
+        upper,
+        max_evaluations=budget,
+        target_value?=run.target_value,
+      )
+      {
+        x: result.x,
+        value: result.value,
+        refined: result.termination is Stagnated,
+      }
+    }
+    Some(objective) => {
+      let result = @bounded.projected_gradient(
+        x => {
+          let (value, gradient, _) = @support.evaluate(objective, x)
+          run.record(x, value)
+          if run.stop() is Some(_) {
+            raise MlslStop
+          }
+          (value, gradient)
+        },
+        point,
+        lower,
+        upper,
+        gradient_tolerance~,
+        max_evaluations=budget,
+      )
+      {
+        x: result.x,
+        value: result.value,
+        refined: result.termination is GradientTolerance,
+      }
+    }
+  }
+}
+
+///|
 fn mlsl_radius(widths : ArrayView[Double], samples : Int32) -> Double {
   let free = widths.filter(width => width > 0.0)
   let n = free.length()
@@ -135,8 +199,20 @@ pub fn mlsl_nelder_mead(
   observer? : (SearchEvent) -> SearchControl raise,
 ) -> GlobalSolution raise {
   mlsl_search(
-    objective, initial, lower, upper, seed, false, samples_per_generation, max_generations,
-    max_evaluations, local_max_evaluations, target_value, observer,
+    objective,
+    initial,
+    lower,
+    upper,
+    seed,
+    false,
+    samples_per_generation,
+    max_generations,
+    max_evaluations,
+    local_max_evaluations,
+    None,
+    1.0e-6,
+    target_value,
+    observer,
   )
 }
 
@@ -171,8 +247,125 @@ pub fn mlsl_halton_nelder_mead(
   observer? : (SearchEvent) -> SearchControl raise,
 ) -> GlobalSolution raise {
   mlsl_search(
-    objective, initial, lower, upper, 0UL, true, samples_per_generation, max_generations,
-    max_evaluations, local_max_evaluations, target_value, observer,
+    objective,
+    initial,
+    lower,
+    upper,
+    0UL,
+    true,
+    samples_per_generation,
+    max_generations,
+    max_evaluations,
+    local_max_evaluations,
+    None,
+    1.0e-6,
+    target_value,
+    observer,
+  )
+}
+
+///|
+/// Seeded random MLSL with bounded projected-gradient local searches.
+/// The callback supplies value and gradient for every evaluation, including
+/// sampling. The gradient tolerance is a first-order stopping condition,
+/// not a certificate of a minimum. NLopt equivalence is not implied.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.mlsl_projected_gradient(
+///     x => ((x[0] - 0.25) * (x[0] - 0.25), [2.0 * (x[0] - 0.25)]),
+///     [0.8],
+///     [-1.0],
+///     [1.0],
+///     seed=42UL,
+///     target_value=1.0e-6,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn mlsl_projected_gradient(
+  objective : (ArrayView[Double]) -> (Double, Array[Double]) raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed~ : UInt64 = 0UL,
+  samples_per_generation~ : Int32 = 4,
+  max_generations~ : Int32 = 1000,
+  max_evaluations~ : Int32 = 10000,
+  local_max_evaluations~ : Int32 = 200,
+  gradient_tolerance~ : Double = 1.0e-6,
+  target_value? : Double,
+  observer? : (SearchEvent) -> SearchControl raise,
+) -> GlobalSolution raise {
+  mlsl_search(
+    x => {
+      let (value, _, _) = @support.evaluate(objective, x)
+      value
+    },
+    initial,
+    lower,
+    upper,
+    seed,
+    false,
+    samples_per_generation,
+    max_generations,
+    max_evaluations,
+    local_max_evaluations,
+    Some(objective),
+    gradient_tolerance,
+    target_value,
+    observer,
+  )
+}
+
+///|
+/// Deterministic Halton MLSL with bounded projected-gradient local searches.
+/// The callback and gradient tolerance follow `mlsl_projected_gradient`; the
+/// sampling sequence and seed semantics follow `mlsl_halton_nelder_mead`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.mlsl_halton_projected_gradient(
+///     x => ((x[0] - 0.25) * (x[0] - 0.25), [2.0 * (x[0] - 0.25)]),
+///     [0.8],
+///     [-1.0],
+///     [1.0],
+///     target_value=1.0e-6,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn mlsl_halton_projected_gradient(
+  objective : (ArrayView[Double]) -> (Double, Array[Double]) raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  samples_per_generation~ : Int32 = 4,
+  max_generations~ : Int32 = 1000,
+  max_evaluations~ : Int32 = 10000,
+  local_max_evaluations~ : Int32 = 200,
+  gradient_tolerance~ : Double = 1.0e-6,
+  target_value? : Double,
+  observer? : (SearchEvent) -> SearchControl raise,
+) -> GlobalSolution raise {
+  mlsl_search(
+    x => {
+      let (value, _, _) = @support.evaluate(objective, x)
+      value
+    },
+    initial,
+    lower,
+    upper,
+    0UL,
+    true,
+    samples_per_generation,
+    max_generations,
+    max_evaluations,
+    local_max_evaluations,
+    Some(objective),
+    gradient_tolerance,
+    target_value,
+    observer,
   )
 }
 
@@ -188,11 +381,16 @@ fn mlsl_search(
   max_generations : Int32,
   max_evaluations : Int32,
   local_max_evaluations : Int32,
+  gradient_objective : ((ArrayView[Double]) -> (Double, Array[Double]) raise)?,
+  gradient_tolerance : Double,
   target_value : Double?,
   observer : ((SearchEvent) -> SearchControl raise)?,
 ) -> GlobalSolution raise {
   validate_search_limits(max_generations, max_evaluations, target_value)
-  if samples_per_generation <= 0 || local_max_evaluations <= 0 {
+  if samples_per_generation <= 0 ||
+    local_max_evaluations <= 0 ||
+    !gradient_tolerance.is_finite() ||
+    gradient_tolerance <= 0.0 {
     raise OptimizeError::InvalidInput("invalid MLSL sampling or local budget")
   }
   let (lo, hi, widths) = validate_box(initial, lower, upper)
@@ -255,19 +453,14 @@ fn mlsl_search(
       }
       point.started = true
       let remaining = max_evaluations - run.evaluations
-      let local_result = nelder_mead(
-        x => {
-          let result = run.evaluate(x.to_owned())
-          if run.stop() is Some(_) {
-            raise MlslStop
-          }
-          result
-        },
+      let local_result = mlsl_local_search(
+        run,
         point.x[:],
         lo[:],
         hi[:],
-        max_evaluations=remaining.min(local_max_evaluations),
-        target_value?,
+        remaining.min(local_max_evaluations),
+        gradient_objective,
+        gradient_tolerance,
       ) catch {
         MlslStop =>
           match run.stop() {
@@ -285,7 +478,7 @@ fn mlsl_search(
           }
         error => raise error
       }
-      if local_result.termination is Stagnated {
+      if local_result.refined {
         minima.push({
           x: local_result.x,
           value: local_result.value,

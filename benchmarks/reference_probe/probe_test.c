@@ -135,7 +135,8 @@ static void check_crs_initialization(void)
     nlopt_destroy(opt);
 }
 
-static void check_mlsl_initialization(nlopt_algorithm algorithm)
+static void check_mlsl_initialization(nlopt_algorithm algorithm,
+                                      nlopt_algorithm local_algorithm)
 {
     const double lower[] = { -1.0, -1.0 };
     const double upper[] = { 1.0, 1.0 };
@@ -143,7 +144,7 @@ static void check_mlsl_initialization(nlopt_algorithm algorithm)
     double value;
     struct direct_trace trace = { 0 };
     nlopt_opt opt = nlopt_create(algorithm, 2);
-    nlopt_opt local_opt = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    nlopt_opt local_opt = nlopt_create(local_algorithm, 2);
     assert(opt != NULL && local_opt != NULL);
     assert(nlopt_set_lower_bounds(opt, lower) > 0);
     assert(nlopt_set_upper_bounds(opt, upper) > 0);
@@ -206,8 +207,10 @@ int main(void)
     check_random_direct_l();
     check_pinned_noscal_variants();
     check_crs_initialization();
-    check_mlsl_initialization(NLOPT_GN_MLSL);
-    check_mlsl_initialization(NLOPT_GN_MLSL_LDS);
+    check_mlsl_initialization(NLOPT_GN_MLSL, NLOPT_LN_NELDERMEAD);
+    check_mlsl_initialization(NLOPT_GN_MLSL_LDS, NLOPT_LN_NELDERMEAD);
+    check_mlsl_initialization(NLOPT_GD_MLSL, NLOPT_LD_SLSQP);
+    check_mlsl_initialization(NLOPT_GD_MLSL_LDS, NLOPT_LD_SLSQP);
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

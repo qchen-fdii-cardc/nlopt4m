@@ -36,14 +36,23 @@ fn ValueSearch::observe(
 }
 
 ///|
-fn ValueSearch::evaluate(self : ValueSearch, x : Array[Double]) -> Double raise {
-  let value = value_only(self.objective, x[:])
+fn ValueSearch::record(
+  self : ValueSearch,
+  x : ArrayView[Double],
+  value : Double,
+) -> Unit raise {
   self.evaluations += 1
   if value < self.best_value {
-    self.best = x.copy()
+    self.best = x.to_owned()
     self.best_value = value
   }
-  self.observe(x[:], value)
+  self.observe(x, value)
+}
+
+///|
+fn ValueSearch::evaluate(self : ValueSearch, x : Array[Double]) -> Double raise {
+  let value = value_only(self.objective, x[:])
+  self.record(x[:], value)
   value
 }
 

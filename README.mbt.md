@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
-| Global search | Seeded differential evolution, particle swarm, CRS2-LM-style search and random/Halton MLSL with Nelder-Mead; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
+| Global search | Seeded differential evolution, particle swarm, CRS2-LM-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -98,7 +98,7 @@ are missing from nlopt4m.
 | `GN_CRS2_LM` | Related: `search.crs2_lm` | Compare stochastic population, mutation, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
 | `GN_MLSL`, `G_MLSL` | Related: `search.mlsl_nelder_mead` | Compare stochastic sampling and clustering with the pinned reference; add configurable subsidiary solvers. |
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
-| `GD_MLSL`, `GD_MLSL_LDS` | Missing | Implement gradient MLSL and local-optimizer composition. |
+| `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
 | `GN_ISRES` | Missing | Implement stochastic ranking, equality and inequality constraints, and population controls. |
 | `GN_ESCH`, `GN_AGS` | Missing | Implement ESCH and AGS; the NLopt AGS reference requires C++ support and has dimensional limitations. |
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
@@ -162,10 +162,11 @@ subsidiary solver and a shared evaluation budget. It uses exact unit-ball
 volume in the clustering radius, does not exclude candidates near box
 boundaries, and only treats a stagnated local search as a refined point for
 clustering. `search.mlsl_halton_nelder_mead` reuses this search with an
-unscrambled Halton sequence rather than NLopt's Sobol sequence. Other
-subsidiary solvers and Sobol sampling are not yet available. A reference probe
-checks explicit local-solver configuration and the initial point at a
-one-evaluation budget, not full MLSL equivalence.
+unscrambled Halton sequence rather than NLopt's Sobol sequence. The gradient
+counterparts use projected gradient and request value and gradient even
+during sampling. Arbitrary subsidiary solvers and Sobol sampling are not yet
+available. A reference probe checks explicit local-solver configuration and
+the initial point at a one-evaluation budget, not full MLSL equivalence.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

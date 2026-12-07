@@ -27,6 +27,8 @@ pub using @search {
   crs2_lm,
   mlsl_nelder_mead,
   mlsl_halton_nelder_mead,
+  mlsl_projected_gradient,
+  mlsl_halton_projected_gradient,
   direct_noscal,
   pattern_search,
   nelder_mead,

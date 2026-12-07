@@ -68,7 +68,19 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         )
         assert_true(algorithm.subsidiary)
       }
-      "NLOPT_GD_MLSL_LDS" => assert_true(algorithm.alignment is Missing)
+      "NLOPT_GD_MLSL" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(
+          algorithm.related_solver is Some("search.mlsl_projected_gradient"),
+        )
+      }
+      "NLOPT_GD_MLSL_LDS" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(
+          algorithm.related_solver
+          is Some("search.mlsl_halton_projected_gradient"),
+        )
+      }
       "NLOPT_LN_COBYLA" => {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.derivative is ValueOnly)

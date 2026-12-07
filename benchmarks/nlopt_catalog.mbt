@@ -247,13 +247,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_GD_MLSL", "NLOPT_GD_MLSL_LDS"],
+    ["NLOPT_GD_MLSL"],
     Subsidiary,
     FiniteBox,
     NoNonlinearConstraints,
     true,
     Standard,
-    None,
+    Some("search.mlsl_projected_gradient"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_GD_MLSL_LDS"],
+    Subsidiary,
+    FiniteBox,
+    NoNonlinearConstraints,
+    true,
+    Standard,
+    Some("search.mlsl_halton_projected_gradient"),
   )
   add_nlopt_family(
     algorithms,
