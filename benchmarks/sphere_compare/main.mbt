@@ -87,18 +87,22 @@ fn compare_records(
 ///|
 async fn main {
   let args = @env.args()
-  if args.length() < 3 {
-    invalid("usage: sphere_compare LOCAL.jsonl REFERENCE.jsonl...")
+  let summary = args.length() > 1 && args[1] == "--summary"
+  let start = if summary { 2 } else { 1 }
+  if args.length() < start + 2 {
+    invalid("usage: sphere_compare [--summary] LOCAL.jsonl REFERENCE.jsonl...")
   }
-  let local_rows = parse_records(@fs.read_lines(args[1])[:])
+  let local_rows = parse_records(@fs.read_lines(args[start])[:])
   let references = []
-  for path in args[2:] {
+  for path in args[start + 1:] {
     let rows = parse_records(@fs.read_lines(path)[:])
     for row in rows {
       references.push(row)
     }
   }
-  for record in compare_records(local_rows[:], references[:]) {
+  let pairs = compare_records(local_rows[:], references[:])
+  let output = if summary { summarize_pairs(pairs[:]) } else { pairs }
+  for record in output {
     println(record.stringify())
   }
 }

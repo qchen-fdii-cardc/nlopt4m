@@ -292,7 +292,10 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     "local_cost_seconds": @json.to_json(local_seconds),
     "reference_cost_seconds": @json.to_json(reference_seconds),
     "local_termination": @json.to_json(run.termination),
-    "local_error": @json.to_json(run.error),
+    "local_error": match run.error {
+      Some(message) => @json.to_json(message)
+      None => Json::null()
+    },
     "reference_result": @json.to_json(reference.result),
     "local": local_json,
     "reference": reference_json,

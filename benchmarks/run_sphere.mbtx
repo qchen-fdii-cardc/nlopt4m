@@ -165,6 +165,7 @@ async fn main {
     "initialization": "reference-chacha8",
     "target_value": 0.000001,
     "expected_nlopt_version": "2.11.0",
+    "execution_order": "alternate by seed index and algorithm index",
     "reference_adapter": @json.to_json(adapter),
     "reference_build_description": @json.to_json(args[7]),
     "moon_version": @json.to_json(moon_version),
@@ -267,5 +268,11 @@ async fn main {
   ])
   let comparison_path = "\{directory}/comparison.jsonl"
   @fs.write_text(comparison_path[:], comparison[:], create_mode=CreateNew)
+  let summary = capture("moon", [
+    "run", "benchmarks/sphere_compare", "--target", "native", "--release", "--",
+    "--summary", local_path, reference_path,
+  ])
+  let summary_path = "\{directory}/summary.jsonl"
+  @fs.write_text(summary_path[:], summary[:], create_mode=CreateNew)
   println("Wrote paired Sphere records to \{directory}")
 }

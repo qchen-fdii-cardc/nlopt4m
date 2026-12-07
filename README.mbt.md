@@ -410,6 +410,10 @@ validates and writes paired JSONL. It refuses to overwrite an existing
 directory and leaves partial records available if a command fails. The build
 description is not independently verified. These runs do not yet include
 warmups, repeated timing trials, or matched instrumentation overhead.
+The accompanying `summary.jsonl` groups pairs by algorithm and configuration,
+reports paired hit outcomes and errors, and computes ERT as total hit-or-miss
+cost divided by the number of hits. ERT is null when no run hits; target hits
+and errors are counted separately. Its time figures remain exploratory.
 
 Prototype check: with the pinned NLopt 2.11.0 build described above, the
 two-dimensional Sphere example above reached the target in 3 evaluations for
