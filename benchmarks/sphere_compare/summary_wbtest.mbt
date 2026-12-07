@@ -21,6 +21,8 @@ test "paired summary retains failures and counts overshoot as a miss" {
   second_run["hit_seconds"] = @json.to_json(0.9)
   second_run["best_value"] = @json.to_json(0.0)
   second_run["best_x"] = @json.to_json([0.0, 0.0])
+  guard second_run["history"] is Array(history) else { fail("missing history") }
+  history.push({ "evaluation": 2, "seconds": 0.9, "best_value": 0.0 })
   second_ref["evaluations"] = @json.to_json(2)
   second_ref["nlopt_evaluations"] = @json.to_json(2)
   second_ref["gradient_calls"] = @json.to_json(2)

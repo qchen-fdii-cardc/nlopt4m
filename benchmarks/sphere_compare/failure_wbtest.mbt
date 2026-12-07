@@ -11,6 +11,7 @@ test "comparison retains setup failures without objective evaluations" {
   run["derivative_mode"] = @json.to_json("value-only")
   run["best_value"] = Json::null()
   run["best_x"] = Json::null()
+  run["history"] = Json::array([])
   run["error"] = @json.to_json("setup failure")
   reference_fields["phase"] = @json.to_json("setup")
   reference_fields["result"] = @json.to_json(-2)

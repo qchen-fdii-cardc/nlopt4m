@@ -87,10 +87,14 @@ fn compare_records(
 ///|
 async fn main {
   let args = @env.args()
-  let summary = args.length() > 1 && args[1] == "--summary"
+  let summary = args.length() > 1 &&
+    (args[1] == "--summary" || args[1] == "--targets-summary")
+  let all_targets = args.length() > 1 && args[1] == "--targets-summary"
   let start = if summary { 2 } else { 1 }
   if args.length() < start + 2 {
-    invalid("usage: sphere_compare [--summary] LOCAL.jsonl REFERENCE.jsonl...")
+    invalid(
+      "usage: sphere_compare [--summary|--targets-summary] LOCAL.jsonl REFERENCE.jsonl...",
+    )
   }
   let local_rows = parse_records(@fs.read_lines(args[start])[:])
   let references = []
@@ -101,7 +105,11 @@ async fn main {
     }
   }
   let pairs = compare_records(local_rows[:], references[:])
-  let output = if summary { summarize_pairs(pairs[:]) } else { pairs }
+  let output = if summary {
+    summarize_pairs(pairs[:], all_targets~)
+  } else {
+    pairs
+  }
   for record in output {
     println(record.stringify())
   }

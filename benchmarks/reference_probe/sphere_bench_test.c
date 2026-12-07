@@ -17,7 +17,8 @@ static void check_run(const char *path, const char *algorithm)
     assert(in != NULL);
     char row[4096];
     assert(fgets(row, sizeof(row), in) != NULL);
-    assert(strstr(row, "\"schema_version\":2") != NULL);
+    assert(strstr(row, "\"schema_version\":3") != NULL);
+    assert(strstr(row, "\"target_hits\":[") != NULL);
     assert(strstr(row, "\"seed\":18446744073709551615") != NULL);
     const char *initial = strstr(row, "\"initial\":[");
     assert(initial != NULL);
@@ -48,6 +49,7 @@ static void check_budget(const char *path)
     assert(strstr(row, "\"seed\":0,") != NULL);
     assert(strstr(row, "\"hit_evaluation\":null,\"hit_seconds\":null") != NULL);
     assert(strstr(row, "\"hit_within_budget\":false") != NULL);
+    assert(strstr(row, "\"target_hits\":[]") != NULL);
     assert(fclose(in) == 0);
 }
 
@@ -112,6 +114,20 @@ int main(void)
     edge[1] = 0.0;
     sphere(2, edge, NULL, &boundary);
     assert(boundary.has_best && boundary.best_value == 50.0);
+    measurements multi = { .budget = 4 };
+    assert(clock_gettime(CLOCK_MONOTONIC, &multi.started) == 0);
+    double point[] = { 0.05, 0.0 };
+    sphere(2, point, NULL, &multi);
+    point[0] = 0.005;
+    sphere(2, point, NULL, &multi);
+    point[0] = 0.0005;
+    sphere(2, point, NULL, &multi);
+    assert(multi.target_evaluations[0] == 1);
+    assert(multi.target_evaluations[1] == 2);
+    assert(multi.target_evaluations[2] == 3 && multi.hit == 3);
+    assert(multi.target_seconds[0] <= multi.target_seconds[1]);
+    assert(multi.target_seconds[1] <= multi.target_seconds[2]);
+    assert(multi.target_seconds[2] == multi.hit_seconds);
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);

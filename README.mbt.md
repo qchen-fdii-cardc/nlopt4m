@@ -370,6 +370,8 @@ dimension, per-dimension budget, and exactly that many coordinates. The seed
 and label identify the provided start; the adapter does not generate or verify
 it. It records the actual coordinates, library version, budget, raw NLopt
 result, call counts, first feasible target hit, best feasible point and timing.
+Version 3 also records the first hits for objective values `1e-2`, `1e-4`
+and `1e-6` without stopping at the looser targets.
 It also reports whether the hit occurred within the requested budget and the
 best feasible point observed within that budget; these remain distinct from
 the raw hit and final result when NLopt overshoots. `within_budget_seconds`
@@ -402,6 +404,10 @@ start, seed, settings, target and budget accounting, and emits paired JSONL
 with both raw records and evaluation costs. It rejects missing or duplicate
 pairs, malformed records and mixed NLopt runtime versions. NLopt hits after
 the requested budget do not count as within-budget hits.
+Paired schema version 2 includes per-target raw first-hit evaluations and
+times, within-budget hit flags and costs. Reference schema version 2 records
+remain supported but only supply the `1e-6` target; missing looser targets
+are not treated as misses.
 
 For an automated multi-seed smoke run from the repository root, first compile
 `sphere-bench` against the pinned NLopt build, then run:
@@ -431,6 +437,15 @@ The accompanying `summary.jsonl` in each repeat groups pairs by algorithm and co
 reports paired hit outcomes and errors, and computes ERT as total hit-or-miss
 cost divided by the number of hits. ERT is null when no run hits; target hits
 and errors are counted separately. Its time figures remain exploratory.
+With version 3 reference records, `targets-summary.jsonl` additionally groups
+those same statistics by all three targets. It can also be generated directly:
+
+```sh
+moon run benchmarks/sphere_compare --target native --release -- --targets-summary sphere-local.jsonl sphere-lbfgs.jsonl sphere-nelder.jsonl
+```
+
+This mode rejects legacy reference records rather than inventing missing
+target outcomes; `--summary` continues to summarize only `1e-6`.
 
 Prototype check: with the pinned NLopt 2.11.0 build described above, the
 two-dimensional Sphere example above reached the target in 3 evaluations for

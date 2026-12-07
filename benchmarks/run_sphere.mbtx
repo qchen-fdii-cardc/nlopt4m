@@ -299,6 +299,29 @@ async fn run_set(
   ])
   let summary_path = "\{directory}/summary.jsonl"
   @fs.write_text(summary_path[:], summary[:], create_mode=CreateNew)
+  let mut schema = 0
+  for line in @fs.read_lines(reference_path[:]) {
+    let json = @json.parse(line[:], reject_duplicate_keys=true)
+    let current = match json {
+      { "schema_version": Number(2.0, ..), .. } => 2
+      { "schema_version": Number(3.0, ..), .. } => 3
+      _ => fail("unknown reference record schema")
+    }
+    if schema != 0 && schema != current {
+      fail("mixed reference record schemas")
+    }
+    schema = current
+  }
+  if schema == 3 {
+    let targets = capture("moon", [
+      "run", "benchmarks/sphere_compare", "--target", "native", "--release", "--",
+      "--targets-summary", local_path, reference_path,
+    ])
+    let targets_path = "\{directory}/targets-summary.jsonl"
+    @fs.write_text(targets_path[:], targets[:], create_mode=CreateNew)
+  } else {
+    println("Legacy reference schema has no multi-target summary")
+  }
   failed
 }
 

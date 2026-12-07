@@ -44,6 +44,13 @@ fn fixture(seed~ : UInt64 = 0UL) -> (Json, Json) raise {
       "validation_evaluations": 0,
       "observed_best": null,
       "recommendation": null,
+      "history": [
+        {
+          "evaluation": 1,
+          "seconds": 0.1,
+          "best_value": @json.to_json(initial_value),
+        },
+      ],
     },
   }
   let reference : Json = {

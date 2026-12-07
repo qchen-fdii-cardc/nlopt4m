@@ -11,6 +11,8 @@
 #include <string.h>
 #include <time.h>
 
+static const double targets[] = { 1.0e-2, 1.0e-4, 1.0e-6 };
+
 typedef struct {
     nlopt_opt opt;
     struct timespec started;
@@ -28,6 +30,8 @@ typedef struct {
     int has_budget_best;
     double budget_best_value;
     double budget_best_x[128];
+    int target_evaluations[3];
+    double target_seconds[3];
 } measurements;
 
 static int elapsed(const struct timespec *start, double *seconds)
@@ -68,9 +72,16 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
     }
     int first_hit = !m->hit && feasible && value <= 1.0e-6;
     int at_budget = m->evaluations == m->budget;
+    int new_target = 0;
+    if (feasible)
+        for (size_t i = 0; i < 3; ++i)
+            if (!m->target_evaluations[i] && value <= targets[i]) {
+                m->target_evaluations[i] = m->evaluations;
+                new_target = 1;
+            }
     if (first_hit)
         m->hit = m->evaluations;
-    if (first_hit || at_budget) {
+    if (new_target || at_budget) {
         double seconds;
         if (!elapsed(&m->started, &seconds)) {
             m->clock_error = 1;
@@ -78,6 +89,10 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
         } else {
             if (first_hit)
                 m->hit_seconds = seconds;
+            if (new_target)
+                for (size_t i = 0; i < 3; ++i)
+                    if (m->target_evaluations[i] == m->evaluations)
+                        m->target_seconds[i] = seconds;
             if (at_budget) {
                 m->reached_budget = 1;
                 m->budget_seconds = seconds;
@@ -244,7 +259,7 @@ int main(int argc, char **argv)
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
     fprintf(out,
-            "{\"schema_version\":2,\"problem\":\"sphere\",\"algorithm\":\"NLOPT_%s\","
+            "{\"schema_version\":3,\"problem\":\"sphere\",\"algorithm\":\"NLOPT_%s\","
             "\"runtime_version\":\"%d.%d.%d\",\"dimension\":%d,"
             "\"seed\":%" PRIu64 ",\"initialization\":\"%s\","
             "\"budget\":%d,\"target_value\":1e-6,\"scoring_bounds\":[-5,5],"
@@ -265,6 +280,17 @@ int main(int argc, char **argv)
         fprintf(out, "%d,\"hit_seconds\":%.17g", m.hit, m.hit_seconds);
     else
         fputs("null,\"hit_seconds\":null", out);
+    fputs(",\"target_hits\":[", out);
+    int written = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        if (m.target_evaluations[i]) {
+            fprintf(out, "%s{\"target_value\":%.17g,\"evaluation\":%d,\"seconds\":%.17g}",
+                    written ? "," : "", targets[i], m.target_evaluations[i],
+                    m.target_seconds[i]);
+            written = 1;
+        }
+    }
+    fputc(']', out);
     fprintf(out, ",\"hit_within_budget\":%s,\"within_budget_evaluations\":%d,"
             "\"within_budget_seconds\":%.17g",
             m.hit && m.hit <= m.budget ? "true" : "false",

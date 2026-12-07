@@ -10,6 +10,34 @@ priv struct StartInput {
 
 ///|
 #derive(FromJson)
+priv struct LocalHistory {
+  evaluation : Int32
+  seconds : Double
+  best_value : Double
+}
+
+///|
+#derive(FromJson)
+priv struct ReferenceTarget {
+  target_value : Double
+  evaluation : Int32
+  seconds : Double
+}
+
+///|
+#derive(FromJson)
+priv struct TargetOutcome {
+  target_value : Double
+  local_hit : Bool
+  reference_hit : Bool
+  local_cost_evaluations : Int32
+  reference_cost_evaluations : Int32
+  local_cost_seconds : Double
+  reference_cost_seconds : Double
+}
+
+///|
+#derive(FromJson)
 priv struct LocalRunInput {
   problem : String
   algorithm : String
@@ -36,6 +64,7 @@ priv struct LocalRunInput {
   validation_evaluations : Int32
   observed_best : Json?
   recommendation : Json?
+  history : Array[LocalHistory]
 }
 
 ///|
@@ -72,6 +101,7 @@ priv struct ReferenceInput {
   hit_evaluation : Int32?
   hit_seconds : Double?
   hit_within_budget : Bool
+  target_hits : Array[ReferenceTarget]?
   within_budget_evaluations : Int32
   within_budget_seconds : Double
   best_within_budget : Double?

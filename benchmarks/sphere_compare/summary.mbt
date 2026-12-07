@@ -5,6 +5,7 @@ priv struct PairSummary {
   budget : Int32
   initialization : String
   runtime_version : String
+  target_value : Double
   mut runs : Int32
   mut local_hits : Int32
   mut reference_hits : Int32
@@ -40,7 +41,7 @@ fn summary_json(group : PairSummary) -> Json {
     "budget": @json.to_json(group.budget),
     "initialization": @json.to_json(group.initialization),
     "reference_version": @json.to_json(group.runtime_version),
-    "target_value": @json.to_json(1.0e-6),
+    "target_value": @json.to_json(group.target_value),
     "runs": @json.to_json(group.runs),
     "local_hits": @json.to_json(group.local_hits),
     "reference_hits": @json.to_json(group.reference_hits),
@@ -65,91 +66,110 @@ fn summary_json(group : PairSummary) -> Json {
 }
 
 ///|
-fn summarize_pairs(pairs : ArrayView[Json]) -> Array[Json] raise {
+fn accumulate_summary(
+  group : PairSummary,
+  outcome : TargetOutcome,
+  local_error : Bool,
+  reference_error : Bool,
+) -> Unit raise {
+  group.runs += 1
+  if outcome.local_hit {
+    group.local_hits += 1
+  }
+  if outcome.reference_hit {
+    group.reference_hits += 1
+  }
+  if local_error {
+    group.local_errors += 1
+  }
+  if reference_error {
+    group.reference_errors += 1
+  }
+  match (outcome.local_hit, outcome.reference_hit) {
+    (true, true) => group.both_hit += 1
+    (true, false) => group.local_only += 1
+    (false, true) => group.reference_only += 1
+    (false, false) => group.neither_hit += 1
+  }
+  group.local_evaluations += outcome.local_cost_evaluations.to_double()
+  group.reference_evaluations += outcome.reference_cost_evaluations.to_double()
+  group.local_seconds += outcome.local_cost_seconds
+  group.reference_seconds += outcome.reference_cost_seconds
+  if !group.local_seconds.is_finite() || !group.reference_seconds.is_finite() {
+    invalid("paired summary time overflow")
+  }
+}
+
+///|
+fn summarize_pairs(
+  pairs : ArrayView[Json],
+  all_targets~ : Bool = false,
+) -> Array[Json] raise {
   let groups : Array[PairSummary] = []
-  let indices : Map[(String, Int32, Int32, String, String), Int32] = Map([])
+  let indices : Map[(String, Int32, Int32, String, String, Double), Int32] = Map([],
+  )
   for pair in pairs {
     guard pair is Object(fields) &&
       fields.get("local") is Some(local_json) &&
       fields.get("reference") is Some(reference_json) &&
-      fields.get("family") is Some(String(family)) else {
+      fields.get("family") is Some(String(family)) &&
+      fields.get("targets") is Some(Array(targets)) else {
       raise @benchmarks.BenchmarkError::InvalidInput("invalid paired record")
     }
     let local_input = decode_local(local_json)
     let reference = decode_reference(reference_json)
     let run = local_input.run
-    let key = (
-      family,
-      run.dimension,
-      run.budget,
-      run.initialization,
-      reference.runtime_version,
-    )
-    let group_index = match indices.get(key) {
-      Some(index) => index
-      None => {
-        let index = groups.length()
-        indices[key] = index
-        groups.push({
-          family,
-          dimension: run.dimension,
-          budget: run.budget,
-          initialization: run.initialization,
-          runtime_version: reference.runtime_version,
-          runs: 0,
-          local_hits: 0,
-          reference_hits: 0,
-          local_errors: 0,
-          reference_errors: 0,
-          both_hit: 0,
-          local_only: 0,
-          reference_only: 0,
-          neither_hit: 0,
-          local_evaluations: 0.0,
-          reference_evaluations: 0.0,
-          local_seconds: 0.0,
-          reference_seconds: 0.0,
-        })
-        index
+    if all_targets && reference.schema_version != 3 {
+      invalid("all-target summary requires version 3 reference records")
+    }
+    for target in targets {
+      let outcome : TargetOutcome = @json.from_json(target)
+      if !all_targets && outcome.target_value != 1.0e-6 {
+        continue
       }
-    }
-    let group = groups[group_index]
-    let local_hit = run.hit_evaluation is Some(_)
-    let reference_hit = reference.hit_within_budget
-    group.runs += 1
-    if local_hit {
-      group.local_hits += 1
-    }
-    if reference_hit {
-      group.reference_hits += 1
-    }
-    if run.error is Some(_) {
-      group.local_errors += 1
-    }
-    if reference.result < 0 {
-      group.reference_errors += 1
-    }
-    match (local_hit, reference_hit) {
-      (true, true) => group.both_hit += 1
-      (true, false) => group.local_only += 1
-      (false, true) => group.reference_only += 1
-      (false, false) => group.neither_hit += 1
-    }
-    group.local_evaluations += run.hit_evaluation
-      .unwrap_or(run.evaluations)
-      .to_double()
-    group.local_seconds += run.hit_seconds.unwrap_or(run.seconds)
-    if reference_hit {
-      group.reference_evaluations += reference.hit_evaluation
-        .unwrap()
-        .to_double()
-      group.reference_seconds += reference.hit_seconds.unwrap()
-    } else {
-      group.reference_evaluations += reference.within_budget_evaluations.to_double()
-      group.reference_seconds += reference.within_budget_seconds
-    }
-    if !group.local_seconds.is_finite() || !group.reference_seconds.is_finite() {
-      invalid("paired summary time overflow")
+      let key = (
+        family,
+        run.dimension,
+        run.budget,
+        run.initialization,
+        reference.runtime_version,
+        outcome.target_value,
+      )
+      let group_index = match indices.get(key) {
+        Some(index) => index
+        None => {
+          let index = groups.length()
+          indices[key] = index
+          groups.push({
+            family,
+            dimension: run.dimension,
+            budget: run.budget,
+            initialization: run.initialization,
+            runtime_version: reference.runtime_version,
+            target_value: outcome.target_value,
+            runs: 0,
+            local_hits: 0,
+            reference_hits: 0,
+            local_errors: 0,
+            reference_errors: 0,
+            both_hit: 0,
+            local_only: 0,
+            reference_only: 0,
+            neither_hit: 0,
+            local_evaluations: 0.0,
+            reference_evaluations: 0.0,
+            local_seconds: 0.0,
+            reference_seconds: 0.0,
+          })
+          index
+        }
+      }
+      accumulate_summary(
+        groups[group_index],
+        outcome,
+        run.error is Some(_),
+        reference.result < 0,
+      )
     }
   }
   groups.map(summary_json)

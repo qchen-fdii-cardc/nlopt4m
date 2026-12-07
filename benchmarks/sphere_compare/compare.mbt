@@ -46,7 +46,7 @@ fn decode_reference(json : Json) -> ReferenceInput raise {
   @json.from_json(
     without_nulls(json, [
       "solver_bounds", "initial_step", "vector_storage", "hit_evaluation", "hit_seconds",
-      "best_within_budget", "best_x_within_budget",
+      "best_within_budget", "best_x_within_budget", "target_hits",
     ]),
   )
 }
@@ -98,6 +98,8 @@ fn valid_best(
         expected += coordinate * coordinate
       }
       (value - expected).abs() <= 1.0e-12 * (1.0 + expected.abs()) &&
+      (value <= 1.0e-2) == (expected <= 1.0e-2) &&
+      (value <= 1.0e-4) == (expected <= 1.0e-4) &&
       (value <= 1.0e-6) == (expected <= 1.0e-6)
     }
     _ => false
@@ -123,7 +125,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   }
   if local_input.schema_version != 1 ||
     local_input.implementation != "nlopt4m" ||
-    reference.schema_version != 2 ||
+    (reference.schema_version != 2 && reference.schema_version != 3) ||
     start.problem != "sphere" ||
     run.problem != "Sphere" ||
     reference.problem != "sphere" ||
@@ -286,7 +288,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     reference.within_budget_seconds
   }
   {
-    "schema_version": @json.to_json(1),
+    "schema_version": @json.to_json(2),
     "problem": @json.to_json("sphere"),
     "family": @json.to_json(family),
     "seed": start.seed,
@@ -305,6 +307,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       None => Json::null()
     },
     "reference_result": @json.to_json(reference.result),
+    "targets": @json.to_json(target_results(run, reference, initial_value)),
     "local": local_json,
     "reference": reference_json,
   }
