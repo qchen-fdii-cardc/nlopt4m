@@ -156,7 +156,11 @@ The `active_constraints` case minimizes Sphere in that box with
 `1 - x[0] <= 0` and `x[1] - 0.25 = 0`, whose minimum is 1.0625 at
 `[1,0.25]`. Its inequality gradient is `[-1,0]` in the NLopt convention;
 the corresponding nlopt4m constraint is `x[0] - 1 >= 0` with gradient
-`[1,0]`.
+`[1,0]`. This case also records first objective evaluation at a feasible
+point with value at most `1.062501`, the best feasible point, and the best
+feasible point within 100 objective evaluations. Scoring uses `1e-8` for
+both constraint and bound violations; an evaluation after the requested
+budget remains in the raw hit field but is not a budget success.
 Rows identify the case, the failing setup step or optimization phase, raw
 status, final point, each constraint residual, objective and constraint
 callback/gradient counts, and the number of objective calls outside the

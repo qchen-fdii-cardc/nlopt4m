@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static const int probe_maxeval = 100;
+
 struct probe_measurements {
     int bounded;
     int partial;
@@ -17,6 +19,13 @@ struct probe_measurements {
     int equality_calls;
     int equality_gradients;
     int outside_bounds;
+    int feasible_hit;
+    int has_feasible_best;
+    double feasible_best;
+    double feasible_best_x[2];
+    int has_budget_feasible_best;
+    double budget_feasible_best;
+    double budget_feasible_best_x[2];
 };
 
 static double sphere(unsigned n, const double *x, double *gradient, void *data)
@@ -37,6 +46,27 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
         value += coordinate * coordinate;
         if (gradient != NULL)
             gradient[i] = 2.0 * coordinate;
+    }
+    if (m != NULL && m->active_constraints && n == 2 &&
+        isfinite(value) && isfinite(x[0]) && isfinite(x[1]) &&
+        x[0] >= -2.0 - 1e-8 && x[0] <= 2.0 + 1e-8 &&
+        x[1] >= -2.0 - 1e-8 && x[1] <= 2.0 + 1e-8 &&
+        1.0 - x[0] <= 1e-8 && fabs(x[1] - 0.25) <= 1e-8) {
+        if (!m->has_feasible_best || value < m->feasible_best) {
+            m->has_feasible_best = 1;
+            m->feasible_best = value;
+            m->feasible_best_x[0] = x[0];
+            m->feasible_best_x[1] = x[1];
+        }
+        if (m->objective_calls <= probe_maxeval &&
+            (!m->has_budget_feasible_best || value < m->budget_feasible_best)) {
+            m->has_budget_feasible_best = 1;
+            m->budget_feasible_best = value;
+            m->budget_feasible_best_x[0] = x[0];
+            m->budget_feasible_best_x[1] = x[1];
+        }
+        if (!m->feasible_hit && value <= 1.062501)
+            m->feasible_hit = m->objective_calls;
     }
     return value;
 }
@@ -172,7 +202,7 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     }
     if (result >= 0) {
         step = "maxeval";
-        result = nlopt_set_maxeval(opt, 100);
+        result = nlopt_set_maxeval(opt, probe_maxeval);
     }
     if (result >= 0) {
         step = "maxtime";
@@ -190,7 +220,7 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
             nlopt_destroy(opt);
             return 0;
         }
-        result = nlopt_set_maxeval(local, 100);
+        result = nlopt_set_maxeval(local, probe_maxeval);
         if (result >= 0)
             result = nlopt_set_local_optimizer(opt, local);
         nlopt_destroy(local);
@@ -215,11 +245,11 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
                             scenario == ACTIVE_BOX ? "active_box" : "active_constraints";
     fprintf(out,
             "\",\"runtime_version\":\"%d.%d.%d\","
-            "\"case\":\"%s\",\"dimension\":2,\"seed\":42,\"maxeval\":100,"
+            "\"case\":\"%s\",\"dimension\":2,\"seed\":42,\"maxeval\":%d,"
             "\"maxtime_seconds\":2,\"initial\":[1,1],"
             "\"lower\":%s,\"upper\":%s,\"stopval\":1e-6,"
             "\"constraint_tolerance\":1e-8,\"local_optimizer\":",
-            major, minor, patch, case_name,
+            major, minor, patch, case_name, probe_maxeval,
             scenario == UNBOUNDED ? "null" :
             scenario == PARTIAL_BOUNDS ? "[-2,null]" : "[-2,-2]",
             scenario == UNBOUNDED ? "null" :
@@ -244,6 +274,32 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
             measurements.inequality_calls, measurements.inequality_gradients,
             measurements.equality_calls, measurements.equality_gradients,
             measurements.outside_bounds);
+    if (scenario == ACTIVE_CONSTRAINTS) {
+        fputs(",\"feasible_score\":{\"feasibility_tolerance\":1e-8,"
+              "\"target_value\":1.062501,\"hit_evaluation\":", out);
+        if (measurements.feasible_hit)
+            fprintf(out, "%d", measurements.feasible_hit);
+        else
+            fputs("null", out);
+        fputs(",\"best_value\":", out);
+        if (measurements.has_feasible_best) {
+            fprintf(out, "%.17g,\"best_x\":[%.17g,%.17g]",
+                    measurements.feasible_best, measurements.feasible_best_x[0],
+                    measurements.feasible_best_x[1]);
+        } else {
+            fputs("null,\"best_x\":null", out);
+        }
+        fputs(",\"best_within_budget\":", out);
+        if (measurements.has_budget_feasible_best) {
+            fprintf(out, "%.17g,\"best_x_within_budget\":[%.17g,%.17g]",
+                    measurements.budget_feasible_best,
+                    measurements.budget_feasible_best_x[0],
+                    measurements.budget_feasible_best_x[1]);
+        } else {
+            fputs("null,\"best_x_within_budget\":null", out);
+        }
+        fputc('}', out);
+    }
     fputs(",\"final\":", out);
     if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]))
         fprintf(out, "[%.17g,%.17g]", x[0], x[1]);

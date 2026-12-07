@@ -32,6 +32,24 @@ int main(void)
     const double infeasible[2] = { 0.0, 0.25 };
     assert(inequality(2, infeasible, gradient, &measurements) == 1.0);
     measurements.active_constraints = 0;
+    struct probe_measurements score = { .active_constraints = 1 };
+    const double outside_tolerance[2] = { 1.0, 0.25000002 };
+    const double feasible_point[2] = { 1.0, 0.25 };
+    sphere(2, outside_tolerance, NULL, &score);
+    assert(!score.has_feasible_best && !score.feasible_hit);
+    sphere(2, feasible_point, NULL, &score);
+    assert(score.has_feasible_best && score.feasible_hit == 2);
+    assert(score.feasible_best == 1.0625 && score.budget_feasible_best == 1.0625);
+    struct probe_measurements overshoot = { .active_constraints = 1 };
+    const double feasible_miss[2] = { 1.01, 0.25 };
+    sphere(2, feasible_miss, NULL, &overshoot);
+    assert(overshoot.has_budget_feasible_best && !overshoot.feasible_hit);
+    double before_budget = overshoot.budget_feasible_best;
+    overshoot.objective_calls = probe_maxeval;
+    sphere(2, feasible_point, NULL, &overshoot);
+    assert(overshoot.feasible_hit == probe_maxeval + 1);
+    assert(overshoot.feasible_best == 1.0625);
+    assert(overshoot.budget_feasible_best == before_budget);
     FILE *out = tmpfile();
     assert(out != NULL);
 
@@ -115,6 +133,7 @@ int main(void)
     assert(fgets(row, sizeof(row), out) != NULL);
     assert(strstr(row, "\"case\":\"active_constraints\"") != NULL);
     assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    assert(strstr(row, "\"feasible_score\":{") != NULL);
     const char *ineq = strstr(row, "\"inequality_value\":");
     const char *eq = strstr(row, "\"equality_value\":");
     const char *objective = strstr(row, "\"value\":");
