@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
-| Global search | Seeded differential evolution and particle swarm; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
+| Global search | Seeded differential evolution, particle swarm and CRS2-LM-style search; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -95,7 +95,7 @@ are missing from nlopt4m.
 | `GN_DIRECT_L_RAND`, `GN_DIRECT_L_RAND_NOSCAL` | Related: `search.direct_l_rand`, `search.direct_l_rand_noscal` | Compare stochastic subdivision, random streams, selection and stopping against the pinned reference; these are not yet verified equivalent. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Missing | Address the original implementation variants and their inequality and stopping behavior separately; do not label modern DIRECT as these variants. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
-| `GN_CRS2_LM` | Missing | Implement controlled random search with local mutation. |
+| `GN_CRS2_LM` | Related: `search.crs2_lm` | Compare stochastic population, mutation, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
 | `GN_MLSL`, `GD_MLSL`, `GN_MLSL_LDS`, `GD_MLSL_LDS`, `G_MLSL`, `G_MLSL_LDS` | Missing | Implement random and low-discrepancy MLSL, local-optimizer composition, and the legacy selections. |
 | `GN_ISRES` | Missing | Implement stochastic ranking, equality and inequality constraints, and population controls. |
 | `GN_ESCH`, `GN_AGS` | Missing | Implement ESCH and AGS; the NLopt AGS reference requires C++ support and has dimensional limitations. |
@@ -147,6 +147,10 @@ The randomized searches choose one side uniformly among those within 5% of
 the longest side, using a seed local to the call. A reference probe checks
 that scaled `GN_DIRECT_L_RAND` chooses different axes over multiple seeds;
 matching seed values do not imply matching random streams or trajectories.
+`search.crs2_lm` uses a seeded population, simplex reflection, and a local
+mutation after failed reflections. A reference probe checks the supplied
+initial point, minimum population size, and one-evaluation budget for pinned
+`GN_CRS2_LM`; the random streams and complete trajectories differ.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:
@@ -282,7 +286,7 @@ reference is an external, separately built dependency, not vendored here.
    tests, and a native comparison over its supported problem classes.
 4. **Complete the catalog in families.** Add the remaining DIRECT variants,
    NEWUOA, Subplex and PRAXIS; then CCSAQ, variable-metric and truncated
-   Newton variants; then CRS2, ISRES, ESCH, MLSL, StoGO and AGS. Resolve
+   Newton variants; then ISRES, ESCH, MLSL, StoGO and AGS. Resolve
    legacy variants and original DIRECT separately. For stochastic and
    low-discrepancy variants, test reproducibility and population behavior,
    without assuming matching seed values imply matching random streams.

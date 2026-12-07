@@ -75,6 +75,31 @@ static void check_random_direct_l(void)
     assert(saw_x && saw_y);
 }
 
+static void check_crs_initialization(void)
+{
+    const double lower[] = { -1.0, -1.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.25, 0.5 };
+    double value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 2);
+    assert(opt != NULL);
+    nlopt_srand(42);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_set_population(opt, 3) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 1);
+    assert(trace.points[0][0] == 0.25 && trace.points[0][1] == 0.5);
+    trace.calls = 0;
+    assert(nlopt_set_population(opt, 2) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_INVALID_ARGS);
+    assert(trace.calls == 0);
+    nlopt_destroy(opt);
+}
+
 struct direct_3d_trace {
     int calls;
     double points[11][3];
@@ -122,6 +147,7 @@ int main(void)
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
     check_random_direct_l();
+    check_crs_initialization();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

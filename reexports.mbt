@@ -24,6 +24,7 @@ pub using @search {
   direct_l_noscal,
   direct_l_rand,
   direct_l_rand_noscal,
+  crs2_lm,
   direct_noscal,
   pattern_search,
   nelder_mead,

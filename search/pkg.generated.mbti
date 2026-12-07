@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
+
 pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, weight? : Double, crossover? : Double, rust_compatible_rng? : Bool, initial_population? : Array[Array[Double]], target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
 
 pub fn direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise

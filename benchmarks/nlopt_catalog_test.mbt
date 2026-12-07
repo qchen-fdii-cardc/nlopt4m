@@ -52,6 +52,10 @@ test "NLopt catalog distinguishes constraints and build requirements" {
           algorithm.related_solver is Some("search.direct_l_rand_noscal"),
         )
       }
+      "NLOPT_GN_CRS2_LM" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.crs2_lm"))
+      }
       "NLOPT_LN_COBYLA" => {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.derivative is ValueOnly)

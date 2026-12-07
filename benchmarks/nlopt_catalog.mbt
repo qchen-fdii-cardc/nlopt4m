@@ -167,7 +167,17 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_GN_CRS2_LM", "NLOPT_GN_ESCH"],
+    ["NLOPT_GN_CRS2_LM"],
+    ValueOnly,
+    FiniteBox,
+    NoNonlinearConstraints,
+    false,
+    Standard,
+    Some("search.crs2_lm"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_GN_ESCH"],
     ValueOnly,
     FiniteBox,
     NoNonlinearConstraints,
