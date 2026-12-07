@@ -50,3 +50,32 @@ test "locally biased DIRECT finds an off-center bounded target" {
   assert_true(result.value <= 1.0e-5)
   assert_true(result.evaluations <= 1000)
 }
+
+///|
+test "locally biased DIRECT trisects every tied longest side of a non-cube" {
+  let result = @nlopt4m.direct_l(
+    _ => 0.0,
+    [0.0, 0.0, 0.0],
+    [1.0, 1.0, 1.0],
+    max_iterations=2,
+  )
+  assert_true(result.termination is MaxIterations)
+  assert_eq(result.evaluations, 17)
+  let points : Array[Array[Double]] = []
+  ignore(
+    @nlopt4m.direct_l(
+      x => {
+        points.push(x.to_owned())
+        x[0]
+      },
+      [0.0, 0.0, 0.0],
+      [1.0, 1.0, 1.0],
+      max_evaluations=20,
+    ),
+  )
+  assert_true(
+    points[7:].any(x => {
+      (x[0] - 1.0 / 6.0).abs() < 1.0e-12 && (x[1] == 0.5) != (x[2] == 0.5)
+    }),
+  )
+}

@@ -46,10 +46,52 @@ static void check_unscaled_direct(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+struct direct_3d_trace {
+    int calls;
+    double points[11][3];
+};
+
+static double trace_direct_3d(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct direct_3d_trace *trace = data;
+    assert(n == 3 && gradient == NULL);
+    if (trace->calls < 11)
+        memcpy(trace->points[trace->calls], x, 3 * sizeof(double));
+    ++trace->calls;
+    return x[0];
+}
+
+static void check_direct_l_noncube(void)
+{
+    const double lower[] = { 0.0, 0.0, 0.0 };
+    const double upper[] = { 1.0, 1.0, 1.0 };
+    double x[] = { 0.5, 0.5, 0.5 };
+    double value;
+    struct direct_3d_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT_L, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct_3d, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 11) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(trace.calls >= 11);
+    int varied_y = 0, varied_z = 0;
+    for (int i = 7; i < 11; ++i) {
+        assert(fabs(trace.points[i][0] - 1.0 / 6.0) < 1e-12);
+        assert((trace.points[i][1] == 0.5) != (trace.points[i][2] == 0.5));
+        varied_y |= trace.points[i][1] != 0.5;
+        varied_z |= trace.points[i][2] != 0.5;
+    }
+    assert(varied_y && varied_z);
+    nlopt_destroy(opt);
+}
+
 int main(void)
 {
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
+    check_direct_l_noncube();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

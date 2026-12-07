@@ -140,8 +140,9 @@ The locally biased searches use the longest side as the selection size and
 select at most one minimum-value rectangle per size, as described in the
 [DIRECTGO survey](https://arxiv.org/abs/2107.02205) for Gablonsky and Kelley's
 DIRECT-l. Ties use insertion order rather than claiming NLopt's tie behavior.
-The same reference probe also checks the initial unscaled geometry of
-`GN_DIRECT_L_NOSCAL`; its selection and convergence remain to be compared.
+The reference probe checks the initial unscaled geometry of
+`GN_DIRECT_L_NOSCAL` and a three-dimensional non-cubic split of `GN_DIRECT_L`;
+selection and convergence remain to be compared more broadly.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

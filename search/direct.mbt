@@ -204,6 +204,7 @@ pub fn direct_noscal(
 /// Locally biased DIRECT-style search on a box scaled to the unit hypercube.
 /// Rectangles are grouped by their longest side and only one best rectangle
 /// per size is selected. Ties are resolved by rectangle insertion order.
+/// Rectangles are divided along all of their longest sides.
 /// The remaining behavior and limits are the same as `direct`.
 ///
 /// ```mbt check
