@@ -1,10 +1,25 @@
 ///|
-fn compare(row : Json, cobyla~ : Bool = false) -> (Json, Bool) raise {
+fn compare(
+  row : Json,
+  cobyla~ : Bool = false,
+  isres~ : Bool = false,
+) -> (Json, Bool) raise {
+  if cobyla && isres {
+    invalid("only one comparison family can be selected")
+  }
   let reference = decode_reference(
     row,
-    algorithm=if cobyla { "NLOPT_LN_COBYLA" } else { "NLOPT_LD_SLSQP" },
+    algorithm=if cobyla {
+      "NLOPT_LN_COBYLA"
+    } else if isres {
+      "NLOPT_GN_ISRES"
+    } else {
+      "NLOPT_LD_SLSQP"
+    },
   )
-  let (local_record, local_failed) = if cobyla {
+  let (local_record, local_failed) = if isres {
+    isres_run()
+  } else if cobyla {
     cobyla_run()
   } else {
     local_run()
@@ -21,6 +36,8 @@ fn compare(row : Json, cobyla~ : Bool = false) -> (Json, Bool) raise {
       "problem": "active_constraints",
       "family": if cobyla {
         "cobyla-related"
+      } else if isres {
+        "isres-related"
       } else {
         "sqp-slsqp"
       },
@@ -44,11 +61,20 @@ async fn main {
   let args = @env.args()
   if args.length() < 2 ||
     args.length() > 3 ||
-    (args.length() == 3 && args[2] != "--cobyla") {
-    invalid("usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla]")
+    (args.length() == 3 && args[2] != "--cobyla" && args[2] != "--isres") {
+    invalid(
+      "usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla|--isres]",
+    )
   }
-  let cobyla = args.length() == 3
-  let algorithm = if cobyla { "NLOPT_LN_COBYLA" } else { "NLOPT_LD_SLSQP" }
+  let cobyla = args.length() == 3 && args[2] == "--cobyla"
+  let isres = args.length() == 3 && args[2] == "--isres"
+  let algorithm = if cobyla {
+    "NLOPT_LN_COBYLA"
+  } else if isres {
+    "NLOPT_GN_ISRES"
+  } else {
+    "NLOPT_LD_SLSQP"
+  }
   let mut selected : Json? = None
   for line in @fs.read_lines(args[1]) {
     let row = @json.parse(line[:], reject_duplicate_keys=true)
@@ -65,7 +91,7 @@ async fn main {
     invalid("missing reference row")
     return
   }
-  let (record, failed) = compare(reference, cobyla~)
+  let (record, failed) = compare(reference, cobyla~, isres~)
   println(record.stringify())
   if failed {
     fail("constrained comparison recorded a solver failure")

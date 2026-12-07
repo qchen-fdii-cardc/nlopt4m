@@ -97,6 +97,48 @@ test "COBYLA pair preserves reference and scores the bounded search" {
 }
 
 ///|
+test "ISRES pair retains missing feasible hits without reporting a failure" {
+  let row = reference_fixture()
+  guard row is Object(fields) && fields["feasible_score"] is Object(score) else {
+    fail("invalid fixture")
+  }
+  fields["algorithm"] = @json.to_json("NLOPT_GN_ISRES")
+  fields["objective_gradients"] = @json.to_json(0)
+  fields["inequality_gradients"] = @json.to_json(0)
+  fields["equality_gradients"] = @json.to_json(0)
+  for
+    key in [
+      "hit_evaluation", "best_value", "best_x", "best_within_budget", "best_x_within_budget",
+    ] {
+    score[key] = Json::null()
+  }
+  let (paired, failed) = compare(row, isres=true)
+  assert_false(failed)
+  guard paired
+    is {
+      "family": String("isres-related"),
+      "reference_hit_within_budget": False,
+      "reference": raw,
+      "local": {
+        "hit_evaluation": Null,
+        "best_value": Null,
+        "best_violation": Number(violation, ..),
+        "reported_x": Array(_),
+        "reported_value": Number(_, ..),
+        "reported_feasible": False,
+        "termination": String("MaxEvaluations"),
+        "error": Null,
+        ..
+      },
+      ..
+    } else {
+    fail("expected unsuccessful feasible-target comparison")
+  }
+  assert_true(violation > 0.0)
+  assert_eq(raw, row)
+}
+
+///|
 test "feasibility checks both constraint signs, equality and bounds" {
   assert_true(feasible([1.0, 0.25]))
   assert_false(feasible([0.999999, 0.25]))

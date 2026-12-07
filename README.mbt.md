@@ -313,6 +313,14 @@ specified `1e-8` feasibility tolerance, so its objective can be slightly below
 the exact constrained optimum. These are one-case observations, not evidence
 of algorithm equivalence or a timing benchmark. NLopt retains its two-second
 limit and stop value; nlopt4m uses its own step-stagnation criterion.
+
+Use `--isres` instead of `--cobyla` to compare the stochastic-ranking family.
+In the pinned run, neither implementation found a point feasible to `1e-8`
+within 100 evaluations, and neither met the target. The output preserves null
+feasible scores rather than treating an infeasible objective as a success.
+The nlopt4m record also reports its best violation beyond tolerance. Equal
+seed values do not imply matching random streams; this single run is not a
+statistical comparison.
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This
