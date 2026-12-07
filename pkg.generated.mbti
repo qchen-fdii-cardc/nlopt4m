@@ -43,6 +43,8 @@ pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[
 
 pub fn minimize_scalar((Double) -> Double raise, Double, Double, absolute_tolerance? : Double, relative_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : @scalar.ScalarMethod) -> @scalar.ScalarSolution raise
 
+pub fn mlsl_halton_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], samples_per_generation? : Int32, max_generations? : Int32, max_evaluations? : Int32, local_max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.GlobalSolution raise
+
 pub fn mlsl_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, samples_per_generation? : Int32, max_generations? : Int32, max_evaluations? : Int32, local_max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.GlobalSolution raise
 
 pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise

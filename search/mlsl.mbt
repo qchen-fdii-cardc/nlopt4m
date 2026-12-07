@@ -134,12 +134,70 @@ pub fn mlsl_nelder_mead(
   target_value? : Double,
   observer? : (SearchEvent) -> SearchControl raise,
 ) -> GlobalSolution raise {
+  mlsl_search(
+    objective, initial, lower, upper, seed, false, samples_per_generation, max_generations,
+    max_evaluations, local_max_evaluations, target_value, observer,
+  )
+}
+
+///|
+/// Deterministic low-discrepancy MLSL using a Halton sequence and bounded
+/// Nelder-Mead. This sequence is not NLopt's Sobol sequence. Fixed coordinates
+/// do not consume a sequence dimension, and `GlobalSolution.seed` is zero.
+/// Other clustering, stopping, and budget behavior follows `mlsl_nelder_mead`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.mlsl_halton_nelder_mead(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.8],
+///     [-1.0],
+///     [1.0],
+///     target_value=1.0e-6,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn mlsl_halton_nelder_mead(
+  objective : (ArrayView[Double]) -> Double raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  samples_per_generation~ : Int32 = 4,
+  max_generations~ : Int32 = 1000,
+  max_evaluations~ : Int32 = 10000,
+  local_max_evaluations~ : Int32 = 200,
+  target_value? : Double,
+  observer? : (SearchEvent) -> SearchControl raise,
+) -> GlobalSolution raise {
+  mlsl_search(
+    objective, initial, lower, upper, 0UL, true, samples_per_generation, max_generations,
+    max_evaluations, local_max_evaluations, target_value, observer,
+  )
+}
+
+///|
+fn mlsl_search(
+  objective : (ArrayView[Double]) -> Double raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed : UInt64,
+  halton : Bool,
+  samples_per_generation : Int32,
+  max_generations : Int32,
+  max_evaluations : Int32,
+  local_max_evaluations : Int32,
+  target_value : Double?,
+  observer : ((SearchEvent) -> SearchControl raise)?,
+) -> GlobalSolution raise {
   validate_search_limits(max_generations, max_evaluations, target_value)
   if samples_per_generation <= 0 || local_max_evaluations <= 0 {
     raise OptimizeError::InvalidInput("invalid MLSL sampling or local budget")
   }
   let (lo, hi, widths) = validate_box(initial, lower, upper)
   let random = population_rng(seed, false)
+  let bases = if halton { mlsl_prime_bases(widths[:]) } else { [] }
   let start = initial.to_owned()
   let value = value_only(objective, start[:])
   let run : ValueSearch = {
@@ -166,9 +224,13 @@ pub fn mlsl_nelder_mead(
   }
   for generation in 0..<max_generations {
     for _ in 0..<samples_per_generation {
-      let x = lo.mapi((i, low) => {
-        (low + random.double() * widths[i]).clamp(min=low, max=hi[i])
-      })
+      let x = if halton {
+        mlsl_halton_point(points.length(), lo[:], hi[:], widths[:], bases[:])
+      } else {
+        lo.mapi((i, low) => {
+          (low + random.double() * widths[i]).clamp(min=low, max=hi[i])
+        })
+      }
       let sample_value = run.evaluate(x)
       points.push({ x, value: sample_value, started: false, })
       if run.stop() is Some(reason) {

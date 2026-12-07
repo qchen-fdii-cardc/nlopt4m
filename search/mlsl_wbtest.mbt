@@ -25,3 +25,11 @@ test "MLSL excludes nearby better points and already minimized starts" {
   assert_true(mlsl_near([0.0, 0.0], [0.3, 0.4], 0.5))
   assert_false(mlsl_near([0.0, 0.0], [0.3, 0.5], 0.5))
 }
+
+///|
+test "Halton bases and radical inverses are generated independently" {
+  let bases = mlsl_prime_bases([1.0, 0.0, 1.0, 1.0, 1.0])
+  assert_eq(bases, [2, 3, 5, 7])
+  assert_eq(mlsl_radical_inverse(5, 2), 0.625)
+  assert_true((mlsl_radical_inverse(4, 3) - 4.0 / 9.0).abs() < 1.0e-15)
+}
