@@ -368,6 +368,11 @@ dimension, per-dimension budget, and exactly that many coordinates. The seed
 and label identify the provided start; the adapter does not generate or verify
 it. It records the actual coordinates, library version, budget, raw NLopt
 result, call counts, first feasible target hit, best feasible point and timing.
+It also reports whether the hit occurred within the requested budget and the
+best feasible point observed within that budget; these remain distinct from
+the raw hit and final result when NLopt overshoots. `within_budget_seconds`
+is measured at the budget-th callback, or at solver termination if it stops
+earlier; raw total time is retained separately.
 L-BFGS is unbounded, like the current MoonBit runner; Nelder-Mead uses
 `[-5,5]` bounds and an initial step of 1. Both use target `1e-6`, but other
 solver stopping rules and implementation details differ. NLopt can exceed

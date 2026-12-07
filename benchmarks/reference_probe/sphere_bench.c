@@ -22,6 +22,12 @@ typedef struct {
     int has_best;
     double best_value;
     double best_x[128];
+    int budget;
+    int reached_budget;
+    double budget_seconds;
+    int has_budget_best;
+    double budget_best_value;
+    double budget_best_x[128];
 } measurements;
 
 static int elapsed(const struct timespec *start, double *seconds)
@@ -53,11 +59,29 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
         for (unsigned i = 0; i < n; ++i)
             m->best_x[i] = x[i];
     }
-    if (!m->hit && feasible && value <= 1.0e-6) {
+    if (m->evaluations <= m->budget && feasible && isfinite(value) &&
+        (!m->has_budget_best || value < m->budget_best_value)) {
+        m->has_budget_best = 1;
+        m->budget_best_value = value;
+        for (unsigned i = 0; i < n; ++i)
+            m->budget_best_x[i] = x[i];
+    }
+    int first_hit = !m->hit && feasible && value <= 1.0e-6;
+    int at_budget = m->evaluations == m->budget;
+    if (first_hit)
         m->hit = m->evaluations;
-        if (!elapsed(&m->started, &m->hit_seconds)) {
+    if (first_hit || at_budget) {
+        double seconds;
+        if (!elapsed(&m->started, &seconds)) {
             m->clock_error = 1;
             nlopt_force_stop(m->opt);
+        } else {
+            if (first_hit)
+                m->hit_seconds = seconds;
+            if (at_budget) {
+                m->reached_budget = 1;
+                m->budget_seconds = seconds;
+            }
         }
     }
     if (gradient != NULL)
@@ -173,6 +197,7 @@ int main(int argc, char **argv)
         return 1;
     }
     measurements m = { 0 };
+    m.budget = n * budget_per_dimension;
     if (clock_gettime(CLOCK_MONOTONIC, &m.started) != 0) {
         perror("cannot start monotonic clock");
         fclose(out);
@@ -219,7 +244,7 @@ int main(int argc, char **argv)
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
     fprintf(out,
-            "{\"schema_version\":1,\"problem\":\"sphere\",\"algorithm\":\"NLOPT_%s\","
+            "{\"schema_version\":2,\"problem\":\"sphere\",\"algorithm\":\"NLOPT_%s\","
             "\"runtime_version\":\"%d.%d.%d\",\"dimension\":%d,"
             "\"seed\":%" PRIu64 ",\"initialization\":\"%s\","
             "\"budget\":%d,\"target_value\":1e-6,\"scoring_bounds\":[-5,5],"
@@ -240,6 +265,20 @@ int main(int argc, char **argv)
         fprintf(out, "%d,\"hit_seconds\":%.17g", m.hit, m.hit_seconds);
     else
         fputs("null,\"hit_seconds\":null", out);
+    fprintf(out, ",\"hit_within_budget\":%s,\"within_budget_evaluations\":%d,"
+            "\"within_budget_seconds\":%.17g",
+            m.hit && m.hit <= m.budget ? "true" : "false",
+            m.evaluations < m.budget ? m.evaluations : m.budget,
+            m.reached_budget ? m.budget_seconds : seconds);
+    fputs(",\"best_within_budget\":", out);
+    if (m.has_budget_best) {
+        fprintf(out, "%.17g,\"best_x_within_budget\":[", m.budget_best_value);
+        for (int i = 0; i < n; ++i)
+            fprintf(out, "%s%.17g", i ? "," : "", m.budget_best_x[i]);
+        fputc(']', out);
+    } else {
+        fputs("null,\"best_x_within_budget\":null", out);
+    }
     fprintf(out, ",\"seconds\":%.17g,\"value\":", seconds);
     if (isfinite(value))
         fprintf(out, "%.17g", value);

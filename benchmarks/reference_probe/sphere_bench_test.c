@@ -17,6 +17,7 @@ static void check_run(const char *path, const char *algorithm)
     assert(in != NULL);
     char row[4096];
     assert(fgets(row, sizeof(row), in) != NULL);
+    assert(strstr(row, "\"schema_version\":2") != NULL);
     assert(strstr(row, "\"seed\":18446744073709551615") != NULL);
     const char *initial = strstr(row, "\"initial\":[");
     assert(initial != NULL);
@@ -46,6 +47,31 @@ static void check_budget(const char *path)
     assert(fgets(row, sizeof(row), in) != NULL);
     assert(strstr(row, "\"seed\":0,") != NULL);
     assert(strstr(row, "\"hit_evaluation\":null,\"hit_seconds\":null") != NULL);
+    assert(strstr(row, "\"hit_within_budget\":false") != NULL);
+    assert(fclose(in) == 0);
+}
+
+static void check_overshoot(const char *path)
+{
+    char *args[] = {
+        "sphere_bench", (char *)path, "LD_LBFGS",
+        "0", "benchmark-splitmix64", "2", "1", "2.0", "1.0", NULL
+    };
+    assert(sphere_bench_main(9, args) == 0);
+    FILE *in = fopen(path, "r");
+    assert(in != NULL);
+    char row[4096];
+    assert(fgets(row, sizeof(row), in) != NULL);
+    const char *hit = strstr(row, "\"hit_evaluation\":");
+    assert(hit != NULL);
+    long count = strtol(hit + strlen("\"hit_evaluation\":"), NULL, 10);
+    if (count > 2) {
+        assert(strstr(row, "\"hit_within_budget\":false") != NULL);
+        const char *best = strstr(row, "\"best_within_budget\":");
+        assert(best != NULL && strtod(best + strlen("\"best_within_budget\":"), NULL) > 1e-6);
+    } else if (count > 0) {
+        assert(strstr(row, "\"hit_within_budget\":true") != NULL);
+    }
     assert(fclose(in) == 0);
 }
 
@@ -60,28 +86,37 @@ int main(void)
     assert(!parse_double("nan", &value));
     assert(!parse_double("inf", &value));
 
-    measurements m = { 0 };
+    measurements m = { .budget = 1 };
+    assert(clock_gettime(CLOCK_MONOTONIC, &m.started) == 0);
     double x[] = { 1.0, 2.0 };
     double gradient[2];
     assert(sphere(2, x, gradient, &m) == 5.0);
     assert(gradient[0] == 2.0 && gradient[1] == 4.0);
     assert(m.evaluations == 1 && m.gradients == 1);
     assert(m.has_best && m.best_value == 5.0);
+    assert(m.has_budget_best && m.budget_best_value == 5.0);
     x[0] = 6.0;
     x[1] = 0.0;
     assert(sphere(2, x, NULL, &m) == 36.0);
     assert(m.best_value == 5.0 && m.gradients == 1);
+    x[0] = 0.0;
+    assert(sphere(2, x, NULL, &m) == 0.0);
+    assert(m.hit == 3 && m.hit > m.budget);
+    assert(m.reached_budget && m.budget_seconds <= m.hit_seconds);
+    assert(m.best_value == 0.0 && m.budget_best_value == 5.0);
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);
-    char first[128], second[128], third[128], invalid[128];
+    char first[128], second[128], third[128], fourth[128], invalid[128];
     assert(snprintf(first, sizeof(first), "%s/lbfgs.jsonl", dir) > 0);
     assert(snprintf(second, sizeof(second), "%s/nelder.jsonl", dir) > 0);
     assert(snprintf(third, sizeof(third), "%s/budget.jsonl", dir) > 0);
+    assert(snprintf(fourth, sizeof(fourth), "%s/overshoot.jsonl", dir) > 0);
     assert(snprintf(invalid, sizeof(invalid), "%s/invalid.jsonl", dir) > 0);
     check_run(first, "LD_LBFGS");
     check_run(second, "LN_NELDERMEAD");
     check_budget(third);
+    check_overshoot(fourth);
     char *bad_args[] = {
         "sphere_bench", invalid, "LD_LBFGS", "0", "reference-chacha8",
         "1", "1", "nan", NULL
@@ -91,6 +126,7 @@ int main(void)
     assert(unlink(first) == 0);
     assert(unlink(second) == 0);
     assert(unlink(third) == 0);
+    assert(unlink(fourth) == 0);
     assert(rmdir(dir) == 0);
     return 0;
 }
