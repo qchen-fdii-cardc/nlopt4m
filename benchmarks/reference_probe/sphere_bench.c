@@ -12,13 +12,20 @@
 #include <time.h>
 
 static const double targets[] = { 1.0e-2, 1.0e-4, 1.0e-6 };
+static const double pi = 3.14159265358979323846;
+
+enum benchmark_problem {
+    SPHERE,
+    ROSENBROCK,
+    RASTRIGIN
+};
 
 typedef struct {
     nlopt_opt opt;
     struct timespec started;
     int evaluations;
     int gradients;
-    int rosenbrock;
+    enum benchmark_problem problem;
     int hit;
     double hit_seconds;
     int clock_error;
@@ -50,17 +57,23 @@ static double benchmark_objective(unsigned n, const double *x, double *gradient,
     measurements *m = data;
     double value = 0.0;
     int feasible = 1;
-    double limit = m->rosenbrock ? 3.0 : 5.0;
+    double limit = m->problem == ROSENBROCK ? 3.0 :
+                   m->problem == RASTRIGIN ? 5.12 : 5.0;
     if (gradient != NULL)
         for (unsigned i = 0; i < n; ++i)
             gradient[i] = 0.0;
     for (unsigned i = 0; i < n; ++i) {
         if (x[i] < -limit || x[i] > limit)
             feasible = 0;
-        if (!m->rosenbrock) {
+        if (m->problem == SPHERE) {
             value += x[i] * x[i];
             if (gradient != NULL)
                 gradient[i] = 2.0 * x[i];
+        } else if (m->problem == RASTRIGIN) {
+            double angle = 2.0 * pi * x[i];
+            value += x[i] * x[i] + 10.0 * (1.0 - cos(angle));
+            if (gradient != NULL)
+                gradient[i] = 2.0 * x[i] + 20.0 * pi * sin(angle);
         } else if (i + 1 < n) {
             double a = x[i] - 1.0;
             double b = x[i + 1] - x[i] * x[i];
@@ -178,7 +191,7 @@ static void json_string(FILE *out, const char *value)
 int main(int argc, char **argv)
 {
     if (argc < 8) {
-        fprintf(stderr, "usage: %s NEW_OUTPUT ALGORITHM SEED INITIALIZATION DIMENSION BUDGET_PER_DIM X... [--rosenbrock]\n", argv[0]);
+        fprintf(stderr, "usage: %s NEW_OUTPUT ALGORITHM SEED INITIALIZATION DIMENSION BUDGET_PER_DIM X... [--rosenbrock|--rastrigin]\n", argv[0]);
         return 2;
     }
     nlopt_algorithm algorithm;
@@ -195,14 +208,16 @@ int main(int argc, char **argv)
         return 2;
     }
     int n, budget_per_dimension;
-    int rosenbrock = strcmp(argv[argc - 1], "--rosenbrock") == 0;
+    enum benchmark_problem problem =
+        strcmp(argv[argc - 1], "--rosenbrock") == 0 ? ROSENBROCK :
+        strcmp(argv[argc - 1], "--rastrigin") == 0 ? RASTRIGIN : SPHERE;
     uint64_t seed;
     if (!unsigned_seed(argv[3], &seed) ||
         (strcmp(argv[4], "reference-chacha8") != 0 &&
          strcmp(argv[4], "benchmark-splitmix64") != 0) ||
-        !positive_int(argv[5], &n) || n > 128 || (rosenbrock && n < 2) ||
+        !positive_int(argv[5], &n) || n > 128 || (problem == ROSENBROCK && n < 2) ||
         !positive_int(argv[6], &budget_per_dimension) ||
-        budget_per_dimension > INT_MAX / n || argc != n + 7 + rosenbrock) {
+        budget_per_dimension > INT_MAX / n || argc != n + 7 + (problem != SPHERE)) {
         fprintf(stderr, "invalid seed, initialization, dimension, budget, or coordinate count\n");
         return 2;
     }
@@ -214,7 +229,7 @@ int main(int argc, char **argv)
         free(initial);
         return 1;
     }
-    double limit = rosenbrock ? 3.0 : 5.0;
+    double limit = problem == ROSENBROCK ? 3.0 : problem == RASTRIGIN ? 5.12 : 5.0;
     for (int i = 0; i < n; ++i) {
         if (!parse_double(argv[i + 7], &x[i]) || x[i] < -limit || x[i] > limit) {
             fprintf(stderr, "initial coordinates must be finite and within the scoring box\n");
@@ -233,7 +248,7 @@ int main(int argc, char **argv)
     }
     measurements m = { 0 };
     m.budget = n * budget_per_dimension;
-    m.rosenbrock = rosenbrock;
+    m.problem = problem;
     if (clock_gettime(CLOCK_MONOTONIC, &m.started) != 0) {
         perror("cannot start monotonic clock");
         fclose(out);
@@ -279,6 +294,8 @@ int main(int argc, char **argv)
     }
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
+    char initial_step[32];
+    snprintf(initial_step, sizeof(initial_step), "%.17g", 0.1 * (2.0 * limit));
     fprintf(out,
             "{\"schema_version\":3,\"problem\":\"%s\",\"algorithm\":\"NLOPT_%s\","
             "\"runtime_version\":\"%d.%d.%d\",\"dimension\":%d,"
@@ -286,10 +303,12 @@ int main(int argc, char **argv)
             "\"budget\":%d,\"target_value\":1e-6,\"scoring_bounds\":%s,"
             "\"solver_bounds\":%s,\"initial_step\":%s,\"vector_storage\":%s,"
             "\"initial\":[",
-            rosenbrock ? "rosenbrock" : "sphere", argv[2], major, minor, patch, n, seed, argv[4], n * budget_per_dimension,
-            rosenbrock ? "[-3,3]" : "[-5,5]",
-            algorithm == NLOPT_LN_NELDERMEAD ? (rosenbrock ? "[-3,3]" : "[-5,5]") : "null",
-            algorithm == NLOPT_LN_NELDERMEAD ? (rosenbrock ? "0.6000000000000001" : "1") : "null",
+            problem == ROSENBROCK ? "rosenbrock" : problem == RASTRIGIN ? "rastrigin" : "sphere",
+            argv[2], major, minor, patch, n, seed, argv[4], n * budget_per_dimension,
+            problem == ROSENBROCK ? "[-3,3]" : problem == RASTRIGIN ? "[-5.12,5.12]" : "[-5,5]",
+            algorithm == NLOPT_LN_NELDERMEAD ?
+                (problem == ROSENBROCK ? "[-3,3]" : problem == RASTRIGIN ? "[-5.12,5.12]" : "[-5,5]") : "null",
+            algorithm == NLOPT_LN_NELDERMEAD ? initial_step : "null",
             algorithm == NLOPT_LD_LBFGS ? "10" : "null");
     for (int i = 0; i < n; ++i)
         fprintf(out, "%s%.17g", i ? "," : "", initial[i]);

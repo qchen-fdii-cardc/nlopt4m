@@ -2,6 +2,7 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
   "moonbitlang/core/string",
   "qchen-fdii-cardc/nlopt4m/benchmarks",
 }

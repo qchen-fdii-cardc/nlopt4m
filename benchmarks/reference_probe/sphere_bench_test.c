@@ -93,8 +93,30 @@ static void check_rosenbrock(const char *path, const char *algorithm)
     assert(strstr(row, "\"problem\":\"rosenbrock\"") != NULL);
     assert(strstr(row, "\"scoring_bounds\":[-3,3]") != NULL);
     if (strcmp(algorithm, "LN_NELDERMEAD") == 0)
-        assert(strstr(row, "\"solver_bounds\":[-3,3],\"initial_step\":0.6000000000000001") != NULL);
+        assert(strstr(row, "\"solver_bounds\":[-3,3],\"initial_step\":0.60000000000000009") != NULL);
     assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    assert(fclose(in) == 0);
+}
+
+static void check_rastrigin(const char *path)
+{
+    char *args[] = {
+        "sphere_bench", (char *)path, "LN_NELDERMEAD", "0",
+        "reference-chacha8", "2", "100", "0.25", "0.5", "--rastrigin", NULL
+    };
+    int status = sphere_bench_main(10, args);
+    assert(status == 0 || status == 1);
+    FILE *in = fopen(path, "r");
+    assert(in != NULL);
+    char row[4096];
+    assert(fgets(row, sizeof(row), in) != NULL);
+    assert(strstr(row, "\"problem\":\"rastrigin\"") != NULL);
+    assert(strstr(row, "\"scoring_bounds\":[-5.12,5.12]") != NULL);
+    assert(strstr(row, "\"solver_bounds\":[-5.12,5.12]") != NULL);
+    const char *result = strstr(row, "\"result\":");
+    assert(result != NULL);
+    long result_code = strtol(result + strlen("\"result\":"), NULL, 10);
+    assert((result_code > 0 && status == 0) || (result_code < 0 && status == 1));
     assert(fclose(in) == 0);
 }
 
@@ -149,7 +171,7 @@ int main(void)
     assert(multi.target_seconds[0] <= multi.target_seconds[1]);
     assert(multi.target_seconds[1] <= multi.target_seconds[2]);
     assert(multi.target_seconds[2] == multi.hit_seconds);
-    measurements rosenbrock = { .rosenbrock = 1 };
+    measurements rosenbrock = { .problem = ROSENBROCK };
     double rpoint[] = { 1.0, 2.0, 3.0 };
     double rgradient[3];
     assert(benchmark_objective(3, rpoint, rgradient, &rosenbrock) == 201.0);
@@ -158,10 +180,16 @@ int main(void)
     double rboundary[] = { -3.0, 3.0 };
     assert(benchmark_objective(2, rboundary, rgradient, &rosenbrock) == 3616.0);
     assert(rgradient[0] == -7208.0 && rgradient[1] == -1200.0);
+    measurements rastrigin = { .problem = RASTRIGIN };
+    double raspoint[] = { 0.25, 0.5 };
+    double rasgradient[2];
+    assert(fabs(benchmark_objective(2, raspoint, rasgradient, &rastrigin) - 30.3125) < 1e-12);
+    assert(fabs(rasgradient[0] - (0.5 + 20.0 * pi)) < 1e-12);
+    assert(fabs(rasgradient[1] - 1.0) < 1e-12);
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);
-    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], seventh[128], eighth[128], invalid[128];
+    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], seventh[128], eighth[128], ninth[128], invalid[128];
     assert(snprintf(first, sizeof(first), "%s/lbfgs.jsonl", dir) > 0);
     assert(snprintf(second, sizeof(second), "%s/nelder.jsonl", dir) > 0);
     assert(snprintf(third, sizeof(third), "%s/budget.jsonl", dir) > 0);
@@ -170,6 +198,7 @@ int main(void)
     assert(snprintf(sixth, sizeof(sixth), "%s/var2.jsonl", dir) > 0);
     assert(snprintf(seventh, sizeof(seventh), "%s/rosen-lbfgs.jsonl", dir) > 0);
     assert(snprintf(eighth, sizeof(eighth), "%s/rosen-nelder.jsonl", dir) > 0);
+    assert(snprintf(ninth, sizeof(ninth), "%s/rastrigin.jsonl", dir) > 0);
     assert(snprintf(invalid, sizeof(invalid), "%s/invalid.jsonl", dir) > 0);
     check_run(first, "LD_LBFGS");
     check_run(second, "LN_NELDERMEAD");
@@ -177,6 +206,7 @@ int main(void)
     check_run(sixth, "LD_VAR2");
     check_rosenbrock(seventh, "LD_LBFGS");
     check_rosenbrock(eighth, "LN_NELDERMEAD");
+    check_rastrigin(ninth);
     check_budget(third);
     check_overshoot(fourth);
     char *bad_args[] = {
@@ -199,6 +229,7 @@ int main(void)
     assert(unlink(sixth) == 0);
     assert(unlink(seventh) == 0);
     assert(unlink(eighth) == 0);
+    assert(unlink(ninth) == 0);
     assert(rmdir(dir) == 0);
     return 0;
 }

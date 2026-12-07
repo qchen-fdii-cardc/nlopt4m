@@ -81,6 +81,8 @@ async fn reference_run(
   }
   if problem == "rosenbrock" {
     args.push("--rosenbrock")
+  } else if problem == "rastrigin" {
+    args.push("--rastrigin")
   }
   let result = @process.run(
     executable[:],
@@ -343,7 +345,7 @@ async fn main {
     args.length() != 11 &&
     args.length() != 12 {
     fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2 [sphere|rosenbrock]]]",
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2 [sphere|rosenbrock|rastrigin]]]",
     )
   }
   let adapter = args[1]
@@ -364,7 +366,7 @@ async fn main {
   }
   let family = if args.length() >= 11 { args[10] } else { "default" }
   let problem = if args.length() == 12 { args[11] } else { "sphere" }
-  if problem != "sphere" && problem != "rosenbrock" {
+  if problem != "sphere" && problem != "rosenbrock" && problem != "rastrigin" {
     fail("unknown comparison problem")
   }
   let algorithms = match family {

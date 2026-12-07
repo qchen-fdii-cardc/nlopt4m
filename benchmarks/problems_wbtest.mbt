@@ -114,3 +114,11 @@ test "Rosenbrock comparison oracle agrees at the C adapter fixture" {
   assert_eq(boundary, 3616.0)
   assert_eq(boundary_gradient, [-7208.0, -1200.0])
 }
+
+///|
+test "Rastrigin comparison oracle agrees at the C adapter fixture" {
+  let (value, gradient) = objective(Rastrigin, [0.25, 0.5])
+  assert_true((value - 30.3125).abs() < 1.0e-12)
+  assert_true((gradient[0] - (0.5 + 20.0 * @math.PI)).abs() < 1.0e-12)
+  assert_true((gradient[1] - 1.0).abs() < 1.0e-12)
+}

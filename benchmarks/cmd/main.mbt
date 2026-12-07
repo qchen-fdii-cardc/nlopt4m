@@ -75,13 +75,15 @@ fn validate_comparison_selection(
   algorithms : ArrayView[@benchmarks.BenchmarkAlgorithm],
 ) -> Unit raise @benchmarks.BenchmarkError {
   if problems.length() != 1 ||
-    !(problems[0] is Sphere || problems[0] is Rosenbrock) ||
+    !(problems[0] is Sphere ||
+    problems[0] is Rosenbrock ||
+    problems[0] is Rastrigin) ||
     algorithms.is_empty() ||
     !algorithms.all(algorithm => {
       algorithm is Bfgs || algorithm is Lbfgs || algorithm is NelderMead
     }) {
     raise @benchmarks.BenchmarkError::InvalidInput(
-      "--comparison-records requires sphere or rosenbrock and bfgs,lbfgs,nelder-mead",
+      "--comparison-records requires sphere, rosenbrock or rastrigin and bfgs,lbfgs,nelder-mead",
     )
   }
 }

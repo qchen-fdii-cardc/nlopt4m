@@ -96,6 +96,11 @@ fn comparison_value(
         let b = x[i + 1] - x[i] * x[i]
         value += a * a + 100.0 * b * b
       }
+    Rastrigin =>
+      for coordinate in x {
+        let angle = 2.0 * @math.PI * coordinate
+        value += coordinate * coordinate + 10.0 * (1.0 - @math.cos(angle))
+      }
     _ => abort("unsupported comparison problem")
   }
   value
@@ -136,6 +141,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   let (problem, limit) : (@benchmarks.Problem, Double) = match start.problem {
     "sphere" => (Sphere, 5.0)
     "rosenbrock" => (Rosenbrock, 3.0)
+    "rastrigin" => (Rastrigin, 5.12)
     _ => {
       invalid("unsupported comparison problem")
       (Sphere, 5.0)
@@ -155,10 +161,16 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   if local_input.schema_version != 1 ||
     local_input.implementation != "nlopt4m" ||
     (reference.schema_version != 2 && reference.schema_version != 3) ||
-    (problem is Rosenbrock && reference.schema_version != 3) ||
-    run.problem != (if problem is Sphere { "Sphere" } else { "Rosenbrock" }) ||
+    (!(problem is Sphere) && reference.schema_version != 3) ||
+    run.problem !=
+    (match problem {
+      Sphere => "Sphere"
+      Rosenbrock => "Rosenbrock"
+      Rastrigin => "Rastrigin"
+      _ => abort("unsupported comparison problem")
+    }) ||
     reference.problem != start.problem ||
-    start.dimension < (if problem is Sphere { 1 } else { 2 }) ||
+    start.dimension < (if problem is Rosenbrock { 2 } else { 1 }) ||
     start.dimension > 128 ||
     start.dimension != run.dimension ||
     start.dimension != reference.dimension ||
