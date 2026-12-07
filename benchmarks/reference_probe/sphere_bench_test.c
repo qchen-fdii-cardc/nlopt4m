@@ -120,6 +120,53 @@ static void check_rastrigin(const char *path)
     assert(fclose(in) == 0);
 }
 
+static void check_direct(const char *path, const char *rosen_path, const char *invalid)
+{
+    char *args[] = {
+        "sphere_bench", (char *)path, "GN_DIRECT", "0",
+        "box-center", "2", "100", "0", "0", NULL
+    };
+    assert(sphere_bench_main(9, args) == 0);
+    FILE *in = fopen(path, "r");
+    assert(in != NULL);
+    char row[4096];
+    assert(fgets(row, sizeof(row), in) != NULL);
+    assert(strstr(row, "\"algorithm\":\"NLOPT_GN_DIRECT\"") != NULL);
+    assert(strstr(row, "\"initialization\":\"box-center\"") != NULL);
+    assert(strstr(row, "\"solver_bounds\":[-5,5],\"initial_step\":null") != NULL);
+    assert(strstr(row, "\"initial\":[0,0]") != NULL);
+    assert(strstr(row, "\"hit_evaluation\":1") != NULL);
+    assert(strstr(row, "\"gradient_calls\":0") != NULL);
+    assert(fclose(in) == 0);
+
+    char *rosen_args[] = {
+        "sphere_bench", (char *)rosen_path, "GN_DIRECT", "0",
+        "box-center", "2", "100", "0", "0", "--rosenbrock", NULL
+    };
+    assert(sphere_bench_main(10, rosen_args) == 0);
+    in = fopen(rosen_path, "r");
+    assert(in != NULL);
+    assert(fgets(row, sizeof(row), in) != NULL);
+    assert(strstr(row, "\"problem\":\"rosenbrock\"") != NULL);
+    assert(strstr(row, "\"solver_bounds\":[-3,3]") != NULL);
+    const char *best = strstr(row, "\"best_within_budget\":");
+    assert(best != NULL && strtod(best + strlen("\"best_within_budget\":"), NULL) < 1.0);
+    assert(fclose(in) == 0);
+
+    char *bad_start[] = {
+        "sphere_bench", (char *)invalid, "GN_DIRECT", "0",
+        "box-center", "2", "100", "0.5", "0", NULL
+    };
+    assert(sphere_bench_main(9, bad_start) == 2);
+    assert(access(invalid, F_OK) == -1 && errno == ENOENT);
+    char *bad_initialization[] = {
+        "sphere_bench", (char *)invalid, "GN_DIRECT", "0",
+        "reference-chacha8", "2", "100", "0", "0", NULL
+    };
+    assert(sphere_bench_main(9, bad_initialization) == 2);
+    assert(access(invalid, F_OK) == -1 && errno == ENOENT);
+}
+
 int main(void)
 {
     uint64_t seed;
@@ -189,7 +236,7 @@ int main(void)
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);
-    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], seventh[128], eighth[128], ninth[128], invalid[128];
+    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], seventh[128], eighth[128], ninth[128], tenth[128], eleventh[128], invalid[128];
     assert(snprintf(first, sizeof(first), "%s/lbfgs.jsonl", dir) > 0);
     assert(snprintf(second, sizeof(second), "%s/nelder.jsonl", dir) > 0);
     assert(snprintf(third, sizeof(third), "%s/budget.jsonl", dir) > 0);
@@ -199,6 +246,8 @@ int main(void)
     assert(snprintf(seventh, sizeof(seventh), "%s/rosen-lbfgs.jsonl", dir) > 0);
     assert(snprintf(eighth, sizeof(eighth), "%s/rosen-nelder.jsonl", dir) > 0);
     assert(snprintf(ninth, sizeof(ninth), "%s/rastrigin.jsonl", dir) > 0);
+    assert(snprintf(tenth, sizeof(tenth), "%s/direct.jsonl", dir) > 0);
+    assert(snprintf(eleventh, sizeof(eleventh), "%s/direct-rosen.jsonl", dir) > 0);
     assert(snprintf(invalid, sizeof(invalid), "%s/invalid.jsonl", dir) > 0);
     check_run(first, "LD_LBFGS");
     check_run(second, "LN_NELDERMEAD");
@@ -207,6 +256,7 @@ int main(void)
     check_rosenbrock(seventh, "LD_LBFGS");
     check_rosenbrock(eighth, "LN_NELDERMEAD");
     check_rastrigin(ninth);
+    check_direct(tenth, eleventh, invalid);
     check_budget(third);
     check_overshoot(fourth);
     char *bad_args[] = {
@@ -230,6 +280,8 @@ int main(void)
     assert(unlink(seventh) == 0);
     assert(unlink(eighth) == 0);
     assert(unlink(ninth) == 0);
+    assert(unlink(tenth) == 0);
+    assert(unlink(eleventh) == 0);
     assert(rmdir(dir) == 0);
     return 0;
 }

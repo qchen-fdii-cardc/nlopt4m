@@ -397,7 +397,7 @@ selected runs finish. This runner does not bundle native NLopt.
 
 An experimental standalone NLopt-C adapter supports Sphere, Rosenbrock and
 Rastrigin with
-`LD_LBFGS`, `LD_VAR1`, `LD_VAR2` and `LN_NELDERMEAD`. For Sphere, the exported reference start for seed 0 is
+`LD_LBFGS`, `LD_VAR1`, `LD_VAR2`, `LN_NELDERMEAD` and `GN_DIRECT`. For Sphere, the exported reference start for seed 0 is
 `[2.0907541542656185,-0.3407827771038985]`:
 
 ```sh
@@ -411,7 +411,12 @@ moon run benchmarks/sphere_compare --target native --release -- sphere-local.jso
 The adapter takes a new output file, algorithm, seed, initialization label,
 dimension, per-dimension budget, and exactly that many coordinates. The seed
 and label identify the provided start; the adapter does not generate or verify
-it. It records the actual coordinates, library version, budget, raw NLopt
+seeded starts. For `GN_DIRECT`, use `box-center` and zero coordinates: the
+adapter verifies this center and supplies the finite scoring box as solver
+bounds. DIRECT is not yet supported by the paired comparator or runner; its
+seed is a record identifier, not a random start. Sphere and Rastrigin have
+their optimum at this center, so they are not meaningful convergence tests
+for this algorithm. It records the actual coordinates, library version, budget, raw NLopt
 result, call counts, first feasible target hit, best feasible point and timing.
 Version 3 also records the first hits for objective values `1e-2`, `1e-4`
 and `1e-6` without stopping at the looser targets.

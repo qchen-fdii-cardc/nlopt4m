@@ -203,8 +203,10 @@ int main(int argc, char **argv)
         algorithm = NLOPT_LD_VAR2;
     else if (strcmp(argv[2], "LN_NELDERMEAD") == 0)
         algorithm = NLOPT_LN_NELDERMEAD;
+    else if (strcmp(argv[2], "GN_DIRECT") == 0)
+        algorithm = NLOPT_GN_DIRECT;
     else {
-        fprintf(stderr, "algorithm must be LD_LBFGS, LD_VAR1, LD_VAR2, or LN_NELDERMEAD\n");
+        fprintf(stderr, "algorithm must be LD_LBFGS, LD_VAR1, LD_VAR2, LN_NELDERMEAD, or GN_DIRECT\n");
         return 2;
     }
     int n, budget_per_dimension;
@@ -213,8 +215,9 @@ int main(int argc, char **argv)
         strcmp(argv[argc - 1], "--rastrigin") == 0 ? RASTRIGIN : SPHERE;
     uint64_t seed;
     if (!unsigned_seed(argv[3], &seed) ||
-        (strcmp(argv[4], "reference-chacha8") != 0 &&
-         strcmp(argv[4], "benchmark-splitmix64") != 0) ||
+        (algorithm == NLOPT_GN_DIRECT ? strcmp(argv[4], "box-center") != 0 :
+         (strcmp(argv[4], "reference-chacha8") != 0 &&
+          strcmp(argv[4], "benchmark-splitmix64") != 0)) ||
         !positive_int(argv[5], &n) || n > 128 || (problem == ROSENBROCK && n < 2) ||
         !positive_int(argv[6], &budget_per_dimension) ||
         budget_per_dimension > INT_MAX / n || argc != n + 7 + (problem != SPHERE)) {
@@ -231,7 +234,8 @@ int main(int argc, char **argv)
     }
     double limit = problem == ROSENBROCK ? 3.0 : problem == RASTRIGIN ? 5.12 : 5.0;
     for (int i = 0; i < n; ++i) {
-        if (!parse_double(argv[i + 7], &x[i]) || x[i] < -limit || x[i] > limit) {
+        if (!parse_double(argv[i + 7], &x[i]) || x[i] < -limit || x[i] > limit ||
+            (algorithm == NLOPT_GN_DIRECT && x[i] != 0.0)) {
             fprintf(stderr, "initial coordinates must be finite and within the scoring box\n");
             free(x);
             free(initial);
@@ -265,9 +269,9 @@ int main(int argc, char **argv)
         return 1;
     }
     nlopt_result result = nlopt_set_min_objective(m.opt, benchmark_objective, &m);
-    if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
+    if (result >= 0 && (algorithm == NLOPT_LN_NELDERMEAD || algorithm == NLOPT_GN_DIRECT))
         result = nlopt_set_lower_bounds1(m.opt, -limit);
-    if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
+    if (result >= 0 && (algorithm == NLOPT_LN_NELDERMEAD || algorithm == NLOPT_GN_DIRECT))
         result = nlopt_set_upper_bounds1(m.opt, limit);
     if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
         result = nlopt_set_initial_step1(m.opt, 0.1 * (2.0 * limit));
@@ -306,7 +310,7 @@ int main(int argc, char **argv)
             problem == ROSENBROCK ? "rosenbrock" : problem == RASTRIGIN ? "rastrigin" : "sphere",
             argv[2], major, minor, patch, n, seed, argv[4], n * budget_per_dimension,
             problem == ROSENBROCK ? "[-3,3]" : problem == RASTRIGIN ? "[-5.12,5.12]" : "[-5,5]",
-            algorithm == NLOPT_LN_NELDERMEAD ?
+            (algorithm == NLOPT_LN_NELDERMEAD || algorithm == NLOPT_GN_DIRECT) ?
                 (problem == ROSENBROCK ? "[-3,3]" : problem == RASTRIGIN ? "[-5.12,5.12]" : "[-5,5]") : "null",
             algorithm == NLOPT_LN_NELDERMEAD ? initial_step : "null",
             algorithm == NLOPT_LD_LBFGS ? "10" : "null");
