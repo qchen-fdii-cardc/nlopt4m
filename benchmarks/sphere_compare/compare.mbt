@@ -1,0 +1,300 @@
+///|
+fn invalid(message : String) -> Unit raise @benchmarks.BenchmarkError {
+  raise @benchmarks.BenchmarkError::InvalidInput(message)
+}
+
+///|
+fn seed_value(seed : Json) -> UInt64 raise {
+  guard seed is Number(_, ..) else {
+    raise @benchmarks.BenchmarkError::InvalidInput(
+      "seed must be an unsigned integer",
+    )
+  }
+  let text = seed.stringify()
+  @string.parse_uint64(text[:])
+}
+
+///|
+fn without_nulls(json : Json, names : ArrayView[String]) -> Json raise {
+  guard json is Object(fields) else {
+    raise @benchmarks.BenchmarkError::InvalidInput("expected record object")
+  }
+  let copy = fields.copy()
+  for name in names {
+    if copy.get(name) is Some(Null) {
+      copy.remove(name)
+    }
+  }
+  Json::object(copy)
+}
+
+///|
+fn decode_local(json : Json) -> LocalInput raise {
+  guard json is Object(fields) && fields.get("run") is Some(run) else {
+    raise @benchmarks.BenchmarkError::InvalidInput("missing local run object")
+  }
+  let copy = fields.copy()
+  copy["run"] = without_nulls(run, [
+    "best_value", "best_x", "hit_evaluation", "hit_seconds", "error", "transformation",
+    "noise", "noise_stream_seed", "observed_best", "recommendation",
+  ])
+  @json.from_json(Json::object(copy))
+}
+
+///|
+fn decode_reference(json : Json) -> ReferenceInput raise {
+  @json.from_json(
+    without_nulls(json, [
+      "solver_bounds", "initial_step", "vector_storage", "hit_evaluation", "hit_seconds",
+      "best_within_budget", "best_x_within_budget",
+    ]),
+  )
+}
+
+///|
+fn same_point(a : ArrayView[Double], b : ArrayView[Double]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for i in 0..<a.length() {
+    if a[i].reinterpret_as_uint64() != b[i].reinterpret_as_uint64() {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn valid_hit(
+  hit : Int32?,
+  time : Double?,
+  evaluations : Int32,
+  seconds : Double,
+) -> Bool {
+  match (hit, time) {
+    (None, None) => true
+    (Some(h), Some(t)) =>
+      h > 0 && h <= evaluations && t.is_finite() && t >= 0.0 && t <= seconds
+    _ => false
+  }
+}
+
+///|
+fn valid_best(
+  value : Double?,
+  point : Array[Double]?,
+  dimension : Int32,
+) -> Bool {
+  match (value, point) {
+    (None, None) => true
+    (Some(value), Some(x)) => {
+      if !value.is_finite() ||
+        x.length() != dimension ||
+        x.any(v => !v.is_finite() || v < -5.0 || v > 5.0) {
+        return false
+      }
+      let mut expected = 0.0
+      for coordinate in x {
+        expected += coordinate * coordinate
+      }
+      (value - expected).abs() <= 1.0e-12 * (1.0 + expected.abs()) &&
+      (value <= 1.0e-6) == (expected <= 1.0e-6)
+    }
+    _ => false
+  }
+}
+
+///|
+fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
+  let local_input = decode_local(local_json)
+  let reference = decode_reference(reference_json)
+  let start = local_input.start
+  let run = local_input.run
+  let seed = seed_value(start.seed)
+  let reference_seed = seed_value(reference.seed)
+  let run_seed = @string.parse_uint64(run.seed[:])
+  let reference_start = match start.initialization {
+    "reference-chacha8" => true
+    "benchmark-splitmix64" => false
+    _ =>
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "unknown starting-point initialization",
+      )
+  }
+  if local_input.schema_version != 1 ||
+    local_input.implementation != "nlopt4m" ||
+    reference.schema_version != 2 ||
+    start.problem != "sphere" ||
+    run.problem != "Sphere" ||
+    reference.problem != "sphere" ||
+    start.dimension < 1 ||
+    start.dimension > 128 ||
+    start.dimension != run.dimension ||
+    start.dimension != reference.dimension ||
+    start.initialization != run.initialization ||
+    start.initialization != reference.initialization ||
+    seed != reference_seed ||
+    seed != run_seed ||
+    run.seed != seed.to_string() ||
+    run.budget < 1 ||
+    run.budget % start.dimension != 0 ||
+    run.budget != reference.budget ||
+    run.reference_value != 0.0 ||
+    run.target_value != 1.0e-6 ||
+    run.target_value != reference.target_value ||
+    !same_point(start.x[:], reference.initial[:]) ||
+    !same_point(
+      start.x[:],
+      @benchmarks.benchmark_start(
+        Sphere,
+        seed,
+        dimension=start.dimension,
+        reference_start~,
+      )[:],
+    ) ||
+    reference.scoring_bounds != [-5.0, 5.0] ||
+    run.transformation is Some(_) ||
+    run.noise is Some(_) ||
+    run.noise_stream_seed is Some(_) ||
+    run.noise_draws != 0 ||
+    run.validation_evaluations != 0 ||
+    run.observed_best is Some(_) ||
+    run.recommendation is Some(_) {
+    invalid("sphere experiment inputs do not match")
+  }
+  let family = match (run.algorithm, reference.algorithm) {
+    ("Lbfgs", "NLOPT_LD_LBFGS") if reference.solver_bounds is None &&
+      reference.initial_step is None &&
+      reference.vector_storage is Some(10) &&
+      run.derivative_mode == "analytic-forward-chain-rule" => "lbfgs"
+    ("NelderMead", "NLOPT_LN_NELDERMEAD") if reference.solver_bounds
+      is Some(bounds) &&
+      bounds == [-5.0, 5.0] &&
+      reference.initial_step is Some(1.0) &&
+      reference.vector_storage is None &&
+      run.derivative_mode == "value-only" => "nelder-mead"
+    _ =>
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "sphere algorithm settings do not match",
+      )
+  }
+  if reference.runtime_version == "" ||
+    (reference.phase != "setup" && reference.phase != "optimize") ||
+    (
+      reference.phase == "setup" &&
+      (reference.result > 0 || reference.evaluations != 0)
+    ) ||
+    reference.result == 0 ||
+    run.evaluations < 0 ||
+    run.evaluations > run.budget ||
+    reference.evaluations < 0 ||
+    reference.nlopt_evaluations != reference.evaluations ||
+    reference.gradient_calls < 0 ||
+    reference.gradient_calls > reference.evaluations ||
+    run.gradient_calls < 0 ||
+    run.termination == "" ||
+    (run.evaluations > 0 && run.best_value is None) ||
+    (
+      reference.within_budget_evaluations > 0 &&
+      reference.best_within_budget is None
+    ) ||
+    !run.seconds.is_finite() ||
+    run.seconds < 0.0 ||
+    !reference.seconds.is_finite() ||
+    reference.seconds < 0.0 ||
+    !reference.within_budget_seconds.is_finite() ||
+    reference.within_budget_seconds < 0.0 ||
+    reference.within_budget_seconds > reference.seconds ||
+    reference.within_budget_evaluations !=
+    (if reference.evaluations < reference.budget {
+      reference.evaluations
+    } else {
+      reference.budget
+    }) ||
+    !valid_hit(
+      run.hit_evaluation,
+      run.hit_seconds,
+      run.evaluations,
+      run.seconds,
+    ) ||
+    !valid_hit(
+      reference.hit_evaluation,
+      reference.hit_seconds,
+      reference.evaluations,
+      reference.seconds,
+    ) ||
+    !valid_best(run.best_value, run.best_x, run.dimension) ||
+    !valid_best(
+      reference.best_within_budget,
+      reference.best_x_within_budget,
+      reference.dimension,
+    ) {
+    invalid("invalid sphere run accounting")
+  }
+  let reference_hit = match reference.hit_evaluation {
+    Some(hit) => hit <= reference.budget
+    None => false
+  }
+  let local_hit = run.hit_evaluation is Some(_)
+  let mut initial_value = 0.0
+  for coordinate in start.x {
+    initial_value += coordinate * coordinate
+  }
+  if reference.hit_within_budget != reference_hit ||
+    (run.best_value is Some(best) && best > initial_value) ||
+    (reference.best_within_budget is Some(best) && best > initial_value) ||
+    (
+      run.evaluations > 0 &&
+      (run.hit_evaluation is Some(1)) != (initial_value <= run.target_value)
+    ) ||
+    (
+      reference.evaluations > 0 &&
+      (reference.hit_evaluation is Some(1)) !=
+      (initial_value <= reference.target_value)
+    ) ||
+    reference_hit !=
+    (
+      reference.best_within_budget is Some(best) &&
+      best <= reference.target_value
+    ) ||
+    local_hit != (run.best_value is Some(best) && best <= run.target_value) ||
+    (
+      reference_hit &&
+      reference.hit_seconds is Some(time) &&
+      time > reference.within_budget_seconds
+    ) {
+    invalid("sphere target hit disagrees with the observed best")
+  }
+  let local_cost = run.hit_evaluation.unwrap_or(run.evaluations)
+  let reference_cost = if reference_hit {
+    reference.hit_evaluation.unwrap()
+  } else {
+    reference.within_budget_evaluations
+  }
+  let local_seconds = run.hit_seconds.unwrap_or(run.seconds)
+  let reference_seconds = if reference_hit {
+    reference.hit_seconds.unwrap()
+  } else {
+    reference.within_budget_seconds
+  }
+  {
+    "schema_version": @json.to_json(1),
+    "problem": @json.to_json("sphere"),
+    "family": @json.to_json(family),
+    "seed": start.seed,
+    "dimension": @json.to_json(start.dimension),
+    "budget": @json.to_json(run.budget),
+    "target_value": @json.to_json(run.target_value),
+    "local_hit": @json.to_json(local_hit),
+    "reference_hit": @json.to_json(reference_hit),
+    "local_cost_evaluations": @json.to_json(local_cost),
+    "reference_cost_evaluations": @json.to_json(reference_cost),
+    "local_cost_seconds": @json.to_json(local_seconds),
+    "reference_cost_seconds": @json.to_json(reference_seconds),
+    "local_termination": @json.to_json(run.termination),
+    "local_error": @json.to_json(run.error),
+    "reference_result": @json.to_json(reference.result),
+    "local": local_json,
+    "reference": reference_json,
+  }
+}

@@ -360,7 +360,9 @@ An experimental standalone NLopt-C Sphere adapter supports `LD_LBFGS` and
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/reference_probe/sphere_bench.c -lnlopt -lm -o sphere-bench
 ./sphere-bench sphere-lbfgs.jsonl LD_LBFGS 0 reference-chacha8 2 1000 2.0907541542656185 -0.3407827771038985
-moon run benchmarks/cmd --target native --release -- --sphere-records --problem sphere --algorithms lbfgs,nelder-mead --seeds 0..1 --dimension 2 --budget-per-dimension 1000 --reference-start
+./sphere-bench sphere-nelder.jsonl LN_NELDERMEAD 0 reference-chacha8 2 1000 2.0907541542656185 -0.3407827771038985
+(set -C; moon run benchmarks/cmd --target native --release -- --sphere-records --problem sphere --algorithms lbfgs,nelder-mead --seeds 0..1 --dimension 2 --budget-per-dimension 1000 --reference-start > sphere-local.jsonl)
+moon run benchmarks/sphere_compare --target native --release -- sphere-local.jsonl sphere-lbfgs.jsonl sphere-nelder.jsonl
 ```
 
 The adapter takes a new output file, algorithm, seed, initialization label,
@@ -385,6 +387,12 @@ initial point and the complete original run record. It requires `--problem
 sphere` and only `lbfgs` and/or `nelder-mead`; it rejects transforms, noise,
 summary and other incompatible options. Record the target and build metadata
 separately, and compare the emitted coordinates with the C adapter input.
+The comparator accepts one MoonBit JSONL file and one or more NLopt JSONL
+files, matches records independently of ordering, validates the regenerated
+start, seed, settings, target and budget accounting, and emits paired JSONL
+with both raw records and evaluation costs. It rejects missing or duplicate
+pairs, malformed records and mixed NLopt runtime versions. NLopt hits after
+the requested budget do not count as within-budget hits.
 
 Prototype check: with the pinned NLopt 2.11.0 build described above, the
 two-dimensional Sphere example above reached the target in 3 evaluations for
