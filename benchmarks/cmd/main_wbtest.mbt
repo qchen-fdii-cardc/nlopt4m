@@ -34,6 +34,15 @@ test "sphere records retain their start and raw local run" {
   assert_true(fields["implementation"] is String("nlopt4m"))
   assert_eq(fields["start"], start_record(Sphere, seed, 2, true))
   assert_eq(fields["run"], @json.to_json(record))
+  let failed = sphere_record(
+    { ..record, error: Some("example failure"), },
+    true,
+  )
+  guard failed is Object(failed_fields) &&
+    failed_fields["run"] is Object(failed_run) else {
+    fail("expected failed run object")
+  }
+  assert_true(failed_run["error"] is String("example failure"))
 }
 
 ///|

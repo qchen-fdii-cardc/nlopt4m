@@ -424,6 +424,9 @@ validates and writes paired JSONL. It refuses to overwrite an existing
 directory and leaves partial records available if a command fails. The build
 description is not independently verified. Each run starts a fresh process,
 so warmups do not warm solver state; instrumentation overhead is not matched.
+Explicit solver failures are retained and counted while other pairs continue;
+the script exits nonzero after writing results if any solver failed. Missing
+adapters, malformed records and other execution failures stop the run.
 The accompanying `summary.jsonl` in each repeat groups pairs by algorithm and configuration,
 reports paired hit outcomes and errors, and computes ERT as total hit-or-miss
 cost divided by the number of hits. ERT is null when no run hits; target hits

@@ -166,7 +166,15 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     ("Lbfgs", "NLOPT_LD_LBFGS") if reference.solver_bounds is None &&
       reference.initial_step is None &&
       reference.vector_storage is Some(10) &&
-      run.derivative_mode == "analytic-forward-chain-rule" => "lbfgs"
+      (
+        run.derivative_mode == "analytic-forward-chain-rule" ||
+        (
+          run.evaluations == 0 &&
+          run.gradient_calls == 0 &&
+          run.error is Some(_) &&
+          run.derivative_mode == "value-only"
+        )
+      ) => "lbfgs"
     ("NelderMead", "NLOPT_LN_NELDERMEAD") if reference.solver_bounds
       is Some(bounds) &&
       bounds == [-5.0, 5.0] &&
