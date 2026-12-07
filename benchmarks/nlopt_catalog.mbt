@@ -223,7 +223,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     EqualitiesAndInequalities,
     false,
     Standard,
-    None,
+    Some("search.isres"),
   )
   add_nlopt_family(
     algorithms,

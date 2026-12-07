@@ -177,6 +177,40 @@ static void check_sbplx_initialization(void)
     nlopt_destroy(opt);
 }
 
+static double trace_constraint(unsigned n, const double *x, double *gradient,
+                               void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    return x[0] + x[1] - 1.0;
+}
+
+static void check_isres_initialization(void)
+{
+    const double lower[] = { -1.0, -1.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.25, 0.5 };
+    double value;
+    int equality_calls = 0, inequality_calls = 0;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_add_equality_constraint(opt, trace_constraint,
+                                         &equality_calls, 1e-6) > 0);
+    assert(nlopt_add_inequality_constraint(opt, trace_constraint,
+                                           &inequality_calls, 1e-6) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 1);
+    assert(equality_calls == 1 && inequality_calls == 1);
+    assert(trace.points[0][0] == 0.25 && trace.points[0][1] == 0.5);
+    nlopt_destroy(opt);
+}
+
 struct direct_3d_trace {
     int calls;
     double points[11][3];
@@ -231,6 +265,7 @@ int main(void)
     check_mlsl_initialization(NLOPT_GD_MLSL, NLOPT_LD_SLSQP);
     check_mlsl_initialization(NLOPT_GD_MLSL_LDS, NLOPT_LD_SLSQP);
     check_sbplx_initialization();
+    check_isres_initialization();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

@@ -37,6 +37,8 @@ pub fn equality_constrained_quadratic(ArrayView[Array[Double]], ArrayView[Double
 
 pub fn equality_newton((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, (ArrayView[Double], ArrayView[Double]) -> Array[Array[Double]] raise, ArrayView[Double], algorithm? : @constrained.EqualityNewtonMethod, gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @constrained.ConstrainedSolution raise
 
+pub fn isres((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, constraint_tolerance? : Double, ranking_probability? : Double, target_value? : Double, observer? : (@search.IsresEvent) -> @search.SearchControl raise) -> @search.IsresSolution raise
+
 pub fn levenberg_marquardt((ArrayView[Double]) -> (Array[Double], Array[Array[Double]]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, initial_damping? : Double, minimum_damping? : Double, acceptance_ratio? : Double, max_damping_trials? : Int32, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @common.Solution raise
 
 pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, algorithm? : @local.Algorithm, line_search? : @local.LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, recover_errors? : Bool) -> @common.Solution raise
@@ -106,6 +108,10 @@ pub using @search {type EvaluationContextError}
 
 pub using @search {type GlobalSolution}
 
+pub using @search {type IsresEvent}
+
+pub using @search {type IsresSolution}
+
 pub using @local {type LineSearch}
 
 pub using @local {type LocalCheckpoint}
@@ -151,6 +157,8 @@ pub using @local {type TrustRegionCgSolution}
 pub using @local {type TrustRegionSolution}
 
 pub using @local {type TrustRegionStep}
+
+pub using @search {type ValueConstraints}
 
 pub using @line_search {type WolfeStep}
 
