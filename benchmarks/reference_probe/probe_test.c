@@ -8,11 +8,20 @@
 int main(void)
 {
     const double point[2] = { 1.0, 1.0 };
+    const double outside[2] = { 3.0, 0.0 };
+    struct probe_measurements measurements = { 0 };
+    measurements.bounded = 1;
     double gradient[2];
-    assert(inequality(2, point, gradient, NULL) == 0.5);
+    assert(sphere(2, outside, gradient, &measurements) == 9.0);
+    assert(gradient[0] == 6.0 && gradient[1] == 0.0);
+    assert(measurements.objective_calls == 1 && measurements.objective_gradients == 1);
+    assert(measurements.outside_bounds == 1);
+    assert(inequality(2, point, gradient, &measurements) == 0.5);
     assert(gradient[0] == 1.0 && gradient[1] == 0.0);
-    assert(equality(2, point, gradient, NULL) == 0.75);
+    assert(equality(2, point, gradient, &measurements) == 0.75);
     assert(gradient[0] == 0.0 && gradient[1] == 1.0);
+    assert(measurements.inequality_calls == 1 && measurements.inequality_gradients == 1);
+    assert(measurements.equality_calls == 1 && measurements.equality_gradients == 1);
     FILE *out = tmpfile();
     assert(out != NULL);
 
@@ -72,6 +81,12 @@ int main(void)
     assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
     assert(strstr(row, "\"inequality_value\":null") == NULL);
     assert(strstr(row, "\"equality_value\":null") == NULL);
+    const char *inequality_calls = strstr(row, "\"inequality_calls\":");
+    const char *equality_calls = strstr(row, "\"equality_calls\":");
+    assert(inequality_calls != NULL &&
+           strtol(inequality_calls + strlen("\"inequality_calls\":"), NULL, 10) > 0);
+    assert(equality_calls != NULL &&
+           strtol(equality_calls + strlen("\"equality_calls\":"), NULL, 10) > 0);
     assert(fclose(out) == 0);
 
     out = tmpfile();

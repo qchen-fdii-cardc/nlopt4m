@@ -149,7 +149,10 @@ partially bounded Sphere, and on bounded Sphere with either or both of
 `x[0] - 0.5 <= 0` and `x[1] - 0.25 = 0` (tolerance `1e-8`). In partially
 bounded records `null` bounds denote negative or positive infinity.
 Rows identify the case, the failing setup step or optimization phase, raw
-status, final point and each constraint residual. A positive status does not
+status, final point, each constraint residual, objective and constraint
+callback/gradient counts, and the number of objective calls outside the
+specified bounds. No observed out-of-bounds calls in a smoke run does not
+prove that bounds are enforced for all problems. A positive status does not
 establish feasibility, accuracy, general support for constraints or parity;
 inspect the final residual and problem class. The matrix uses the same fixed
 COBYLA subsidiary and time limit, so other local choices and expensive

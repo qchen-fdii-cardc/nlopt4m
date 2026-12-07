@@ -5,10 +5,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+struct probe_measurements {
+    int bounded;
+    int partial;
+    int objective_calls;
+    int objective_gradients;
+    int inequality_calls;
+    int inequality_gradients;
+    int equality_calls;
+    int equality_gradients;
+    int outside_bounds;
+};
+
 static double sphere(unsigned n, const double *x, double *gradient, void *data)
 {
     double value = 0.0;
-    (void)data;
+    struct probe_measurements *m = data;
+    if (m != NULL) {
+        ++m->objective_calls;
+        if (gradient != NULL)
+            ++m->objective_gradients;
+        if (m->bounded &&
+            (x[0] < -2.0 || x[0] > 2.0 ||
+             (!m->partial && (x[1] < -2.0 || x[1] > 2.0))))
+            ++m->outside_bounds;
+    }
     for (unsigned i = 0; i < n; ++i) {
         value += x[i] * x[i];
         if (gradient != NULL)
@@ -19,7 +40,12 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
 
 static double inequality(unsigned n, const double *x, double *gradient, void *data)
 {
-    (void)data;
+    struct probe_measurements *m = data;
+    if (m != NULL) {
+        ++m->inequality_calls;
+        if (gradient != NULL)
+            ++m->inequality_gradients;
+    }
     if (gradient != NULL) {
         for (unsigned i = 0; i < n; ++i)
             gradient[i] = i == 0 ? 1.0 : 0.0;
@@ -29,7 +55,12 @@ static double inequality(unsigned n, const double *x, double *gradient, void *da
 
 static double equality(unsigned n, const double *x, double *gradient, void *data)
 {
-    (void)data;
+    struct probe_measurements *m = data;
+    if (m != NULL) {
+        ++m->equality_calls;
+        if (gradient != NULL)
+            ++m->equality_gradients;
+    }
     if (gradient != NULL) {
         for (unsigned i = 0; i < n; ++i)
             gradient[i] = i == 1 ? 1.0 : 0.0;
@@ -95,6 +126,9 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     double x[2] = { 1.0, 1.0 };
     const double partial_lower[2] = { -2.0, -HUGE_VAL };
     const double partial_upper[2] = { 2.0, HUGE_VAL };
+    struct probe_measurements measurements = { 0 };
+    measurements.bounded = scenario != UNBOUNDED;
+    measurements.partial = scenario == PARTIAL_BOUNDS;
     double value = NAN;
 
     if (name == NULL || opt == NULL) {
@@ -106,7 +140,7 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
         name += 6;
 
     const char *step = "objective";
-    result = nlopt_set_min_objective(opt, sphere, NULL);
+    result = nlopt_set_min_objective(opt, sphere, &measurements);
     if (result >= 0 && scenario != UNBOUNDED) {
         step = "lower_bounds";
         result = scenario == PARTIAL_BOUNDS ?
@@ -121,11 +155,11 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     }
     if (result >= 0 && (scenario == BOX_INEQUALITY || scenario == BOX_BOTH)) {
         step = "inequality";
-        result = nlopt_add_inequality_constraint(opt, inequality, NULL, 1.0e-8);
+        result = nlopt_add_inequality_constraint(opt, inequality, &measurements, 1.0e-8);
     }
     if (result >= 0 && (scenario == BOX_EQUALITY || scenario == BOX_BOTH)) {
         step = "equality";
-        result = nlopt_add_equality_constraint(opt, equality, NULL, 1.0e-8);
+        result = nlopt_add_equality_constraint(opt, equality, &measurements, 1.0e-8);
     }
     if (result >= 0) {
         step = "maxeval";
@@ -191,6 +225,15 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
         fprintf(out, "%.17g", value);
     else
         fputs("null", out);
+    fprintf(out,
+            ",\"objective_calls\":%d,\"objective_gradients\":%d,"
+            "\"inequality_calls\":%d,\"inequality_gradients\":%d,"
+            "\"equality_calls\":%d,\"equality_gradients\":%d,"
+            "\"outside_bounds\":%d",
+            measurements.objective_calls, measurements.objective_gradients,
+            measurements.inequality_calls, measurements.inequality_gradients,
+            measurements.equality_calls, measurements.equality_gradients,
+            measurements.outside_bounds);
     fputs(",\"final\":", out);
     if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]))
         fprintf(out, "[%.17g,%.17g]", x[0], x[1]);
