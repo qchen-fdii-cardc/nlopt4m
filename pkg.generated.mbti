@@ -15,6 +15,8 @@ pub fn armijo(Double, ArrayView[Double], ArrayView[Double], (Double) -> Double r
 
 pub fn augmented_lagrangian((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, initial_penalty? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @constrained.ConstrainedSolution raise
 
+pub fn ccsaq((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, max_dual_sweeps? : Int32) -> @constrained.CcsaqSolution raise
+
 pub fn cobyla((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.CobylaEvent) -> @search.SearchControl raise) -> @search.CobylaSolution raise
 
 pub fn crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.GlobalSolution raise
@@ -97,6 +99,8 @@ pub fn trust_region_subproblem(ArrayView[Double], ArrayView[Array[Double]], Doub
 pub using @local {type Algorithm}
 
 pub using @line_search {type ArmijoStep}
+
+pub using @constrained {type CcsaqSolution}
 
 pub using @search {type CobylaEvent}
 

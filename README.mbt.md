@@ -19,7 +19,7 @@ native-only.
 | Bounded | Projected gradient; value-only pattern search, Nelder-Mead, Subplex-style and quadratic-model search; COBYLA-style linear-model constrained search |
 | Global search | Seeded differential evolution, particle swarm, CRS2-LM- and ESCH-style searches, constrained ISRES-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
-| Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
+| Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, SQP with feasibility restoration, and CCSAQ-style conservative quadratic approximation |
 | Scalar | Golden-section and safeguarded parabolic search |
 | Building blocks | Armijo and strong-Wolfe line searches, Steihaug subproblem, checked dense solve, evaluation context, directional difference |
 
@@ -111,7 +111,8 @@ are missing from nlopt4m.
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
-| `LD_MMA`, `LD_CCSAQ` | Missing | Implement the distinct moving-asymptote and quadratic-approximation methods, including nonlinear inequalities. |
+| `LD_MMA` | Missing | Implement moving asymptotes with nonlinear inequalities. |
+| `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `LD_AUGLAG`, `LN_AUGLAG_EQ`, `LD_AUGLAG_EQ`, `AUGLAG`, `AUGLAG_EQ` | Related: `constrained.augmented_lagrangian` | Add configurable subsidiary solvers, derivative-free paths, and equality-only handling; the existing method uses dense BFGS internally. |
 
@@ -204,6 +205,13 @@ does not solve the box-constrained subproblem directly. It can require many
 more evaluations and is not verified equivalent. The pinned probes check the
 initial point and a one-evaluation limit for `LN_BOBYQA` and
 `LN_NEWUOA_BOUND` only.
+`constrained.ccsaq` constructs convex separable quadratic models for a
+gradient objective and nonlinear inequalities, solves a bounded dual with
+an L1 infeasibility penalty, and retries when a trial violates model
+conservativeness. It requires finite box bounds, does not support equalities
+or preconditioning, and uses independent dual and stopping rules. The
+pinned `LD_CCSAQ` probe checks only the initial point, gradient callbacks,
+inequality callback and one-evaluation budget; equivalence is not established.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

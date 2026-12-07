@@ -310,13 +310,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_LD_MMA", "NLOPT_LD_CCSAQ"],
+    ["NLOPT_LD_MMA"],
     Gradient,
     UnconstrainedOrBox,
     Inequalities,
     false,
     Standard,
     None,
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_LD_CCSAQ"],
+    Gradient,
+    UnconstrainedOrBox,
+    Inequalities,
+    false,
+    Standard,
+    Some("constrained.ccsaq"),
   )
   add_nlopt_family(
     algorithms,

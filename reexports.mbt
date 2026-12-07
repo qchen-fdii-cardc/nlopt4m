@@ -87,11 +87,13 @@ pub using @linear_algebra {solve_dense}
 ///|
 pub using @constrained {
   augmented_lagrangian,
+  ccsaq,
   equality_newton,
   equality_constrained_quadratic,
   quadratic_minimize,
   sqp_with_restoration,
   type Constraints,
+  type CcsaqSolution,
   type ConstrainedEvaluation,
   type ConstrainedSolution,
   type EqualityNewtonMethod,
