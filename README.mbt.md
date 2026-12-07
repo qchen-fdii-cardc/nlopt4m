@@ -132,6 +132,7 @@ without adding it to the MoonBit solver dependencies:
 ```sh
 cc -std=c11 -O2 -Wall -Wextra benchmarks/reference_probe/probe.c -lnlopt -lm -o nlopt-probe
 ./nlopt-probe nlopt-probe.jsonl
+./nlopt-probe nlopt-probe-matrix.jsonl --matrix
 ```
 
 The output file must not already exist. Each row records the runtime NLopt
@@ -142,12 +143,24 @@ a complete capability or performance test. Library diagnostics may appear on
 standard output; the JSONL records are written separately to the requested
 file. Record the header, library build options and compiler separately. The
 installed reference must be the pinned version for baseline comparisons.
+The optional matrix mode runs each identifier on the bounded and unbounded
+Sphere and on bounded Sphere with either `x[0] - 0.5 <= 0` or
+`x[1] - 0.25 = 0` (tolerance `1e-8`). Rows identify the case, the failing
+setup step or optimization phase, raw status, final point and constraint
+residual. A positive status does not establish feasibility, accuracy, general
+support for constraints or parity; inspect the final residual and problem
+class. The matrix uses the same fixed COBYLA subsidiary and time limit, so
+other local choices and expensive algorithms require separate investigation.
 
 Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
 with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit
 inventory; 43 returned positive codes on this smoke case and the legacy
 `LD_LBFGS_NOCEDAL` returned `NLOPT_INVALID_ARGS`. These are smoke results, not
 algorithm parity or benchmark results.
+The four-case matrix on that build produced 44 rows per case: bounded,
+unbounded, inequality and equality had respectively 43, 23, 14 and 9 positive
+optimization statuses. These counts describe the probe configurations, not
+validated solutions or a complete capability matrix.
 
 ### Staged implementation and acceptance gates
 

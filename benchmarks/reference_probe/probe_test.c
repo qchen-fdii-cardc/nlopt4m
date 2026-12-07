@@ -7,6 +7,12 @@
 
 int main(void)
 {
+    const double point[2] = { 1.0, 1.0 };
+    double gradient[2];
+    assert(inequality(2, point, gradient, NULL) == 0.5);
+    assert(gradient[0] == 1.0 && gradient[1] == 0.0);
+    assert(equality(2, point, gradient, NULL) == 0.75);
+    assert(gradient[0] == 0.0 && gradient[1] == 1.0);
     FILE *out = tmpfile();
     assert(out != NULL);
 
@@ -34,6 +40,27 @@ int main(void)
     rewind(out);
     assert(fgets(row, sizeof(row), out) != NULL);
     assert(strstr(row, "\"algorithm\":\"NLOPT_LD_LBFGS_NOCEDAL\"") != NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LN_NELDERMEAD, major, minor, patch, BOX_INEQUALITY));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"box_inequality\"") != NULL);
+    assert(strstr(row, "\"phase\":\"setup\",\"step\":\"inequality\"") != NULL);
+    assert(strstr(row, "\"result\":-2") != NULL);
+    assert(strstr(row, "\"final\":null,\"constraint_value\":null") != NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LN_COBYLA, major, minor, patch, BOX_EQUALITY));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"box_equality\"") != NULL);
+    assert(strstr(row, "\"phase\":\"optimize\",\"step\":\"optimize\"") != NULL);
+    assert(strstr(row, "\"constraint_value\":null") == NULL);
     assert(fclose(out) == 0);
     return 0;
 }

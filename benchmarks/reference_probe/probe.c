@@ -17,6 +17,33 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
     return value;
 }
 
+static double inequality(unsigned n, const double *x, double *gradient, void *data)
+{
+    (void)data;
+    if (gradient != NULL) {
+        for (unsigned i = 0; i < n; ++i)
+            gradient[i] = i == 0 ? 1.0 : 0.0;
+    }
+    return x[0] - 0.5;
+}
+
+static double equality(unsigned n, const double *x, double *gradient, void *data)
+{
+    (void)data;
+    if (gradient != NULL) {
+        for (unsigned i = 0; i < n; ++i)
+            gradient[i] = i == 1 ? 1.0 : 0.0;
+    }
+    return x[1] - 0.25;
+}
+
+enum probe_case {
+    BOX,
+    UNBOUNDED,
+    BOX_INEQUALITY,
+    BOX_EQUALITY
+};
+
 static int uses_subsidiary(nlopt_algorithm algorithm)
 {
     switch (algorithm) {
@@ -56,8 +83,8 @@ static void json_string(FILE *out, const char *value)
     fputc('"', out);
 }
 
-static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
-                 int patch)
+static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor,
+                      int patch, enum probe_case scenario)
 {
     const char *name = nlopt_algorithm_to_string(algorithm);
     nlopt_opt opt = nlopt_create(algorithm, 2);
@@ -74,18 +101,38 @@ static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
     if (strncmp(name, "NLOPT_", 6) == 0)
         name += 6;
 
+    const char *step = "objective";
     result = nlopt_set_min_objective(opt, sphere, NULL);
-    if (result >= 0)
+    if (result >= 0 && scenario != UNBOUNDED) {
+        step = "lower_bounds";
         result = nlopt_set_lower_bounds1(opt, -2.0);
-    if (result >= 0)
+    }
+    if (result >= 0 && scenario != UNBOUNDED) {
+        step = "upper_bounds";
         result = nlopt_set_upper_bounds1(opt, 2.0);
-    if (result >= 0)
+    }
+    if (result >= 0 && scenario == BOX_INEQUALITY) {
+        step = "inequality";
+        result = nlopt_add_inequality_constraint(opt, inequality, NULL, 1.0e-8);
+    }
+    if (result >= 0 && scenario == BOX_EQUALITY) {
+        step = "equality";
+        result = nlopt_add_equality_constraint(opt, equality, NULL, 1.0e-8);
+    }
+    if (result >= 0) {
+        step = "maxeval";
         result = nlopt_set_maxeval(opt, 100);
-    if (result >= 0)
+    }
+    if (result >= 0) {
+        step = "maxtime";
         result = nlopt_set_maxtime(opt, 2.0);
-    if (result >= 0)
+    }
+    if (result >= 0) {
+        step = "stopval";
         result = nlopt_set_stopval(opt, 1.0e-6);
+    }
     if (result >= 0 && uses_subsidiary(algorithm)) {
+        step = "local_optimizer";
         local = nlopt_create(NLOPT_LN_COBYLA, 2);
         if (local == NULL) {
             fprintf(stderr, "cannot create subsidiary optimizer\n");
@@ -101,26 +148,46 @@ static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
     const char *phase = "setup";
     if (result >= 0) {
         phase = "optimize";
+        step = "optimize";
         nlopt_srand(42);
         result = nlopt_optimize(opt, x, &value);
     }
 
     fputs("{\"algorithm\":\"NLOPT_", out);
     fputs(name, out);
+    const char *case_name = scenario == BOX ? "box" :
+                            scenario == UNBOUNDED ? "unbounded" :
+                            scenario == BOX_INEQUALITY ? "box_inequality" :
+                            "box_equality";
     fprintf(out,
             "\",\"runtime_version\":\"%d.%d.%d\","
-            "\"dimension\":2,\"seed\":42,\"maxeval\":100,"
+            "\"case\":\"%s\",\"dimension\":2,\"seed\":42,\"maxeval\":100,"
             "\"maxtime_seconds\":2,\"initial\":[1,1],"
-            "\"lower\":[-2,-2],\"upper\":[2,2],\"stopval\":1e-6,"
-            "\"local_optimizer\":",
-            major, minor, patch);
+            "\"lower\":%s,\"upper\":%s,\"stopval\":1e-6,"
+            "\"constraint_tolerance\":1e-8,\"local_optimizer\":",
+            major, minor, patch, case_name,
+            scenario == UNBOUNDED ? "null" : "[-2,-2]",
+            scenario == UNBOUNDED ? "null" : "[2,2]");
     json_string(out, uses_subsidiary(algorithm) ? "NLOPT_LN_COBYLA" : NULL);
     fputs(",\"phase\":", out);
     json_string(out, phase);
+    fputs(",\"step\":", out);
+    json_string(out, step);
     fprintf(out, ",\"result\":%d,\"evaluations\":%d,\"value\":",
             (int)result, nlopt_get_numevals(opt));
     if (isfinite(value))
         fprintf(out, "%.17g", value);
+    else
+        fputs("null", out);
+    fputs(",\"final\":", out);
+    if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]))
+        fprintf(out, "[%.17g,%.17g]", x[0], x[1]);
+    else
+        fputs("null", out);
+    fputs(",\"constraint_value\":", out);
+    if (strcmp(phase, "optimize") == 0 && isfinite(x[0]) && isfinite(x[1]) &&
+        (scenario == BOX_INEQUALITY || scenario == BOX_EQUALITY))
+        fprintf(out, "%.17g", scenario == BOX_INEQUALITY ? x[0] - 0.5 : x[1] - 0.25);
     else
         fputs("null", out);
     fputs(",\"message\":", out);
@@ -130,10 +197,16 @@ static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
     return !ferror(out);
 }
 
+static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
+                 int patch)
+{
+    return probe_case(out, algorithm, major, minor, patch, BOX);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s NEW_OUTPUT.jsonl\n", argv[0]);
+    if (argc != 2 && !(argc == 3 && strcmp(argv[2], "--matrix") == 0)) {
+        fprintf(stderr, "usage: %s NEW_OUTPUT.jsonl [--matrix]\n", argv[0]);
         return 2;
     }
     FILE *out = fopen(argv[1], "wx");
@@ -144,10 +217,21 @@ int main(int argc, char **argv)
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
     for (int i = 0; i < (int)NLOPT_NUM_ALGORITHMS; ++i) {
-        if (!probe(out, (nlopt_algorithm)i, major, minor, patch)) {
-            fprintf(stderr, "probe failed; output may be incomplete\n");
-            fclose(out);
-            return 1;
+        if (argc == 2) {
+            if (!probe(out, (nlopt_algorithm)i, major, minor, patch)) {
+                fprintf(stderr, "probe failed; output may be incomplete\n");
+                fclose(out);
+                return 1;
+            }
+        } else {
+            for (int scenario = BOX; scenario <= BOX_EQUALITY; ++scenario) {
+                if (!probe_case(out, (nlopt_algorithm)i, major, minor, patch,
+                                (enum probe_case)scenario)) {
+                    fprintf(stderr, "probe failed; output may be incomplete\n");
+                    fclose(out);
+                    return 1;
+                }
+            }
         }
     }
     if (fclose(out) != 0) {
