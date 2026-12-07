@@ -14,17 +14,18 @@ fn parse_records(lines : ArrayView[String]) -> Array[Json] raise {
 ///|
 fn reference_key(
   reference : ReferenceInput,
-) -> (String, UInt64, Int32, Int32, String) raise {
+) -> (String, String, UInt64, Int32, Int32, String) raise {
   let family = match reference.algorithm {
     "NLOPT_LD_LBFGS" => "Lbfgs"
     "NLOPT_LD_VAR1" | "NLOPT_LD_VAR2" => "Bfgs"
     "NLOPT_LN_NELDERMEAD" => "NelderMead"
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(
-        "unsupported sphere reference algorithm",
+        "unsupported reference algorithm",
       )
   }
   (
+    reference.problem,
     family,
     seed_value(reference.seed),
     reference.dimension,
@@ -36,8 +37,9 @@ fn reference_key(
 ///|
 fn local_key(
   local_input : LocalInput,
-) -> (String, UInt64, Int32, Int32, String) raise {
+) -> (String, String, UInt64, Int32, Int32, String) raise {
   (
+    local_input.start.problem,
     local_input.run.algorithm,
     seed_value(local_input.start.seed),
     local_input.start.dimension,
@@ -56,7 +58,8 @@ fn compare_records(
   }
   let decoded : Array[ReferenceInput] = references.map(decode_reference)
   let used = Array::make(references.length(), false)
-  let indices : Map[(String, UInt64, Int32, Int32, String), Int32] = Map([])
+  let indices : Map[(String, String, UInt64, Int32, Int32, String), Int32] = Map([],
+  )
   for i in 0..<decoded.length() {
     let key = reference_key(decoded[i])
     if indices.contains(key) {

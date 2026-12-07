@@ -104,3 +104,13 @@ test "sphere comparison oracle agrees at the C adapter fixtures" {
   assert_eq(boundary, 50.0)
   assert_eq(boundary_gradient, [10.0, -10.0])
 }
+
+///|
+test "Rosenbrock comparison oracle agrees at the C adapter fixture" {
+  let (value, gradient) = objective(Rosenbrock, [1.0, 2.0, 3.0])
+  assert_eq(value, 201.0)
+  assert_eq(gradient, [-400.0, 1002.0, -200.0])
+  let (boundary, boundary_gradient) = objective(Rosenbrock, [-3.0, 3.0])
+  assert_eq(boundary, 3616.0)
+  assert_eq(boundary_gradient, [-7208.0, -1200.0])
+}

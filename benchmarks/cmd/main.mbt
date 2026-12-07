@@ -35,7 +35,7 @@ fn start_record(
 }
 
 ///|
-fn sphere_record(
+fn comparison_record(
   record : @benchmarks.RunRecord,
   reference_start : Bool,
 ) -> Json raise {
@@ -65,6 +65,23 @@ fn validate_sphere_selection(
     }) {
     raise @benchmarks.BenchmarkError::InvalidInput(
       "--sphere-records requires --problem sphere and only bfgs,lbfgs,nelder-mead algorithms",
+    )
+  }
+}
+
+///|
+fn validate_comparison_selection(
+  problems : ArrayView[@benchmarks.Problem],
+  algorithms : ArrayView[@benchmarks.BenchmarkAlgorithm],
+) -> Unit raise @benchmarks.BenchmarkError {
+  if problems.length() != 1 ||
+    !(problems[0] is Sphere || problems[0] is Rosenbrock) ||
+    algorithms.is_empty() ||
+    !algorithms.all(algorithm => {
+      algorithm is Bfgs || algorithm is Lbfgs || algorithm is NelderMead
+    }) {
+    raise @benchmarks.BenchmarkError::InvalidInput(
+      "--comparison-records requires sphere or rosenbrock and bfgs,lbfgs,nelder-mead",
     )
   }
 }
@@ -112,8 +129,12 @@ fn main raise {
     )
   }
   let sphere_records = args.contains("--sphere-records")
+  let comparison_records = args.contains("--comparison-records")
   if sphere_records {
     validate_sphere_selection(problems[:], algorithms[:])
+  }
+  if comparison_records {
+    validate_comparison_selection(problems[:], algorithms[:])
   }
   if args.contains("--starts") {
     for problem in problems {
@@ -155,8 +176,8 @@ fn main raise {
         }
         records.push(record)
         if !summary_only {
-          let json = if sphere_records {
-            sphere_record(record, reference_start)
+          let json = if sphere_records || comparison_records {
+            comparison_record(record, reference_start)
           } else if upstream {
             upstream_record(record)
           } else {

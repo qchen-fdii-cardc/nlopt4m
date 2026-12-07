@@ -79,6 +79,25 @@ static void check_overshoot(const char *path)
     assert(fclose(in) == 0);
 }
 
+static void check_rosenbrock(const char *path, const char *algorithm)
+{
+    char *args[] = {
+        "sphere_bench", (char *)path, (char *)algorithm, "0",
+        "reference-chacha8", "2", "1000", "-1.2", "1.0", "--rosenbrock", NULL
+    };
+    assert(sphere_bench_main(10, args) == 0);
+    FILE *in = fopen(path, "r");
+    assert(in != NULL);
+    char row[4096];
+    assert(fgets(row, sizeof(row), in) != NULL);
+    assert(strstr(row, "\"problem\":\"rosenbrock\"") != NULL);
+    assert(strstr(row, "\"scoring_bounds\":[-3,3]") != NULL);
+    if (strcmp(algorithm, "LN_NELDERMEAD") == 0)
+        assert(strstr(row, "\"solver_bounds\":[-3,3],\"initial_step\":0.6000000000000001") != NULL);
+    assert(strstr(row, "\"phase\":\"optimize\"") != NULL);
+    assert(fclose(in) == 0);
+}
+
 int main(void)
 {
     uint64_t seed;
@@ -94,57 +113,70 @@ int main(void)
     assert(clock_gettime(CLOCK_MONOTONIC, &m.started) == 0);
     double x[] = { 1.0, 2.0 };
     double gradient[2];
-    assert(sphere(2, x, gradient, &m) == 5.0);
+    assert(benchmark_objective(2, x, gradient, &m) == 5.0);
     assert(gradient[0] == 2.0 && gradient[1] == 4.0);
     assert(m.evaluations == 1 && m.gradients == 1);
     assert(m.has_best && m.best_value == 5.0);
     assert(m.has_budget_best && m.budget_best_value == 5.0);
     x[0] = 6.0;
     x[1] = 0.0;
-    assert(sphere(2, x, NULL, &m) == 36.0);
+    assert(benchmark_objective(2, x, NULL, &m) == 36.0);
     assert(m.best_value == 5.0 && m.gradients == 1);
     x[0] = 0.0;
-    assert(sphere(2, x, NULL, &m) == 0.0);
+    assert(benchmark_objective(2, x, NULL, &m) == 0.0);
     assert(m.hit == 3 && m.hit > m.budget);
     assert(m.reached_budget && m.budget_seconds <= m.hit_seconds);
     assert(m.best_value == 0.0 && m.budget_best_value == 5.0);
     measurements boundary = { 0 };
     double edge[] = { 5.0, -5.0 };
-    assert(sphere(2, edge, gradient, &boundary) == 50.0);
+    assert(benchmark_objective(2, edge, gradient, &boundary) == 50.0);
     assert(gradient[0] == 10.0 && gradient[1] == -10.0);
     edge[0] = 5.001;
     edge[1] = 0.0;
-    sphere(2, edge, NULL, &boundary);
+    benchmark_objective(2, edge, NULL, &boundary);
     assert(boundary.has_best && boundary.best_value == 50.0);
     measurements multi = { .budget = 4 };
     assert(clock_gettime(CLOCK_MONOTONIC, &multi.started) == 0);
     double point[] = { 0.05, 0.0 };
-    sphere(2, point, NULL, &multi);
+    benchmark_objective(2, point, NULL, &multi);
     point[0] = 0.005;
-    sphere(2, point, NULL, &multi);
+    benchmark_objective(2, point, NULL, &multi);
     point[0] = 0.0005;
-    sphere(2, point, NULL, &multi);
+    benchmark_objective(2, point, NULL, &multi);
     assert(multi.target_evaluations[0] == 1);
     assert(multi.target_evaluations[1] == 2);
     assert(multi.target_evaluations[2] == 3 && multi.hit == 3);
     assert(multi.target_seconds[0] <= multi.target_seconds[1]);
     assert(multi.target_seconds[1] <= multi.target_seconds[2]);
     assert(multi.target_seconds[2] == multi.hit_seconds);
+    measurements rosenbrock = { .rosenbrock = 1 };
+    double rpoint[] = { 1.0, 2.0, 3.0 };
+    double rgradient[3];
+    assert(benchmark_objective(3, rpoint, rgradient, &rosenbrock) == 201.0);
+    assert(rgradient[0] == -400.0 && rgradient[1] == 1002.0 && rgradient[2] == -200.0);
+    assert(rosenbrock.has_best && rosenbrock.best_value == 201.0);
+    double rboundary[] = { -3.0, 3.0 };
+    assert(benchmark_objective(2, rboundary, rgradient, &rosenbrock) == 3616.0);
+    assert(rgradient[0] == -7208.0 && rgradient[1] == -1200.0);
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);
-    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], invalid[128];
+    char first[128], second[128], third[128], fourth[128], fifth[128], sixth[128], seventh[128], eighth[128], invalid[128];
     assert(snprintf(first, sizeof(first), "%s/lbfgs.jsonl", dir) > 0);
     assert(snprintf(second, sizeof(second), "%s/nelder.jsonl", dir) > 0);
     assert(snprintf(third, sizeof(third), "%s/budget.jsonl", dir) > 0);
     assert(snprintf(fourth, sizeof(fourth), "%s/overshoot.jsonl", dir) > 0);
     assert(snprintf(fifth, sizeof(fifth), "%s/var1.jsonl", dir) > 0);
     assert(snprintf(sixth, sizeof(sixth), "%s/var2.jsonl", dir) > 0);
+    assert(snprintf(seventh, sizeof(seventh), "%s/rosen-lbfgs.jsonl", dir) > 0);
+    assert(snprintf(eighth, sizeof(eighth), "%s/rosen-nelder.jsonl", dir) > 0);
     assert(snprintf(invalid, sizeof(invalid), "%s/invalid.jsonl", dir) > 0);
     check_run(first, "LD_LBFGS");
     check_run(second, "LN_NELDERMEAD");
     check_run(fifth, "LD_VAR1");
     check_run(sixth, "LD_VAR2");
+    check_rosenbrock(seventh, "LD_LBFGS");
+    check_rosenbrock(eighth, "LN_NELDERMEAD");
     check_budget(third);
     check_overshoot(fourth);
     char *bad_args[] = {
@@ -153,12 +185,20 @@ int main(void)
     };
     assert(sphere_bench_main(8, bad_args) == 2);
     assert(access(invalid, F_OK) == -1 && errno == ENOENT);
+    char *bad_dimension[] = {
+        "sphere_bench", invalid, "LD_LBFGS", "0", "reference-chacha8",
+        "1", "1", "1.0", "--rosenbrock", NULL
+    };
+    assert(sphere_bench_main(9, bad_dimension) == 2);
+    assert(access(invalid, F_OK) == -1 && errno == ENOENT);
     assert(unlink(first) == 0);
     assert(unlink(second) == 0);
     assert(unlink(third) == 0);
     assert(unlink(fourth) == 0);
     assert(unlink(fifth) == 0);
     assert(unlink(sixth) == 0);
+    assert(unlink(seventh) == 0);
+    assert(unlink(eighth) == 0);
     assert(rmdir(dir) == 0);
     return 0;
 }

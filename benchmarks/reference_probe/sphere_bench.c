@@ -18,6 +18,7 @@ typedef struct {
     struct timespec started;
     int evaluations;
     int gradients;
+    int rosenbrock;
     int hit;
     double hit_seconds;
     int clock_error;
@@ -44,15 +45,31 @@ static int elapsed(const struct timespec *start, double *seconds)
     return isfinite(*seconds) && *seconds >= 0.0;
 }
 
-static double sphere(unsigned n, const double *x, double *gradient, void *data)
+static double benchmark_objective(unsigned n, const double *x, double *gradient, void *data)
 {
     measurements *m = data;
     double value = 0.0;
     int feasible = 1;
+    double limit = m->rosenbrock ? 3.0 : 5.0;
+    if (gradient != NULL)
+        for (unsigned i = 0; i < n; ++i)
+            gradient[i] = 0.0;
     for (unsigned i = 0; i < n; ++i) {
-        value += x[i] * x[i];
-        if (x[i] < -5.0 || x[i] > 5.0)
+        if (x[i] < -limit || x[i] > limit)
             feasible = 0;
+        if (!m->rosenbrock) {
+            value += x[i] * x[i];
+            if (gradient != NULL)
+                gradient[i] = 2.0 * x[i];
+        } else if (i + 1 < n) {
+            double a = x[i] - 1.0;
+            double b = x[i + 1] - x[i] * x[i];
+            value += a * a + 100.0 * b * b;
+            if (gradient != NULL) {
+                gradient[i] += 2.0 * a - 400.0 * x[i] * b;
+                gradient[i + 1] += 200.0 * b;
+            }
+        }
     }
     ++m->evaluations;
     if (gradient != NULL)
@@ -99,9 +116,6 @@ static double sphere(unsigned n, const double *x, double *gradient, void *data)
             }
         }
     }
-    if (gradient != NULL)
-        for (unsigned i = 0; i < n; ++i)
-            gradient[i] = 2.0 * x[i];
     return value;
 }
 
@@ -164,7 +178,7 @@ static void json_string(FILE *out, const char *value)
 int main(int argc, char **argv)
 {
     if (argc < 8) {
-        fprintf(stderr, "usage: %s NEW_OUTPUT ALGORITHM SEED INITIALIZATION DIMENSION BUDGET_PER_DIM X...\n", argv[0]);
+        fprintf(stderr, "usage: %s NEW_OUTPUT ALGORITHM SEED INITIALIZATION DIMENSION BUDGET_PER_DIM X... [--rosenbrock]\n", argv[0]);
         return 2;
     }
     nlopt_algorithm algorithm;
@@ -181,13 +195,14 @@ int main(int argc, char **argv)
         return 2;
     }
     int n, budget_per_dimension;
+    int rosenbrock = strcmp(argv[argc - 1], "--rosenbrock") == 0;
     uint64_t seed;
     if (!unsigned_seed(argv[3], &seed) ||
         (strcmp(argv[4], "reference-chacha8") != 0 &&
          strcmp(argv[4], "benchmark-splitmix64") != 0) ||
-        !positive_int(argv[5], &n) || n > 128 ||
+        !positive_int(argv[5], &n) || n > 128 || (rosenbrock && n < 2) ||
         !positive_int(argv[6], &budget_per_dimension) ||
-        budget_per_dimension > INT_MAX / n || argc != n + 7) {
+        budget_per_dimension > INT_MAX / n || argc != n + 7 + rosenbrock) {
         fprintf(stderr, "invalid seed, initialization, dimension, budget, or coordinate count\n");
         return 2;
     }
@@ -199,9 +214,10 @@ int main(int argc, char **argv)
         free(initial);
         return 1;
     }
+    double limit = rosenbrock ? 3.0 : 5.0;
     for (int i = 0; i < n; ++i) {
-        if (!parse_double(argv[i + 7], &x[i]) || x[i] < -5.0 || x[i] > 5.0) {
-            fprintf(stderr, "initial coordinates must be finite and in [-5,5]\n");
+        if (!parse_double(argv[i + 7], &x[i]) || x[i] < -limit || x[i] > limit) {
+            fprintf(stderr, "initial coordinates must be finite and within the scoring box\n");
             free(x);
             free(initial);
             return 2;
@@ -217,6 +233,7 @@ int main(int argc, char **argv)
     }
     measurements m = { 0 };
     m.budget = n * budget_per_dimension;
+    m.rosenbrock = rosenbrock;
     if (clock_gettime(CLOCK_MONOTONIC, &m.started) != 0) {
         perror("cannot start monotonic clock");
         fclose(out);
@@ -232,13 +249,13 @@ int main(int argc, char **argv)
         free(initial);
         return 1;
     }
-    nlopt_result result = nlopt_set_min_objective(m.opt, sphere, &m);
+    nlopt_result result = nlopt_set_min_objective(m.opt, benchmark_objective, &m);
     if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
-        result = nlopt_set_lower_bounds1(m.opt, -5.0);
+        result = nlopt_set_lower_bounds1(m.opt, -limit);
     if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
-        result = nlopt_set_upper_bounds1(m.opt, 5.0);
+        result = nlopt_set_upper_bounds1(m.opt, limit);
     if (result >= 0 && algorithm == NLOPT_LN_NELDERMEAD)
-        result = nlopt_set_initial_step1(m.opt, 1.0);
+        result = nlopt_set_initial_step1(m.opt, 0.1 * (2.0 * limit));
     if (result >= 0 && algorithm == NLOPT_LD_LBFGS)
         result = nlopt_set_vector_storage(m.opt, 10);
     if (result >= 0)
@@ -263,15 +280,16 @@ int main(int argc, char **argv)
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
     fprintf(out,
-            "{\"schema_version\":3,\"problem\":\"sphere\",\"algorithm\":\"NLOPT_%s\","
+            "{\"schema_version\":3,\"problem\":\"%s\",\"algorithm\":\"NLOPT_%s\","
             "\"runtime_version\":\"%d.%d.%d\",\"dimension\":%d,"
             "\"seed\":%" PRIu64 ",\"initialization\":\"%s\","
-            "\"budget\":%d,\"target_value\":1e-6,\"scoring_bounds\":[-5,5],"
+            "\"budget\":%d,\"target_value\":1e-6,\"scoring_bounds\":%s,"
             "\"solver_bounds\":%s,\"initial_step\":%s,\"vector_storage\":%s,"
             "\"initial\":[",
-            argv[2], major, minor, patch, n, seed, argv[4], n * budget_per_dimension,
-            algorithm == NLOPT_LN_NELDERMEAD ? "[-5,5]" : "null",
-            algorithm == NLOPT_LN_NELDERMEAD ? "1" : "null",
+            rosenbrock ? "rosenbrock" : "sphere", argv[2], major, minor, patch, n, seed, argv[4], n * budget_per_dimension,
+            rosenbrock ? "[-3,3]" : "[-5,5]",
+            algorithm == NLOPT_LN_NELDERMEAD ? (rosenbrock ? "[-3,3]" : "[-5,5]") : "null",
+            algorithm == NLOPT_LN_NELDERMEAD ? (rosenbrock ? "0.6000000000000001" : "1") : "null",
             algorithm == NLOPT_LD_LBFGS ? "10" : "null");
     for (int i = 0; i < n; ++i)
         fprintf(out, "%s%.17g", i ? "," : "", initial[i]);

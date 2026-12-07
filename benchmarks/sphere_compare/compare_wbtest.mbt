@@ -147,8 +147,8 @@ test "comparison preserves full width seeds and validates target scoring" {
   let output = compare_pair(local_rows[0], reference_rows[0])
   guard output is Object(fields) else { fail("expected comparison object") }
   assert_eq(fields["seed"].stringify(), "18446744073709551615")
-  assert_false(valid_best(Some(0.000001), Some([0.0010000002]), 1))
-  assert_false(valid_best(Some(5.0), Some([6.0]), 1))
+  assert_false(valid_best(Some(0.000001), Some([0.0010000002]), 1, Sphere, 5.0))
+  assert_false(valid_best(Some(5.0), Some([6.0]), 1, Sphere, 5.0))
   try parse_records(["{\"seed\":1,\"seed\":2}"]) catch {
     _ => ()
   } noraise {

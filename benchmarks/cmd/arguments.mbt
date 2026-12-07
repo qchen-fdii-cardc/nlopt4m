@@ -16,6 +16,7 @@ fn validate_arguments(
       | "--nlopt-catalog"
       | "--starts"
       | "--sphere-records"
+      | "--comparison-records"
       | "--summary"
       | "--csv"
       | "--upstream-records"
@@ -88,10 +89,15 @@ fn validate_arguments(
       )
     }
   }
-  if args.contains("--sphere-records") {
+  if args.contains("--sphere-records") || args.contains("--comparison-records") {
+    let option = if args.contains("--sphere-records") {
+      "--sphere-records"
+    } else {
+      "--comparison-records"
+    }
     let mut count = 0
     for arg in args {
-      if arg == "--sphere-records" {
+      if arg == option {
         count += 1
       } else if arg.has_prefix("--") {
         match arg {
@@ -103,14 +109,14 @@ fn validate_arguments(
           | "--reference-start" => ()
           _ =>
             raise @benchmarks.BenchmarkError::InvalidInput(
-              "--sphere-records cannot be combined with \{arg}",
+              "\{option} cannot be combined with \{arg}",
             )
         }
       }
     }
     if count != 1 {
       raise @benchmarks.BenchmarkError::InvalidInput(
-        "--sphere-records must be specified once",
+        "\{option} must be specified once",
       )
     }
   }

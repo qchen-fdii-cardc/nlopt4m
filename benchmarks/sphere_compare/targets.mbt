@@ -25,7 +25,7 @@ fn target_results(
         previous is None &&
         (item.evaluation != 1 || item.best_value != initial_value)
       ) {
-      invalid("invalid local Sphere target history")
+      invalid("invalid local target history")
     }
     previous = Some(item)
   }

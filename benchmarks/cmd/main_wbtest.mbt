@@ -28,13 +28,13 @@ test "sphere records retain their start and raw local run" {
     dimension=2,
     reference_start=true,
   )
-  let json = sphere_record(record, true)
+  let json = comparison_record(record, true)
   guard json is Object(fields) else { fail("expected record object") }
   assert_true(fields["schema_version"] is Number(1.0, ..))
   assert_true(fields["implementation"] is String("nlopt4m"))
   assert_eq(fields["start"], start_record(Sphere, seed, 2, true))
   assert_eq(fields["run"], @json.to_json(record))
-  let failed = sphere_record(
+  let failed = comparison_record(
     { ..record, error: Some("example failure"), },
     true,
   )
@@ -64,5 +64,30 @@ test "sphere record selection is limited to the supported comparison" {
     } noraise {
       _ => fail("expected invalid comparison selection")
     }
+  }
+}
+
+///|
+test "comparison records allow Rosenbrock without widening sphere records" {
+  validate_arguments([
+    "benchmarks", "--comparison-records", "--problem", "rosenbrock", "--algorithms",
+    "lbfgs",
+  ])
+  validate_comparison_selection([Rosenbrock], [Lbfgs, NelderMead])
+  try validate_sphere_selection([Rosenbrock], [Lbfgs]) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("sphere-only mode must reject Rosenbrock")
+  }
+  try
+    validate_arguments([
+      "benchmarks", "--sphere-records", "--comparison-records",
+    ])
+  catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("record modes cannot be combined")
   }
 }

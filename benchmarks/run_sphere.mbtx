@@ -30,13 +30,14 @@ async fn local_run(
   dimension : String,
   budget : String,
   algorithm : String,
+  problem : String,
   path : String,
 ) -> (String, Bool) {
   let result = @process.run(
     "moon",
     [
-      "run", "benchmarks/cmd", "--target", "native", "--release", "--", "--sphere-records",
-      "--problem", "sphere", "--algorithms", algorithm, "--seeds", seed, "--dimension",
+      "run", "benchmarks/cmd", "--target", "native", "--release", "--", "--comparison-records",
+      "--problem", problem, "--algorithms", algorithm, "--seeds", seed, "--dimension",
       dimension, "--budget-per-dimension", budget, "--reference-start",
     ],
     stdout=Collect,
@@ -70,12 +71,16 @@ async fn reference_run(
   seed : String,
   dimension : String,
   budget : String,
+  problem : String,
   coordinates : Array[String],
   path : String,
 ) -> (String, Bool) {
   let args = [path, algorithm, seed, "reference-chacha8", dimension, budget]
   for coordinate in coordinates {
     args.push(coordinate)
+  }
+  if problem == "rosenbrock" {
+    args.push("--rosenbrock")
   }
   let result = @process.run(
     executable[:],
@@ -198,6 +203,7 @@ async fn run_set(
   sequence : Int32,
   summarize : Bool,
   algorithms : ArrayView[(String, String)],
+  problem : String,
 ) -> Bool {
   let all_local = StringBuilder()
   let all_reference = StringBuilder()
@@ -213,7 +219,7 @@ async fn run_set(
       "--",
       "--starts",
       "--problem",
-      "sphere",
+      problem,
       "--seeds",
       seed,
       "--dimension",
@@ -239,6 +245,7 @@ async fn run_set(
           dimension.to_string(),
           budget.to_string(),
           name,
+          problem,
           local_path,
         )
         let (r, reference_failed) = reference_run(
@@ -247,6 +254,7 @@ async fn run_set(
           seed,
           dimension.to_string(),
           budget.to_string(),
+          problem,
           coordinates,
           reference_path,
         )
@@ -260,6 +268,7 @@ async fn run_set(
           seed,
           dimension.to_string(),
           budget.to_string(),
+          problem,
           coordinates,
           reference_path,
         )
@@ -268,6 +277,7 @@ async fn run_set(
           dimension.to_string(),
           budget.to_string(),
           name,
+          problem,
           local_path,
         )
         all_local.write_string(l)
@@ -328,9 +338,12 @@ async fn run_set(
 ///|
 async fn main {
   let args = @env.args()
-  if args.length() != 8 && args.length() != 10 && args.length() != 11 {
+  if args.length() != 8 &&
+    args.length() != 10 &&
+    args.length() != 11 &&
+    args.length() != 12 {
     fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2]]",
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2 [sphere|rosenbrock]]]",
     )
   }
   let adapter = args[1]
@@ -349,15 +362,20 @@ async fn main {
   } else {
     1
   }
-  let family = if args.length() == 11 { args[10] } else { "default" }
+  let family = if args.length() >= 11 { args[10] } else { "default" }
+  let problem = if args.length() == 12 { args[11] } else { "sphere" }
+  if problem != "sphere" && problem != "rosenbrock" {
+    fail("unknown comparison problem")
+  }
   let algorithms = match family {
     "default" => [("lbfgs", "LD_LBFGS"), ("nelder-mead", "LN_NELDERMEAD")]
     "bfgs-var1" => [("bfgs", "LD_VAR1")]
     "bfgs-var2" => [("bfgs", "LD_VAR2")]
-    _ => fail("unknown Sphere comparison family")
+    _ => fail("unknown comparison family")
   }
   if !valid_parameters(first, count, dimension, budget, args[7]) ||
-    !valid_repetitions(count, warmups, repeats) {
+    !valid_repetitions(count, warmups, repeats) ||
+    (problem == "rosenbrock" && dimension < 2) {
     fail(
       "invalid count, dimension, budget, seed range, build description, warmups, or repeats",
     )
@@ -369,7 +387,7 @@ async fn main {
   let machine = capture("uname", ["-a"])
   let manifest : Json = {
     "schema_version": 2,
-    "problem": "sphere",
+    "problem": @json.to_json(problem),
     "algorithms": @json.to_json(algorithms.map(pair => pair.0)),
     "reference_algorithms": @json.to_json(algorithms.map(pair => pair.1)),
     "first_seed": Json::number(first.to_double(), repr=first.to_string()),
@@ -409,6 +427,7 @@ async fn main {
       i,
       false,
       algorithms[:],
+      problem,
     )
     failed = failed || set_failed
   }
@@ -427,13 +446,14 @@ async fn main {
       i,
       true,
       algorithms[:],
+      problem,
     )
     failed = failed || set_failed
   }
   if failed {
     fail(
-      "Sphere runs reported solver failures; records and summaries saved to \{directory}",
+      "Comparison runs reported solver failures; records and summaries saved to \{directory}",
     )
   }
-  println("Wrote paired Sphere records to \{directory}")
+  println("Wrote paired \{problem} records to \{directory}")
 }

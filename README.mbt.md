@@ -393,8 +393,8 @@ Export starts as JSONL, for example:
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 
-An experimental standalone NLopt-C Sphere adapter supports `LD_LBFGS`,
-`LD_VAR1`, `LD_VAR2` and `LN_NELDERMEAD`. For example, the exported reference start for seed 0 is
+An experimental standalone NLopt-C adapter supports Sphere and Rosenbrock with
+`LD_LBFGS`, `LD_VAR1`, `LD_VAR2` and `LN_NELDERMEAD`. For Sphere, the exported reference start for seed 0 is
 `[2.0907541542656185,-0.3407827771038985]`:
 
 ```sh
@@ -425,8 +425,9 @@ its evaluation limit. The two adapters currently have different bookkeeping,
 so their timings are exploratory, not a controlled performance comparison.
 Use the pinned NLopt build, record build and machine metadata separately, and
 do not treat this limited prototype as the planned full comparison harness.
-The C and MoonBit tests independently check the Sphere objective and gradient
-at `[1,2]` and `[5,-5]`; the C test also checks box-boundary scoring:
+The C and MoonBit tests independently check Sphere objective and gradient
+at `[1,2]` and `[5,-5]`, and Rosenbrock at `[1,2,3]` and `[-3,3]`;
+the C test also checks box-boundary scoring:
 
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/reference_probe/sphere_bench_test.c -lnlopt -lm -o sphere-bench-test
@@ -449,6 +450,13 @@ Paired schema version 2 includes per-target raw first-hit evaluations and
 times, within-budget hit flags and costs. Reference schema version 2 records
 remain supported but only supply the `1e-6` target; missing looser targets
 are not treated as misses.
+
+For Rosenbrock, append `--rosenbrock` to the adapter command and use
+`--comparison-records --problem rosenbrock` for MoonBit records. Rosenbrock
+requires dimension at least 2 and uses the scoring box `[-3,3]`.
+Nelder-Mead uses the same box and a step of `0.1 * 6`; the gradient methods
+remain unbounded and are scored only inside the box. The comparator and
+summaries distinguish problems, including when input files are combined.
 
 The MoonBit BFGS baseline can also be compared separately with NLopt's two
 variable-metric variants on the same exported start:
@@ -483,6 +491,13 @@ repeat counts when selecting a family:
 
 ```sh
 moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-var1-run 0 2 2 1000 "NLopt commit, license, build options, compiler and flags" 1 2 bfgs-var1
+```
+
+An optional problem argument after the family selects Rosenbrock (the default
+is Sphere):
+
+```sh
+moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-rosen-run 0 2 2 1000 "NLopt commit, license, build options, compiler and flags" 1 2 default rosenbrock
 ```
 
 Each warmup uses the first seed for the selected comparisons and is excluded from

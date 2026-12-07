@@ -1,5 +1,6 @@
 ///|
 priv struct PairSummary {
+  problem : String
   family : String
   dimension : Int32
   budget : Int32
@@ -35,7 +36,7 @@ fn summary_json(group : PairSummary) -> Json {
   let runs = group.runs.to_double()
   {
     "schema_version": @json.to_json(1),
-    "problem": @json.to_json("sphere"),
+    "problem": @json.to_json(group.problem),
     "family": @json.to_json(group.family),
     "dimension": @json.to_json(group.dimension),
     "budget": @json.to_json(group.budget),
@@ -106,8 +107,10 @@ fn summarize_pairs(
   all_targets~ : Bool = false,
 ) -> Array[Json] raise {
   let groups : Array[PairSummary] = []
-  let indices : Map[(String, Int32, Int32, String, String, Double), Int32] = Map([],
-  )
+  let indices : Map[
+    (String, String, Int32, Int32, String, String, Double),
+    Int32,
+  ] = Map([])
   for pair in pairs {
     guard pair is Object(fields) &&
       fields.get("local") is Some(local_json) &&
@@ -128,6 +131,7 @@ fn summarize_pairs(
         continue
       }
       let key = (
+        local_input.start.problem,
         family,
         run.dimension,
         run.budget,
@@ -141,6 +145,7 @@ fn summarize_pairs(
           let index = groups.length()
           indices[key] = index
           groups.push({
+            problem: local_input.start.problem,
             family,
             dimension: run.dimension,
             budget: run.budget,

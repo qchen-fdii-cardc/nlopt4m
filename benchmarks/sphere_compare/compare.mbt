@@ -80,23 +80,44 @@ fn valid_hit(
 }
 
 ///|
+fn comparison_value(
+  problem : @benchmarks.Problem,
+  x : ArrayView[Double],
+) -> Double {
+  let mut value = 0.0
+  match problem {
+    Sphere =>
+      for coordinate in x {
+        value += coordinate * coordinate
+      }
+    Rosenbrock =>
+      for i in 0..<(x.length() - 1) {
+        let a = x[i] - 1.0
+        let b = x[i + 1] - x[i] * x[i]
+        value += a * a + 100.0 * b * b
+      }
+    _ => abort("unsupported comparison problem")
+  }
+  value
+}
+
+///|
 fn valid_best(
   value : Double?,
   point : Array[Double]?,
   dimension : Int32,
+  problem : @benchmarks.Problem,
+  limit : Double,
 ) -> Bool {
   match (value, point) {
     (None, None) => true
     (Some(value), Some(x)) => {
       if !value.is_finite() ||
         x.length() != dimension ||
-        x.any(v => !v.is_finite() || v < -5.0 || v > 5.0) {
+        x.any(v => !v.is_finite() || v < -limit || v > limit) {
         return false
       }
-      let mut expected = 0.0
-      for coordinate in x {
-        expected += coordinate * coordinate
-      }
+      let expected = comparison_value(problem, x[:])
       (value - expected).abs() <= 1.0e-12 * (1.0 + expected.abs()) &&
       (value <= 1.0e-2) == (expected <= 1.0e-2) &&
       (value <= 1.0e-4) == (expected <= 1.0e-4) &&
@@ -112,6 +133,14 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   let reference = decode_reference(reference_json)
   let start = local_input.start
   let run = local_input.run
+  let (problem, limit) : (@benchmarks.Problem, Double) = match start.problem {
+    "sphere" => (Sphere, 5.0)
+    "rosenbrock" => (Rosenbrock, 3.0)
+    _ => {
+      invalid("unsupported comparison problem")
+      (Sphere, 5.0)
+    }
+  }
   let seed = seed_value(start.seed)
   let reference_seed = seed_value(reference.seed)
   let run_seed = @string.parse_uint64(run.seed[:])
@@ -126,10 +155,10 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   if local_input.schema_version != 1 ||
     local_input.implementation != "nlopt4m" ||
     (reference.schema_version != 2 && reference.schema_version != 3) ||
-    start.problem != "sphere" ||
-    run.problem != "Sphere" ||
-    reference.problem != "sphere" ||
-    start.dimension < 1 ||
+    (problem is Rosenbrock && reference.schema_version != 3) ||
+    run.problem != (if problem is Sphere { "Sphere" } else { "Rosenbrock" }) ||
+    reference.problem != start.problem ||
+    start.dimension < (if problem is Sphere { 1 } else { 2 }) ||
     start.dimension > 128 ||
     start.dimension != run.dimension ||
     start.dimension != reference.dimension ||
@@ -148,13 +177,13 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     !same_point(
       start.x[:],
       @benchmarks.benchmark_start(
-        Sphere,
+        problem,
         seed,
         dimension=start.dimension,
         reference_start~,
       )[:],
     ) ||
-    reference.scoring_bounds != [-5.0, 5.0] ||
+    reference.scoring_bounds != [-limit, limit] ||
     run.transformation is Some(_) ||
     run.noise is Some(_) ||
     run.noise_stream_seed is Some(_) ||
@@ -162,7 +191,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     run.validation_evaluations != 0 ||
     run.observed_best is Some(_) ||
     run.recommendation is Some(_) {
-    invalid("sphere experiment inputs do not match")
+    invalid("comparison experiment inputs do not match")
   }
   let family = match (run.algorithm, reference.algorithm) {
     ("Bfgs", "NLOPT_LD_VAR1" | "NLOPT_LD_VAR2") if reference.solver_bounds
@@ -197,13 +226,16 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       ) => "lbfgs"
     ("NelderMead", "NLOPT_LN_NELDERMEAD") if reference.solver_bounds
       is Some(bounds) &&
-      bounds == [-5.0, 5.0] &&
-      reference.initial_step is Some(1.0) &&
+      bounds == [-limit, limit] &&
+      reference.initial_step is Some(step) &&
+      step == 0.1 * (2.0 * limit) &&
       reference.vector_storage is None &&
+      reference.gradient_calls == 0 &&
+      run.gradient_calls == 0 &&
       run.derivative_mode == "value-only" => "nelder-mead"
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(
-        "sphere algorithm settings do not match",
+        "comparison algorithm settings do not match",
       )
   }
   if reference.runtime_version == "" ||
@@ -251,23 +283,22 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       reference.evaluations,
       reference.seconds,
     ) ||
-    !valid_best(run.best_value, run.best_x, run.dimension) ||
+    !valid_best(run.best_value, run.best_x, run.dimension, problem, limit) ||
     !valid_best(
       reference.best_within_budget,
       reference.best_x_within_budget,
       reference.dimension,
+      problem,
+      limit,
     ) {
-    invalid("invalid sphere run accounting")
+    invalid("invalid comparison run accounting")
   }
   let reference_hit = match reference.hit_evaluation {
     Some(hit) => hit <= reference.budget
     None => false
   }
   let local_hit = run.hit_evaluation is Some(_)
-  let mut initial_value = 0.0
-  for coordinate in start.x {
-    initial_value += coordinate * coordinate
-  }
+  let initial_value = comparison_value(problem, start.x[:])
   if reference.hit_within_budget != reference_hit ||
     (run.best_value is Some(best) && best > initial_value) ||
     (reference.best_within_budget is Some(best) && best > initial_value) ||
@@ -291,7 +322,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       reference.hit_seconds is Some(time) &&
       time > reference.within_budget_seconds
     ) {
-    invalid("sphere target hit disagrees with the observed best")
+    invalid("target hit disagrees with the observed best")
   }
   let local_cost = run.hit_evaluation.unwrap_or(run.evaluations)
   let reference_cost = if reference_hit {
@@ -307,7 +338,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   }
   {
     "schema_version": @json.to_json(2),
-    "problem": @json.to_json("sphere"),
+    "problem": @json.to_json(start.problem),
     "family": @json.to_json(family),
     "seed": start.seed,
     "dimension": @json.to_json(start.dimension),
