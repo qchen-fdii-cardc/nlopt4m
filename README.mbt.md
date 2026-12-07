@@ -199,7 +199,29 @@ On the new active-constraint case, 9 of 44 algorithms returned positive
 optimization statuses. COBYLA and SLSQP both reached the known solution
 in the fixed-build smoke run but returned the evaluation-limit status; the
 MoonBit SQP test solves the same constraints without box enforcement.
-These are not paired benchmarks and do not establish parity.
+These smoke results do not establish parity.
+
+For an initial constrained family comparison, rebuild the probe and generate a
+**new** matrix, then run:
+
+```sh
+./nlopt-probe nlopt-scored-matrix.jsonl --matrix
+(set -C; moon run benchmarks/constrained_compare --target native --release -- nlopt-scored-matrix.jsonl > constrained-pair.jsonl)
+```
+
+The comparator selects and validates the pinned `LD_SLSQP` active-constraint
+record, runs nlopt4m `sqp_with_restoration` from the same `[1,1]`, and emits
+the raw reference record and local outcome. Both score the same feasible target
+and 100-objective-call budget. NLopt uses native bounds; MoonBit expresses
+them as four additional inequalities. NLopt counts objective and constraint
+callbacks separately, while MoonBit uses combined callbacks and separately
+reports synthetic subproblem evaluations. NLopt has a two-second limit and
+its `stopval=1e-6` is below the feasible optimum; MoonBit uses KKT tolerances.
+The comparator does not measure or compare time, and emits a record before
+reporting solver failures. Old unscored probe records cannot be compared.
+For the fixed-build smoke case both first reached the feasible target at
+objective evaluation 2; SLSQP then hit its evaluation limit while MoonBit
+stopped at its KKT tolerance. One deterministic case is not algorithm parity.
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This
