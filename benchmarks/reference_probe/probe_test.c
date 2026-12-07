@@ -22,14 +22,14 @@ static double trace_direct(unsigned n, const double *x, double *gradient, void *
     return 0.0;
 }
 
-static void check_unscaled_direct(void)
+static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
     const double upper[] = { 9.0, 1.0 };
     double x[] = { 0.0, 0.0 };
     double value;
     struct direct_trace trace = { 0 };
-    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT_NOSCAL, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     assert(opt != NULL);
     assert(nlopt_set_lower_bounds(opt, lower) > 0);
     assert(nlopt_set_upper_bounds(opt, upper) > 0);
@@ -48,7 +48,8 @@ static void check_unscaled_direct(void)
 
 int main(void)
 {
-    check_unscaled_direct();
+    check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
+    check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };
     struct probe_measurements measurements = { 0 };

@@ -11,6 +11,10 @@ pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Dou
 
 pub fn direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
+pub fn direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
 pub fn direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
 pub fn directional_difference(EvaluationContext, ArrayView[Double], ArrayView[Double], Double) -> Double raise

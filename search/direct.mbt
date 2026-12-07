@@ -38,16 +38,26 @@ fn direct_radius(half : ArrayView[Double]) -> Double {
 }
 
 ///|
+fn direct_size(half : ArrayView[Double], locally_biased : Bool) -> Double {
+  if locally_biased {
+    half.fold(init=0.0, (a, b) => a.max(b))
+  } else {
+    direct_radius(half)
+  }
+}
+
+///|
 fn direct_selected(
   rectangles : ArrayView[DirectRectangle],
   best : Double,
   epsilon : Double,
+  locally_biased : Bool,
 ) -> Array[Int32] raise OptimizeError {
   let groups : Array[DirectGroup] = []
   let index : Map[Double, Int32] = Map([])
   for rectangle in rectangles {
     if rectangle.splittable {
-      let radius = direct_radius(rectangle.half[:])
+      let radius = direct_size(rectangle.half[:], locally_biased)
       if !radius.is_finite() {
         raise OptimizeError::NumericalFailure("DIRECT rectangle size overflow")
       }
@@ -104,11 +114,14 @@ fn direct_selected(
   let result = []
   for i, rectangle in rectangles {
     if rectangle.splittable {
-      let radius = direct_radius(rectangle.half[:])
+      let radius = direct_size(rectangle.half[:], locally_biased)
       if index.get(radius) is Some(group) &&
         selected[group] &&
         rectangle.value == groups[group].value {
         result.push(i)
+        if locally_biased {
+          selected[group] = false
+        }
       }
     }
   }
@@ -149,7 +162,8 @@ pub fn direct(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, true, epsilon, max_iterations, max_evaluations, target_value,
+    objective, lower, upper, true, false, epsilon, max_iterations, max_evaluations,
+    target_value,
   )
 }
 
@@ -181,7 +195,71 @@ pub fn direct_noscal(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, false, epsilon, max_iterations, max_evaluations, target_value,
+    objective, lower, upper, false, false, epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// Locally biased DIRECT-style search on a box scaled to the unit hypercube.
+/// Rectangles are grouped by their longest side and only one best rectangle
+/// per size is selected. Ties are resolved by rectangle insertion order.
+/// The remaining behavior and limits are the same as `direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct_l(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct_l(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  direct_impl(
+    objective, lower, upper, true, true, epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// Locally biased DIRECT-style search using original coordinate lengths.
+/// Selection uses the longest physical side and resolves ties in insertion
+/// order. The remaining behavior and limits are the same as `direct_noscal`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct_l_noscal(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct_l_noscal(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  direct_impl(
+    objective, lower, upper, false, true, epsilon, max_iterations, max_evaluations,
+    target_value,
   )
 }
 
@@ -191,6 +269,7 @@ fn direct_impl(
   lower : ArrayView[Double],
   upper : ArrayView[Double],
   scaled : Bool,
+  locally_biased : Bool,
   epsilon : Double,
   max_iterations : Int32,
   max_evaluations : Int32,
@@ -241,7 +320,12 @@ fn direct_impl(
     if iterations >= max_iterations {
       return run.result(iterations, MaxIterations)
     }
-    let selected = direct_selected(rectangles[:], run.best_value, epsilon)
+    let selected = direct_selected(
+      rectangles[:],
+      run.best_value,
+      epsilon,
+      locally_biased,
+    )
     if selected.is_empty() {
       return run.result(iterations, Stagnated)
     }

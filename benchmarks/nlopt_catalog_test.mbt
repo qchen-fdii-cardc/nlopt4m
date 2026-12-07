@@ -34,7 +34,15 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.alignment is Related)
         assert_true(algorithm.related_solver is Some("search.direct_noscal"))
       }
-      "NLOPT_GN_DIRECT_L" => assert_true(algorithm.alignment is Missing)
+      "NLOPT_GN_DIRECT_L" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.direct_l"))
+      }
+      "NLOPT_GN_DIRECT_L_NOSCAL" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.direct_l_noscal"))
+      }
+      "NLOPT_GN_DIRECT_L_RAND" => assert_true(algorithm.alignment is Missing)
       "NLOPT_LN_COBYLA" => {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.derivative is ValueOnly)
