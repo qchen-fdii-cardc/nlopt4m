@@ -104,6 +104,14 @@ int main(void)
     assert(m.hit == 3 && m.hit > m.budget);
     assert(m.reached_budget && m.budget_seconds <= m.hit_seconds);
     assert(m.best_value == 0.0 && m.budget_best_value == 5.0);
+    measurements boundary = { 0 };
+    double edge[] = { 5.0, -5.0 };
+    assert(sphere(2, edge, gradient, &boundary) == 50.0);
+    assert(gradient[0] == 10.0 && gradient[1] == -10.0);
+    edge[0] = 5.001;
+    edge[1] = 0.0;
+    sphere(2, edge, NULL, &boundary);
+    assert(boundary.has_best && boundary.best_value == 50.0);
 
     char dir[] = "/tmp/nlopt4m-sphere-test-XXXXXX";
     assert(mkdtemp(dir) != NULL);

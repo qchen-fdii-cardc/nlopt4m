@@ -94,3 +94,13 @@ test "catalog reference points satisfy domains and known optima" {
     }
   }
 }
+
+///|
+test "sphere comparison oracle agrees at the C adapter fixtures" {
+  let (value, gradient) = objective(Sphere, [1.0, 2.0])
+  assert_eq(value, 5.0)
+  assert_eq(gradient, [2.0, 4.0])
+  let (boundary, boundary_gradient) = objective(Sphere, [5.0, -5.0])
+  assert_eq(boundary, 50.0)
+  assert_eq(boundary_gradient, [10.0, -10.0])
+}

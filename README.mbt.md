@@ -382,6 +382,15 @@ its evaluation limit. The two adapters currently have different bookkeeping,
 so their timings are exploratory, not a controlled performance comparison.
 Use the pinned NLopt build, record build and machine metadata separately, and
 do not treat this limited prototype as the planned full comparison harness.
+The C and MoonBit tests independently check the Sphere objective and gradient
+at `[1,2]` and `[5,-5]`; the C test also checks box-boundary scoring:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror benchmarks/reference_probe/sphere_bench_test.c -lnlopt -lm -o sphere-bench-test
+./sphere-bench-test
+moon test benchmarks --target native --deny-warn
+```
+
 `--sphere-records` emits versioned MoonBit JSONL records with the actual
 initial point and the complete original run record. It requires `--problem
 sphere` and only `lbfgs` and/or `nelder-mead`; it rejects transforms, noise,
