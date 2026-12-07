@@ -162,7 +162,15 @@ pub fn direct(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, true, false, epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    true,
+    false,
+    None,
+    epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -195,7 +203,15 @@ pub fn direct_noscal(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, false, false, epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    false,
+    false,
+    None,
+    epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -228,7 +244,15 @@ pub fn direct_l(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, true, true, epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    true,
+    true,
+    None,
+    epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -259,7 +283,97 @@ pub fn direct_l_noscal(
   target_value? : Double,
 ) -> SearchSolution raise {
   direct_impl(
-    objective, lower, upper, false, true, epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    false,
+    true,
+    None,
+    epsilon,
+    max_iterations,
+    max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// Seeded locally biased DIRECT-style search on the scaled box. Each selected
+/// rectangle is divided along one uniformly chosen side within 5% of its
+/// longest side. Rectangle-selection ties use insertion order. The seed uses
+/// nlopt4m's random generator and does not reproduce NLopt's random stream.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct_l_rand(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     seed=42UL,
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct_l_rand(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed~ : UInt64 = 0UL,
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  direct_impl(
+    objective,
+    lower,
+    upper,
+    true,
+    true,
+    Some(population_rng(seed, false)),
+    epsilon,
+    max_iterations,
+    max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// Seeded locally biased DIRECT-style search using physical side lengths.
+/// The random division rule and seed semantics are the same as `direct_l_rand`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.direct_l_rand_noscal(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     seed=42UL,
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn direct_l_rand_noscal(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed~ : UInt64 = 0UL,
+  epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  direct_impl(
+    objective,
+    lower,
+    upper,
+    false,
+    true,
+    Some(population_rng(seed, false)),
+    epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -271,6 +385,7 @@ fn direct_impl(
   upper : ArrayView[Double],
   scaled : Bool,
   locally_biased : Bool,
+  random : PopulationRandom?,
   epsilon : Double,
   max_iterations : Int32,
   max_evaluations : Int32,
@@ -334,13 +449,37 @@ fn direct_impl(
     for index in selected {
       let rectangle = rectangles[index]
       let longest = rectangle.half.fold(init=0.0, (a, b) => a.max(b))
-      let candidates : Array[(Int32, Array[Double], Array[Double])] = []
+      let dimensions : Array[Int32] = []
       for i in 0..<widths.length() {
-        if rectangle.half[i] == longest && longest > 0.0 {
-          let offset = if scaled {
-            widths[i] * (longest * (2.0 / 3.0))
+        if rectangle.half[i] > 0.0 &&
+          (match random {
+            Some(_) => longest - rectangle.half[i] <= 0.05 * longest
+            None => rectangle.half[i] == longest
+          }) {
+          dimensions.push(i)
+        }
+      }
+      let chosen = match random {
+        Some(generator) =>
+          if dimensions.is_empty() {
+            None
+          } else if dimensions.length() == 1 {
+            Some(dimensions[0])
           } else {
-            longest * (2.0 / 3.0)
+            Some(dimensions[generator.int(limit=dimensions.length())])
+          }
+        None => None
+      }
+      let candidates : Array[(Int32, Array[Double], Array[Double])] = []
+      for i in dimensions {
+        if (match chosen {
+            Some(value) => value == i
+            None => true
+          }) {
+          let offset = if scaled {
+            widths[i] * (rectangle.half[i] * (2.0 / 3.0))
+          } else {
+            rectangle.half[i] * (2.0 / 3.0)
           }
           let negative = rectangle.center.copy()
           let positive = rectangle.center.copy()

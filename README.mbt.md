@@ -17,7 +17,7 @@ native-only.
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
 | Bounded | Projected gradient; value-only pattern search and Nelder-Mead |
-| Global search | Seeded differential evolution and particle swarm; scaled and unscaled DIRECT-style searches with optional local bias |
+| Global search | Seeded differential evolution and particle swarm; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
 | Scalar | Golden-section and safeguarded parabolic search |
@@ -92,7 +92,7 @@ are missing from nlopt4m.
 | `GN_DIRECT` | Related: `search.direct` | Compare center initialization, subdivision, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
 | `GN_DIRECT_NOSCAL` | Related: `search.direct_noscal` | Compare unscaled rectangle selection, subdivision and stopping against the pinned reference; it is not yet verified equivalent. |
 | `GN_DIRECT_L`, `GN_DIRECT_L_NOSCAL` | Related: `search.direct_l`, `search.direct_l_noscal` | Compare locally biased selection, ties, stopping, and edge cases against the pinned reference; these are not yet verified equivalent. |
-| `GN_DIRECT_L_RAND`, `GN_DIRECT_L_RAND_NOSCAL` | Missing | Implement the randomized locally biased variants. |
+| `GN_DIRECT_L_RAND`, `GN_DIRECT_L_RAND_NOSCAL` | Related: `search.direct_l_rand`, `search.direct_l_rand_noscal` | Compare stochastic subdivision, random streams, selection and stopping against the pinned reference; these are not yet verified equivalent. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Missing | Address the original implementation variants and their inequality and stopping behavior separately; do not label modern DIRECT as these variants. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
 | `GN_CRS2_LM` | Missing | Implement controlled random search with local mutation. |
@@ -143,6 +143,10 @@ DIRECT-l. Ties use insertion order rather than claiming NLopt's tie behavior.
 The reference probe checks the initial unscaled geometry of
 `GN_DIRECT_L_NOSCAL` and a three-dimensional non-cubic split of `GN_DIRECT_L`;
 selection and convergence remain to be compared more broadly.
+The randomized searches choose one side uniformly among those within 5% of
+the longest side, using a seed local to the call. A reference probe checks
+that scaled `GN_DIRECT_L_RAND` chooses different axes over multiple seeds;
+matching seed values do not imply matching random streams or trajectories.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

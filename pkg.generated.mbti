@@ -23,6 +23,10 @@ pub fn direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayVie
 
 pub fn direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
 
+pub fn direct_l_rand((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
+pub fn direct_l_rand_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
 pub fn direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
 
 pub fn directional_difference(@search.EvaluationContext, ArrayView[Double], ArrayView[Double], Double) -> Double raise
