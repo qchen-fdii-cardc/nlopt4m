@@ -227,9 +227,18 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
+    ["NLOPT_GN_MLSL", "NLOPT_G_MLSL"],
+    Subsidiary,
+    FiniteBox,
+    NoNonlinearConstraints,
+    true,
+    Standard,
+    Some("search.mlsl_nelder_mead"),
+  )
+  add_nlopt_family(
+    algorithms,
     [
-      "NLOPT_GN_MLSL", "NLOPT_GD_MLSL", "NLOPT_GN_MLSL_LDS", "NLOPT_GD_MLSL_LDS",
-      "NLOPT_G_MLSL", "NLOPT_G_MLSL_LDS",
+      "NLOPT_GD_MLSL", "NLOPT_GN_MLSL_LDS", "NLOPT_GD_MLSL_LDS", "NLOPT_G_MLSL_LDS",
     ],
     Subsidiary,
     FiniteBox,

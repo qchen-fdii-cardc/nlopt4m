@@ -3,6 +3,7 @@ import {
   "qchen-fdii-cardc/nlopt4m/internal/bounds",
   "qchen-fdii-cardc/nlopt4m/internal/rng",
   "moonbitlang/core/random",
+  "moonbitlang/core/math",
 }
 
 import {
