@@ -35,6 +35,39 @@ fn start_record(
 }
 
 ///|
+fn sphere_record(
+  record : @benchmarks.RunRecord,
+  reference_start : Bool,
+) -> Json raise {
+  {
+    "schema_version": @json.to_json(1),
+    "implementation": @json.to_json("nlopt4m"),
+    "start": start_record(
+      record.problem,
+      record.seed,
+      record.dimension,
+      reference_start,
+    ),
+    "run": @json.to_json(record),
+  }
+}
+
+///|
+fn validate_sphere_selection(
+  problems : ArrayView[@benchmarks.Problem],
+  algorithms : ArrayView[@benchmarks.BenchmarkAlgorithm],
+) -> Unit raise @benchmarks.BenchmarkError {
+  if problems.length() != 1 ||
+    !(problems[0] is Sphere) ||
+    algorithms.is_empty() ||
+    !algorithms.all(algorithm => algorithm is Lbfgs || algorithm is NelderMead) {
+    raise @benchmarks.BenchmarkError::InvalidInput(
+      "--sphere-records requires --problem sphere and only lbfgs,nelder-mead algorithms",
+    )
+  }
+}
+
+///|
 fn main raise {
   let args = @env.args()
   validate_arguments(args[:])
@@ -76,6 +109,10 @@ fn main raise {
       "invalid dimension or evaluation budget",
     )
   }
+  let sphere_records = args.contains("--sphere-records")
+  if sphere_records {
+    validate_sphere_selection(problems[:], algorithms[:])
+  }
   if args.contains("--starts") {
     for problem in problems {
       for seed in seeds {
@@ -116,7 +153,9 @@ fn main raise {
         }
         records.push(record)
         if !summary_only {
-          let json = if upstream {
+          let json = if sphere_records {
+            sphere_record(record, reference_start)
+          } else if upstream {
             upstream_record(record)
           } else {
             @json.to_json(record)

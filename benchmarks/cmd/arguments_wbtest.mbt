@@ -63,3 +63,26 @@ test "start export accepts only relevant options" {
     }
   }
 }
+
+///|
+test "sphere records reject incompatible output and instance options" {
+  validate_arguments([
+    "benchmarks", "--sphere-records", "--problem", "sphere", "--algorithms", "lbfgs,nelder-mead",
+    "--seeds", "0..3", "--dimension", "2", "--budget-per-dimension", "1000", "--reference-start",
+  ])
+  for
+    args in [
+      ["benchmarks", "--sphere-records", "--summary"],
+      ["benchmarks", "--sphere-records", "--sphere-records"],
+      ["benchmarks", "--sphere-records", "--noise", "gaussian"],
+      ["benchmarks", "--sphere-records", "--shift"],
+      ["benchmarks", "--sphere-records", "--starts"],
+    ] {
+    try validate_arguments(args[:]) catch {
+      @benchmarks.BenchmarkError::InvalidInput(_) => ()
+      error => fail("unexpected error: \{Repr(error)}")
+    } noraise {
+      _ => fail("expected incompatible options to be rejected")
+    }
+  }
+}

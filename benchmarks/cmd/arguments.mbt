@@ -15,6 +15,7 @@ fn validate_arguments(
       "--catalog"
       | "--nlopt-catalog"
       | "--starts"
+      | "--sphere-records"
       | "--summary"
       | "--csv"
       | "--upstream-records"
@@ -84,6 +85,32 @@ fn validate_arguments(
     if starts != 1 {
       raise @benchmarks.BenchmarkError::InvalidInput(
         "--starts must be specified once",
+      )
+    }
+  }
+  if args.contains("--sphere-records") {
+    let mut count = 0
+    for arg in args {
+      if arg == "--sphere-records" {
+        count += 1
+      } else if arg.has_prefix("--") {
+        match arg {
+          "--problem"
+          | "--algorithms"
+          | "--seeds"
+          | "--dimension"
+          | "--budget-per-dimension"
+          | "--reference-start" => ()
+          _ =>
+            raise @benchmarks.BenchmarkError::InvalidInput(
+              "--sphere-records cannot be combined with \{arg}",
+            )
+        }
+      }
+    }
+    if count != 1 {
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "--sphere-records must be specified once",
       )
     }
   }
