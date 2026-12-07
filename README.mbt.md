@@ -533,6 +533,16 @@ moon run benchmarks/sphere_compare --target native --release -- --targets-summar
 
 This mode rejects legacy reference records rather than inventing missing
 target outcomes; `--summary` continues to summarize only `1e-6`.
+The additional `summary-intervals.jsonl` and, with version 3 reference
+records, `targets-summary-intervals.jsonl` use summary schema 2 to report
+95% Wilson intervals for each implementation's hit rate and the paired hit
+rate difference (local-only minus reference-only, divided by runs). The
+corresponding direct modes are `--summary-intervals` and
+`--targets-summary-intervals`; the existing summary modes remain schema 1.
+These binomial intervals assume independent, representative seed outcomes;
+consecutive deterministic seeds do not establish that assumption. They do
+not quantify paired-difference or timing uncertainty, and errors remain
+separately counted as well as being non-hits.
 
 Prototype check: with the pinned NLopt 2.11.0 build described above, the
 two-dimensional Sphere example above reached the target in 3 evaluations for

@@ -32,9 +32,24 @@ fn ert(cost : Double, hits : Int32) -> Json {
 }
 
 ///|
-fn summary_json(group : PairSummary) -> Json {
+fn wilson_interval(hits : Int32, runs : Int32) -> Json {
+  let n = runs.to_double()
+  let p = hits.to_double() / n
+  let z = 1.959963984540054
+  let z2 = z * z
+  let denominator = 1.0 + z2 / n
+  let center = (p + z2 / (2.0 * n)) / denominator
+  let half = z * (p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt() / denominator
+  @json.to_json([
+    (center - half).clamp(min=0.0, max=1.0),
+    (center + half).clamp(min=0.0, max=1.0),
+  ])
+}
+
+///|
+fn summary_json(group : PairSummary, intervals : Bool) -> Json {
   let runs = group.runs.to_double()
-  {
+  let result : Json = {
     "schema_version": @json.to_json(1),
     "problem": @json.to_json(group.problem),
     "family": @json.to_json(group.family),
@@ -64,6 +79,22 @@ fn summary_json(group : PairSummary) -> Json {
     "local_ert_seconds": ert(group.local_seconds, group.local_hits),
     "reference_ert_seconds": ert(group.reference_seconds, group.reference_hits),
   }
+  if intervals {
+    guard result is Object(fields) else { abort("summary must be an object") }
+    fields["schema_version"] = @json.to_json(2)
+    fields["local_success_wilson_95"] = wilson_interval(
+      group.local_hits,
+      group.runs,
+    )
+    fields["reference_success_wilson_95"] = wilson_interval(
+      group.reference_hits,
+      group.runs,
+    )
+    fields["paired_hit_difference"] = @json.to_json(
+      (group.local_only - group.reference_only).to_double() / runs,
+    )
+  }
+  result
 }
 
 ///|
@@ -105,6 +136,7 @@ fn accumulate_summary(
 fn summarize_pairs(
   pairs : ArrayView[Json],
   all_targets~ : Bool = false,
+  intervals~ : Bool = false,
 ) -> Array[Json] raise {
   let groups : Array[PairSummary] = []
   let indices : Map[
@@ -177,5 +209,5 @@ fn summarize_pairs(
       )
     }
   }
-  groups.map(summary_json)
+  groups.map(group => summary_json(group, intervals))
 }
