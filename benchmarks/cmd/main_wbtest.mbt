@@ -46,6 +46,20 @@ test "sphere records retain their start and raw local run" {
 }
 
 ///|
+test "DIRECT comparison record uses its actual center" {
+  let record = @benchmarks.run(Rosenbrock, Direct, 9UL, dimension=2)
+  let json = comparison_record(record, true)
+  guard json
+    is {
+      "start": { "initialization": String("box-center"), "x": Array(x), .. },
+      ..
+    } else {
+    fail("expected box-center start")
+  }
+  assert_eq(x, [Json::number(0.0), Json::number(0.0)])
+}
+
+///|
 test "sphere record selection is limited to the supported comparison" {
   validate_sphere_selection([Sphere], [Bfgs, Lbfgs, NelderMead])
   let cases : Array[

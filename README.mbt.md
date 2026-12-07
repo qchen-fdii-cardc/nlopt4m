@@ -416,8 +416,7 @@ dimension, per-dimension budget, and exactly that many coordinates. The seed
 and label identify the provided start; the adapter does not generate or verify
 seeded starts. For `GN_DIRECT`, use `box-center` and zero coordinates: the
 adapter verifies this center and supplies the finite scoring box as solver
-bounds. DIRECT is not yet supported by the paired comparator or runner; its
-seed is a record identifier, not a random start. Sphere and Rastrigin have
+bounds. Its seed is a record identifier, not a random start. Sphere and Rastrigin have
 their optimum at this center, so they are not meaningful convergence tests
 for this algorithm. It records the actual coordinates, library version, budget, raw NLopt
 result, call counts, first feasible target hit, best feasible point and timing.
@@ -449,7 +448,7 @@ moon test benchmarks --target native --deny-warn
 
 `--sphere-records` emits versioned MoonBit JSONL records with the actual
 initial point and the complete original run record. It requires `--problem
-sphere` and only `bfgs`, `lbfgs` and/or `nelder-mead`; it rejects transforms, noise,
+sphere` and only `bfgs`, `lbfgs`, `nelder-mead` and/or `direct`; it rejects transforms, noise,
 summary and other incompatible options. Record the target and build metadata
 separately, and compare the emitted coordinates with the C adapter input.
 The comparator accepts one MoonBit JSONL file and one or more NLopt JSONL
@@ -502,7 +501,8 @@ seed count, dimension, per-dimension budget, a user-supplied reference build
 description (including its license and build options), and optional warmup
 and repeat counts (default 0 and 1). The optional final family argument
 `bfgs-var1` or `bfgs-var2` selects the corresponding BFGS family comparison
-instead of the default L-BFGS and Nelder-Mead pair; supply both warmup and
+instead of the default L-BFGS and Nelder-Mead pair; `direct` selects the
+DIRECT-style comparison. Supply both warmup and
 repeat counts when selecting a family:
 
 ```sh
@@ -515,6 +515,19 @@ An optional problem argument after the family selects Rosenbrock or Rastrigin
 ```sh
 moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-rosen-run 0 2 2 1000 "NLopt commit, license, build options, compiler and flags" 1 2 default rosenbrock
 ```
+
+For DIRECT use `count=1`: the two solvers are deterministic and the seed
+does not vary their start or objective. Separate repetitions measure timing,
+not independent optimization trials. For example:
+
+```sh
+moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-direct-run 0 1 2 100 "NLopt commit, license, build options, compiler and flags" 1 2 direct rosenbrock
+```
+
+In one smoke run of this two-dimensional Rosenbrock setup, the 200-evaluation
+budget produced best values 0.0733 for nlopt4m and 0.01235 for NLopt 2.11.0;
+neither reached `1e-6`. This is a single exploratory comparison, not evidence
+of algorithmic equivalence or a statistical performance ranking.
 
 Each warmup uses the first seed for the selected comparisons and is excluded from
 summaries; each repeat has separate raw records and summaries so repeated

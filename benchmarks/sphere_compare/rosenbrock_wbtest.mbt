@@ -62,6 +62,51 @@ test "pair and summarize both benchmark problems independently" {
 }
 
 ///|
+test "DIRECT pairs only matching center and bounded settings" {
+  let (local_input, reference) = rosenbrock_fixture()
+  guard local_input is Object(local_fields) &&
+    local_fields["start"] is Object(start) &&
+    local_fields["run"] is Object(run) &&
+    reference is Object(fields) else {
+    fail("invalid fixture")
+  }
+  start["initialization"] = @json.to_json("box-center")
+  start["x"] = @json.to_json([0.0, 0.0])
+  run["algorithm"] = @json.to_json("Direct")
+  run["initialization"] = @json.to_json("box-center")
+  run["derivative_mode"] = @json.to_json("value-only")
+  run["gradient_calls"] = @json.to_json(0)
+  run["best_x"] = @json.to_json([0.0, 0.0])
+  run["best_value"] = @json.to_json(1.0)
+  run["history"] = [{ "evaluation": 1, "seconds": 0.1, "best_value": 1.0 }]
+  fields["algorithm"] = @json.to_json("NLOPT_GN_DIRECT")
+  fields["initialization"] = @json.to_json("box-center")
+  fields["initial"] = @json.to_json([0.0, 0.0])
+  fields["best_x_within_budget"] = @json.to_json([0.0, 0.0])
+  fields["best_within_budget"] = @json.to_json(1.0)
+  fields["vector_storage"] = Json::null()
+  fields["gradient_calls"] = @json.to_json(0)
+  fields["solver_bounds"] = @json.to_json([-3.0, 3.0])
+  assert_eq(compare_records([local_input], [reference]).length(), 1)
+  fields["solver_bounds"] = Json::null()
+  try compare_pair(local_input, reference) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected missing DIRECT bounds to fail")
+  }
+  fields["solver_bounds"] = @json.to_json([-3.0, 3.0])
+  start["x"] = @json.to_json([1.0, 0.0])
+  fields["initial"] = @json.to_json([1.0, 0.0])
+  try compare_pair(local_input, reference) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected incorrect center to fail")
+  }
+}
+
+///|
 test "Rosenbrock bounded simplex uses the exact initialized step" {
   let (local_input, reference) = rosenbrock_fixture()
   guard local_input is Object(local_fields) &&

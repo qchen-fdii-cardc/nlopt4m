@@ -75,7 +75,12 @@ async fn reference_run(
   coordinates : Array[String],
   path : String,
 ) -> (String, Bool) {
-  let args = [path, algorithm, seed, "reference-chacha8", dimension, budget]
+  let initialization = if algorithm == "GN_DIRECT" {
+    "box-center"
+  } else {
+    "reference-chacha8"
+  }
+  let args = [path, algorithm, seed, initialization, dimension, budget]
   for coordinate in coordinates {
     args.push(coordinate)
   }
@@ -212,31 +217,35 @@ async fn run_set(
   let mut failed = false
   for index in 0..<count {
     let seed = (first + index.to_uint64()).to_string()
-    let starts = capture("moon", [
-      "run",
-      "benchmarks/cmd",
-      "--target",
-      "native",
-      "--release",
-      "--",
-      "--starts",
-      "--problem",
-      problem,
-      "--seeds",
-      seed,
-      "--dimension",
-      dimension.to_string(),
-      "--reference-start",
-    ])
-    let start_json = @json.parse(
-      starts[:],
-      reject_duplicate_keys=true,
-      preserve_number_repr=true,
-    )
-    guard start_json is { "x": Array(x), .. } && x.length() == dimension else {
-      fail("invalid generated start for seed \{seed}")
+    let coordinates = if algorithms.length() == 1 && algorithms[0].0 == "direct" {
+      Array::make(dimension, "0")
+    } else {
+      let starts = capture("moon", [
+        "run",
+        "benchmarks/cmd",
+        "--target",
+        "native",
+        "--release",
+        "--",
+        "--starts",
+        "--problem",
+        problem,
+        "--seeds",
+        seed,
+        "--dimension",
+        dimension.to_string(),
+        "--reference-start",
+      ])
+      let start_json = @json.parse(
+        starts[:],
+        reject_duplicate_keys=true,
+        preserve_number_repr=true,
+      )
+      guard start_json is { "x": Array(x), .. } && x.length() == dimension else {
+        fail("invalid generated start for seed \{seed}")
+      }
+      x.map(value => value.stringify())
     }
-    let coordinates = x.map(value => value.stringify())
     for i in 0..<algorithms.length() {
       let (name, reference_name) = algorithms[i]
       let local_path = "\{directory}/local-\{seed}-\{name}.jsonl"
@@ -361,7 +370,7 @@ async fn main {
     args.length() != 11 &&
     args.length() != 12 {
     fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2 [sphere|rosenbrock|rastrigin]]]",
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2|direct [sphere|rosenbrock|rastrigin]]]",
     )
   }
   let adapter = args[1]
@@ -389,13 +398,15 @@ async fn main {
     "default" => [("lbfgs", "LD_LBFGS"), ("nelder-mead", "LN_NELDERMEAD")]
     "bfgs-var1" => [("bfgs", "LD_VAR1")]
     "bfgs-var2" => [("bfgs", "LD_VAR2")]
+    "direct" => [("direct", "GN_DIRECT")]
     _ => fail("unknown comparison family")
   }
   if !valid_parameters(first, count, dimension, budget, args[7]) ||
     !valid_repetitions(count, warmups, repeats) ||
+    (family == "direct" && count != 1) ||
     (problem == "rosenbrock" && dimension < 2) {
     fail(
-      "invalid count, dimension, budget, seed range, build description, warmups, or repeats",
+      "invalid count, dimension, budget, seed range, build description, warmups, or repeats; DIRECT requires count=1",
     )
   }
   @fs.mkdir(directory[:], allow_existing=false)
@@ -414,7 +425,13 @@ async fn main {
     "budget_per_dimension": @json.to_json(budget),
     "warmups": @json.to_json(warmups),
     "repeats": @json.to_json(repeats),
-    "initialization": "reference-chacha8",
+    "initialization": @json.to_json(
+      if family == "direct" {
+        "box-center"
+      } else {
+        "reference-chacha8"
+      },
+    ),
     "target_value": 0.000001,
     "expected_nlopt_version": "2.11.0",
     "execution_order": "alternate by seed, algorithm, and set index",

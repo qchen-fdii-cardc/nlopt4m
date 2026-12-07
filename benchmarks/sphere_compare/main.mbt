@@ -19,6 +19,7 @@ fn reference_key(
     "NLOPT_LD_LBFGS" => "Lbfgs"
     "NLOPT_LD_VAR1" | "NLOPT_LD_VAR2" => "Bfgs"
     "NLOPT_LN_NELDERMEAD" => "NelderMead"
+    "NLOPT_GN_DIRECT" => "Direct"
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(
         "unsupported reference algorithm",

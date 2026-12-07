@@ -150,9 +150,21 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
   let seed = seed_value(start.seed)
   let reference_seed = seed_value(reference.seed)
   let run_seed = @string.parse_uint64(run.seed[:])
-  let reference_start = match start.initialization {
-    "reference-chacha8" => true
-    "benchmark-splitmix64" => false
+  if start.dimension < (if problem is Rosenbrock { 2 } else { 1 }) ||
+    start.dimension > 128 {
+    invalid("invalid comparison dimension")
+  }
+  let expected_start = match start.initialization {
+    "reference-chacha8" =>
+      @benchmarks.benchmark_start(
+        problem,
+        seed,
+        dimension=start.dimension,
+        reference_start=true,
+      )
+    "benchmark-splitmix64" =>
+      @benchmarks.benchmark_start(problem, seed, dimension=start.dimension)
+    "box-center" => Array::make(start.dimension, 0.0)
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(
         "unknown starting-point initialization",
@@ -176,6 +188,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     start.dimension != reference.dimension ||
     start.initialization != run.initialization ||
     start.initialization != reference.initialization ||
+    (start.initialization == "box-center") != (run.algorithm == "Direct") ||
     seed != reference_seed ||
     seed != run_seed ||
     run.seed != seed.to_string() ||
@@ -186,15 +199,7 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
     run.target_value != 1.0e-6 ||
     run.target_value != reference.target_value ||
     !same_point(start.x[:], reference.initial[:]) ||
-    !same_point(
-      start.x[:],
-      @benchmarks.benchmark_start(
-        problem,
-        seed,
-        dimension=start.dimension,
-        reference_start~,
-      )[:],
-    ) ||
+    !same_point(start.x[:], expected_start[:]) ||
     reference.scoring_bounds != [-limit, limit] ||
     run.transformation is Some(_) ||
     run.noise is Some(_) ||
@@ -245,6 +250,14 @@ fn compare_pair(local_json : Json, reference_json : Json) -> Json raise {
       reference.gradient_calls == 0 &&
       run.gradient_calls == 0 &&
       run.derivative_mode == "value-only" => "nelder-mead"
+    ("Direct", "NLOPT_GN_DIRECT") if reference.solver_bounds is Some(bounds) &&
+      bounds == [-limit, limit] &&
+      reference.initial_step is None &&
+      reference.vector_storage is None &&
+      start.initialization == "box-center" &&
+      reference.gradient_calls == 0 &&
+      run.gradient_calls == 0 &&
+      run.derivative_mode == "value-only" => "direct"
     _ =>
       raise @benchmarks.BenchmarkError::InvalidInput(
         "comparison algorithm settings do not match",
