@@ -75,6 +75,41 @@ static void check_random_direct_l(void)
     assert(saw_x && saw_y);
 }
 
+static void check_pinned_noscal_variants(void)
+{
+    int major, minor, patch;
+    nlopt_version(&major, &minor, &patch);
+    if (major != 2 || minor != 11 || patch != 0)
+        return;
+    const nlopt_algorithm algorithms[] = {
+        NLOPT_GN_DIRECT_NOSCAL, NLOPT_GN_DIRECT_L_NOSCAL,
+        NLOPT_GN_DIRECT_L_RAND_NOSCAL
+    };
+    const double lower[] = { -1.0, -0.97 };
+    const double upper[] = { 1.0, 0.97 };
+    struct direct_trace traces[3] = { 0 };
+    for (int i = 0; i < 3; ++i) {
+        double x[] = { 0.0, 0.0 };
+        double value;
+        nlopt_opt opt = nlopt_create(algorithms[i], 2);
+        assert(opt != NULL);
+        nlopt_srand(19);
+        assert(nlopt_set_lower_bounds(opt, lower) > 0);
+        assert(nlopt_set_upper_bounds(opt, upper) > 0);
+        assert(nlopt_set_min_objective(opt, trace_direct, &traces[i]) > 0);
+        assert(nlopt_set_maxeval(opt, 5) > 0);
+        assert(nlopt_optimize(opt, x, &value) > 0);
+        assert(traces[i].calls >= 5);
+        nlopt_destroy(opt);
+    }
+    for (int i = 1; i < 3; ++i) {
+        for (int j = 0; j < 5; ++j) {
+            assert(traces[i].points[j][0] == traces[0].points[j][0]);
+            assert(traces[i].points[j][1] == traces[0].points[j][1]);
+        }
+    }
+}
+
 static void check_crs_initialization(void)
 {
     const double lower[] = { -1.0, -1.0 };
@@ -147,6 +182,7 @@ int main(void)
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
     check_random_direct_l();
+    check_pinned_noscal_variants();
     check_crs_initialization();
     const double point[2] = { 1.0, 1.0 };
     const double outside[2] = { 3.0, 0.0 };

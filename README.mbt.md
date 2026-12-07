@@ -147,6 +147,10 @@ The randomized searches choose one side uniformly among those within 5% of
 the longest side, using a seed local to the call. A reference probe checks
 that scaled `GN_DIRECT_L_RAND` chooses different axes over multiple seeds;
 matching seed values do not imply matching random streams or trajectories.
+On the pinned 2.11.0 build, a near-equal-width box and seed 19 produce the
+same first five evaluations for all three `GN_DIRECT*_NOSCAL` variants.
+This limited observation should not be generalized to all runs; in particular
+nlopt4m's randomized unscaled solver divides one near-longest side at a time.
 `search.crs2_lm` uses a seeded population, simplex reflection, and a local
 mutation after failed reflections. A reference probe checks the supplied
 initial point, minimum population size, and one-evaluation budget for pinned
