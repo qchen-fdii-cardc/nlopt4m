@@ -16,6 +16,10 @@ int main(void)
     assert(gradient[0] == 6.0 && gradient[1] == 0.0);
     assert(measurements.objective_calls == 1 && measurements.objective_gradients == 1);
     assert(measurements.outside_bounds == 1);
+    measurements.shifted = 1;
+    assert(sphere(2, point, gradient, &measurements) == 10.0);
+    assert(gradient[0] == -6.0 && gradient[1] == 2.0);
+    measurements.shifted = 0;
     assert(inequality(2, point, gradient, &measurements) == 0.5);
     assert(gradient[0] == 1.0 && gradient[1] == 0.0);
     assert(equality(2, point, gradient, &measurements) == 0.75);
@@ -96,6 +100,17 @@ int main(void)
     assert(fgets(row, sizeof(row), out) != NULL);
     assert(strstr(row, "\"case\":\"partial_bounds\"") != NULL);
     assert(strstr(row, "\"lower\":[-2,null],\"upper\":[2,null]") != NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
+    assert(probe_case(out, NLOPT_LN_NEWUOA, major, minor, patch, ACTIVE_BOX));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"case\":\"active_box\"") != NULL);
+    const char *outside_count = strstr(row, "\"outside_bounds\":");
+    assert(outside_count != NULL &&
+           strtol(outside_count + strlen("\"outside_bounds\":"), NULL, 10) > 0);
     assert(fclose(out) == 0);
     return 0;
 }

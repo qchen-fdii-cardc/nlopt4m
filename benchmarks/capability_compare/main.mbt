@@ -6,7 +6,7 @@ fn invalid(message : String) -> Unit raise @benchmarks.BenchmarkError {
 ///|
 fn problem_class(name : String) -> @benchmarks.NloptProblemClass raise {
   match name {
-    "box" =>
+    "box" | "active_box" =>
       {
         dimension: 2,
         bounds: FiniteBounds,
@@ -169,8 +169,19 @@ fn compare_matrix(rows : ArrayView[Json]) -> Array[Json] raise {
       "probe": row,
     })
   }
-  if seen.length() != catalog.length() * 6 {
-    invalid("incomplete probe matrix")
+  let active_cases = rows.any(row => row is { "case": String("active_box"), .. })
+  for algorithm in catalog {
+    for
+      case_name in [
+        "box", "unbounded", "partial_bounds", "box_inequality", "box_equality", "box_both",
+      ] {
+      if !seen.contains((algorithm.id, case_name)) {
+        invalid("incomplete probe matrix")
+      }
+    }
+    if active_cases && !seen.contains((algorithm.id, "active_box")) {
+      invalid("incomplete active-bound probe cases")
+    }
   }
   output
 }

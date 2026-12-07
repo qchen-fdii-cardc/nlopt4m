@@ -5,6 +5,7 @@ fn matrix_fixture() -> Array[Json] {
     for
       case_name in [
         "box", "unbounded", "partial_bounds", "box_inequality", "box_equality", "box_both",
+        "active_box",
       ] {
       let lower : Json = match case_name {
         "unbounded" => Json::null()
@@ -47,7 +48,11 @@ fn matrix_fixture() -> Array[Json] {
 test "join complete matrix without equating nominal and observed status" {
   let rows = matrix_fixture()
   let joined = compare_matrix(rows[:])
-  assert_eq(joined.length(), 264)
+  assert_eq(joined.length(), 308)
+  let old_rows = rows.filter(row => {
+    !(row is { "case": String("active_box"), .. })
+  })
+  assert_eq(compare_matrix(old_rows[:]).length(), 264)
   guard joined[1]
     is {
       "nominal_assessment": String("incompatible"),
@@ -61,13 +66,13 @@ test "join complete matrix without equating nominal and observed status" {
 ///|
 test "reject incomplete duplicate or mismatched matrices" {
   let rows = matrix_fixture()
-  try compare_matrix(rows[:263]) catch {
+  try compare_matrix(rows[:307]) catch {
     @benchmarks.BenchmarkError::InvalidInput(_) => ()
     error => fail("unexpected error: \{Repr(error)}")
   } noraise {
     _ => fail("expected incomplete matrix to fail")
   }
-  rows[263] = rows[0]
+  rows[307] = rows[0]
   try compare_matrix(rows[:]) catch {
     @benchmarks.BenchmarkError::InvalidInput(_) => ()
     error => fail("unexpected error: \{Repr(error)}")

@@ -147,7 +147,9 @@ installed reference must be the pinned version for baseline comparisons.
 The optional matrix mode runs each identifier on the bounded, unbounded and
 partially bounded Sphere, and on bounded Sphere with either or both of
 `x[0] - 0.5 <= 0` and `x[1] - 0.25 = 0` (tolerance `1e-8`). In partially
-bounded records `null` bounds denote negative or positive infinity.
+bounded records `null` bounds denote negative or positive infinity. An
+additional `active_box` case minimizes `(x[0]-4)^2 + x[1]^2` within
+`[-2,2]^2`; its constrained minimum is 4 at `[2,0]`.
 Rows identify the case, the failing setup step or optimization phase, raw
 status, final point, each constraint residual, objective and constraint
 callback/gradient counts, and the number of objective calls outside the
@@ -157,7 +159,7 @@ establish feasibility, accuracy, general support for constraints or parity;
 inspect the final residual and problem class. The matrix uses the same fixed
 COBYLA subsidiary and time limit, so other local choices and expensive
 algorithms require separate investigation.
-To join the full six-case output with the nominal catalog, run:
+To join the full seven-case output with the nominal catalog, run:
 
 ```sh
 moon run benchmarks/capability_compare --target native --release -- nlopt-probe-matrix.jsonl
@@ -165,19 +167,23 @@ moon run benchmarks/capability_compare --target native --release -- nlopt-probe-
 
 Each JSONL row retains the raw probe and separately reports the catalog
 assessment and observed status. The command rejects duplicate, incomplete,
-unexpected-version or differently configured matrices; it cannot authenticate
-the input or prove algorithm availability or solution feasibility.
+unexpected-version or differently configured matrices, and also accepts
+complete older six-case output; it cannot authenticate the input or prove
+algorithm availability or solution feasibility.
 
 Progress: the probe was run against NLopt 2.11.0 at commit `88c424d`, built
 with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit
 inventory; 43 returned positive codes on this smoke case and the legacy
 `LD_LBFGS_NOCEDAL` returned `NLOPT_INVALID_ARGS`. These are smoke results, not
 algorithm parity or benchmark results.
-The six-case matrix on that build produced 44 rows per case: bounded,
+The seven-case matrix on that build produced 44 rows per case: bounded,
 unbounded, partially bounded, inequality, equality and both constraints had
-respectively 43, 23, 23, 14, 9 and 9 positive optimization statuses. These
-counts describe the probe configurations, not validated solutions or a
-complete capability matrix.
+respectively 43, 23, 23, 14, 9 and 9 positive optimization statuses; the
+active-bound case had 41. On that case `LN_NEWUOA` returned a positive status
+but evaluated outside the box twice and finished near `[4,0]`, illustrating
+why its nominal unbounded classification is not contradicted by a positive
+status. These counts describe the probe configurations, not validated
+solutions or a complete capability matrix.
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This
