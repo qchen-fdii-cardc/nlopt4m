@@ -197,6 +197,7 @@ async fn run_set(
   budget : Int32,
   sequence : Int32,
   summarize : Bool,
+  algorithms : ArrayView[(String, String)],
 ) -> Bool {
   let all_local = StringBuilder()
   let all_reference = StringBuilder()
@@ -228,7 +229,6 @@ async fn run_set(
       fail("invalid generated start for seed \{seed}")
     }
     let coordinates = x.map(value => value.stringify())
-    let algorithms = [("lbfgs", "LD_LBFGS"), ("nelder-mead", "LN_NELDERMEAD")]
     for i in 0..<algorithms.length() {
       let (name, reference_name) = algorithms[i]
       let local_path = "\{directory}/local-\{seed}-\{name}.jsonl"
@@ -328,9 +328,9 @@ async fn run_set(
 ///|
 async fn main {
   let args = @env.args()
-  if args.length() != 8 && args.length() != 10 {
+  if args.length() != 8 && args.length() != 10 && args.length() != 11 {
     fail(
-      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS]",
+      "usage: run_sphere.mbtx ADAPTER NEW_DIR FIRST_SEED COUNT DIMENSION BUDGET_PER_DIM BUILD_DESCRIPTION [WARMUPS REPEATS [default|bfgs-var1|bfgs-var2]]",
     )
   }
   let adapter = args[1]
@@ -339,15 +339,22 @@ async fn main {
   let count = @string.parse_int(args[4][:])
   let dimension = @string.parse_int(args[5][:])
   let budget = @string.parse_int(args[6][:])
-  let warmups = if args.length() == 10 {
+  let warmups = if args.length() >= 10 {
     @string.parse_int(args[8][:])
   } else {
     0
   }
-  let repeats = if args.length() == 10 {
+  let repeats = if args.length() >= 10 {
     @string.parse_int(args[9][:])
   } else {
     1
+  }
+  let family = if args.length() == 11 { args[10] } else { "default" }
+  let algorithms = match family {
+    "default" => [("lbfgs", "LD_LBFGS"), ("nelder-mead", "LN_NELDERMEAD")]
+    "bfgs-var1" => [("bfgs", "LD_VAR1")]
+    "bfgs-var2" => [("bfgs", "LD_VAR2")]
+    _ => fail("unknown Sphere comparison family")
   }
   if !valid_parameters(first, count, dimension, budget, args[7]) ||
     !valid_repetitions(count, warmups, repeats) {
@@ -363,7 +370,8 @@ async fn main {
   let manifest : Json = {
     "schema_version": 2,
     "problem": "sphere",
-    "algorithms": ["lbfgs", "nelder-mead"],
+    "algorithms": @json.to_json(algorithms.map(pair => pair.0)),
+    "reference_algorithms": @json.to_json(algorithms.map(pair => pair.1)),
     "first_seed": Json::number(first.to_double(), repr=first.to_string()),
     "count": @json.to_json(count),
     "dimension": @json.to_json(dimension),
@@ -392,7 +400,15 @@ async fn main {
     let path = "\{directory}/warmup-\{i}"
     @fs.mkdir(path[:], allow_existing=false)
     let set_failed = run_set(
-      adapter, path, first, 1, dimension, budget, i, false,
+      adapter,
+      path,
+      first,
+      1,
+      dimension,
+      budget,
+      i,
+      false,
+      algorithms[:],
     )
     failed = failed || set_failed
   }
@@ -402,7 +418,15 @@ async fn main {
       @fs.mkdir(path[:], allow_existing=false)
     }
     let set_failed = run_set(
-      adapter, path, first, count, dimension, budget, i, true,
+      adapter,
+      path,
+      first,
+      count,
+      dimension,
+      budget,
+      i,
+      true,
+      algorithms[:],
     )
     failed = failed || set_failed
   }

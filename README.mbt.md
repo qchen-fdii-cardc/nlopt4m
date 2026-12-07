@@ -464,7 +464,7 @@ moon run benchmarks/sphere_compare --target native --release -- --targets-summar
 These are family comparisons (`bfgs-var1` and `bfgs-var2`), not claims that
 the update or line search is equivalent. Compare each variant separately:
 the pairing key intentionally rejects multiple reference records for one
-local run. The automated runner below still runs only L-BFGS and Nelder-Mead.
+local run.
 
 For an automated multi-seed smoke run from the repository root, first compile
 `sphere-bench` against the pinned NLopt build, then run:
@@ -476,8 +476,16 @@ moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-
 The arguments are the adapter, a **new** output directory, first UInt64 seed,
 seed count, dimension, per-dimension budget, a user-supplied reference build
 description (including its license and build options), and optional warmup
-and repeat counts (default 0 and 1).
-Each warmup uses the first seed for both methods and is excluded from
+and repeat counts (default 0 and 1). The optional final family argument
+`bfgs-var1` or `bfgs-var2` selects the corresponding BFGS family comparison
+instead of the default L-BFGS and Nelder-Mead pair; supply both warmup and
+repeat counts when selecting a family:
+
+```sh
+moon run --target native benchmarks/run_sphere.mbtx ./sphere-bench /tmp/nlopt4m-var1-run 0 2 2 1000 "NLopt commit, license, build options, compiler and flags" 1 2 bfgs-var1
+```
+
+Each warmup uses the first seed for the selected comparisons and is excluded from
 summaries; each repeat has separate raw records and summaries so repeated
 measurements are not mistaken for independent seeds. With a single repeat,
 the measured files are stored directly in the output directory.
