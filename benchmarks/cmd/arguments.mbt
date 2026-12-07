@@ -14,6 +14,7 @@ fn validate_arguments(
     match arg {
       "--catalog"
       | "--nlopt-catalog"
+      | "--starts"
       | "--summary"
       | "--csv"
       | "--upstream-records"
@@ -57,6 +58,32 @@ fn validate_arguments(
     if options.length() != 1 {
       raise @benchmarks.BenchmarkError::InvalidInput(
         "--nlopt-catalog cannot be combined with other options",
+      )
+    }
+  }
+  if args.contains("--starts") {
+    let mut starts = 0
+    for arg in args {
+      if arg == "--starts" {
+        starts += 1
+      } else if arg.has_prefix("--") {
+        match arg {
+          "--problem"
+          | "--suite"
+          | "--catalog"
+          | "--seeds"
+          | "--dimension"
+          | "--reference-start" => ()
+          _ =>
+            raise @benchmarks.BenchmarkError::InvalidInput(
+              "--starts cannot be combined with \{arg}",
+            )
+        }
+      }
+    }
+    if starts != 1 {
+      raise @benchmarks.BenchmarkError::InvalidInput(
+        "--starts must be specified once",
       )
     }
   }

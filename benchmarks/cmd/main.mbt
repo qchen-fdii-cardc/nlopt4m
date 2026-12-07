@@ -7,6 +7,34 @@ fn select_problems(full_catalog : Bool) -> Array[@benchmarks.Problem] {
 }
 
 ///|
+fn start_record(
+  problem : @benchmarks.Problem,
+  seed : UInt64,
+  dimension : Int32,
+  reference_start : Bool,
+) -> Json raise {
+  let x = @benchmarks.benchmark_start(
+    problem,
+    seed,
+    dimension~,
+    reference_start~,
+  )
+  {
+    "problem": @json.to_json(problem.id()),
+    "seed": unsigned_number(seed),
+    "dimension": @json.to_json(x.length()),
+    "initialization": @json.to_json(
+      if reference_start {
+        "reference-chacha8"
+      } else {
+        "benchmark-splitmix64"
+      },
+    ),
+    "x": @json.to_json(x),
+  }
+}
+
+///|
 fn main raise {
   let args = @env.args()
   validate_arguments(args[:])
@@ -47,6 +75,16 @@ fn main raise {
     raise @benchmarks.BenchmarkError::InvalidInput(
       "invalid dimension or evaluation budget",
     )
+  }
+  if args.contains("--starts") {
+    for problem in problems {
+      for seed in seeds {
+        println(
+          start_record(problem, seed, dimension, reference_start).stringify(),
+        )
+      }
+    }
+    return
   }
   if csv {
     println(csv_header)

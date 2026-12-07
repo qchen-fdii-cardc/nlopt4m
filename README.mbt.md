@@ -348,6 +348,8 @@ separate from ordinary benchmark records when summarizing them in nlopt4r.
 `benchmark_start` returns the exact seeded start for local benchmark runs so
 an external reference adapter can use the same point. Population algorithms
 and `external-pattern` use separate initialization.
+Export starts as JSONL, for example:
+`moon run benchmarks/cmd --target native --release -- --starts --problem sphere --dimension 2 --seeds 0..3 --reference-start`.
 Solver failures are included in run records and cause a nonzero exit after all
 selected runs finish. This runner does not bundle native NLopt.
 

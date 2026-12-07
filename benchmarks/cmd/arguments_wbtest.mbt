@@ -41,3 +41,25 @@ test "NLopt catalog mode rejects additional options" {
     }
   }
 }
+
+///|
+test "start export accepts only relevant options" {
+  validate_arguments([
+    "benchmarks", "--starts", "--problem", "sphere", "--seeds", "0..3", "--dimension",
+    "2", "--reference-start",
+  ])
+  for
+    args in [
+      ["benchmarks", "--starts", "--summary"],
+      ["benchmarks", "--starts", "--starts"],
+      ["benchmarks", "--starts", "--noise", "gaussian"],
+      ["benchmarks", "--starts", "--nlopt-catalog"],
+    ] {
+    try validate_arguments(args[:]) catch {
+      @benchmarks.BenchmarkError::InvalidInput(_) => ()
+      error => fail("unexpected error: \{Repr(error)}")
+    } noraise {
+      _ => fail("expected incompatible options to be rejected")
+    }
+  }
+}
