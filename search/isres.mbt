@@ -58,6 +58,28 @@ fn isres_evaluate(
   tolerance : Double,
   counts : (Int32, Int32)?,
 ) -> IsresIndividual raise {
+  let (state, violation) = checked_value_constraints(
+    objective,
+    x[:],
+    tolerance,
+    counts,
+  )
+  {
+    x,
+    sigma,
+    value: state.value,
+    violation,
+    counts: (state.equalities.length(), state.inequalities.length()),
+  }
+}
+
+///|
+fn checked_value_constraints(
+  objective : (ArrayView[Double]) -> ValueConstraints raise,
+  x : ArrayView[Double],
+  tolerance : Double,
+  counts : (Int32, Int32)?,
+) -> (ValueConstraints, Double) raise {
   let state = objective(x[:])
   if !state.value.is_finite() ||
     state.equalities.any(v => !v.is_finite()) ||
@@ -92,24 +114,40 @@ fn isres_evaluate(
   if !violation.is_finite() {
     raise OptimizeError::NumericalFailure("constraint violation overflow")
   }
-  {
-    x,
-    sigma,
-    value: state.value,
+  (
+    {
+      value: state.value,
+      equalities: state.equalities.copy(),
+      inequalities: state.inequalities.copy(),
+    },
     violation,
-    counts: (state.equalities.length(), state.inequalities.length()),
-  }
+  )
 }
 
 ///|
 fn isres_better(candidate : IsresIndividual, best : IsresIndividual) -> Bool {
-  if candidate.violation == 0.0 {
-    best.violation > 0.0 || candidate.value < best.value
+  constrained_value_better(
+    candidate.value,
+    candidate.violation,
+    best.value,
+    best.violation,
+  )
+}
+
+///|
+fn constrained_value_better(
+  value : Double,
+  violation : Double,
+  best_value : Double,
+  best_violation : Double,
+) -> Bool {
+  if violation == 0.0 {
+    best_violation > 0.0 || value < best_value
   } else {
-    best.violation > 0.0 &&
+    best_violation > 0.0 &&
     (
-      candidate.violation < best.violation ||
-      (candidate.violation == best.violation && candidate.value < best.value)
+      violation < best_violation ||
+      (violation == best_violation && value < best_value)
     )
   }
 }

@@ -16,7 +16,7 @@ native-only.
 | Family | Implemented methods |
 | --- | --- |
 | Unbounded local | Steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden, Newton-CG, dense and matrix-free trust regions |
-| Bounded | Projected gradient; value-only pattern search, Nelder-Mead and Subplex-style subspace search |
+| Bounded | Projected gradient; value-only pattern search, Nelder-Mead and Subplex-style subspace search; COBYLA-style linear-model constrained search |
 | Global search | Seeded differential evolution, particle swarm, CRS2-LM- and ESCH-style searches, constrained ISRES-style search and random/Halton MLSL with Nelder-Mead or projected gradient; scaled and unscaled DIRECT-style searches with deterministic or randomized local bias |
 | Least squares | Levenberg-Marquardt with QR-based steps |
 | Constrained | Convex quadratic programming, augmented Lagrangian, equality-constrained Newton/SQP, and SQP with feasibility restoration |
@@ -105,7 +105,7 @@ are missing from nlopt4m.
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
 | `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
 | `LN_PRAXIS` | Missing | Implement principal-axis search. |
-| `LN_COBYLA` | Missing | Implement derivative-free constrained optimization, including equality, inequality, and bound handling. |
+| `LN_COBYLA` | Related: `search.cobyla` | Compare the interpolation simplex, trust-region subproblem, constraint restoration and stopping against the pinned reference. |
 | `LN_NEWUOA`, `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Missing | Implement the distinct quadratic-model methods and their unconstrained/bounded variants. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
@@ -187,6 +187,14 @@ coordinate replacement and elitist parent selection. It uses independent
 per-coordinate mutation and a truncated Cauchy distribution centered in the
 box, rather than NLopt's exact sampling and fixed mutation count. The pinned
 reference probe checks only the initial point and one-evaluation limit.
+`search.cobyla` constructs coordinate-simplex linear models of the objective
+and constraints, then solves a regularized elastic subproblem within normalized
+box-shaped trust bounds. It accepts both equality and inequality constraints,
+normalizes model constraint rows, and returns the best feasible evaluated
+point, or the least-violating point if none is feasible. It rebuilds its
+simplex each iteration and uses a quadratic subproblem, not NLopt's COBYLA
+implementation; it is not verified equivalent. The pinned probe checks the
+initial point, both constraint callback types and a one-evaluation limit.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

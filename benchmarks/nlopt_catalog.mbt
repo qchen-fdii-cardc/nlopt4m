@@ -336,7 +336,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     EqualitiesAndInequalities,
     false,
     Standard,
-    None,
+    Some("search.cobyla"),
   )
   add_nlopt_family(
     algorithms,

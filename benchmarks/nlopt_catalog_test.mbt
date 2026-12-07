@@ -88,6 +88,8 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       "NLOPT_LN_COBYLA" => {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.derivative is ValueOnly)
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.cobyla"))
       }
       "NLOPT_GN_ISRES" => {
         assert_true(algorithm.alignment is Related)
