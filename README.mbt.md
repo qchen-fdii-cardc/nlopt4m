@@ -96,7 +96,7 @@ all `*-style` searches are independent variants.
 | `stogo`, `stogo_rand` | [Madsen and Zertchaninov](#ref-stogo), [Zertchaninov and Madsen](#ref-stogo-report) | Uses the paper's box candidate/deferred sets, clustered stationary points, center/axis sampling and BFGS dogleg searches. Random starts supplement rather than replace deterministic starts. Projected domain bounds, numerical safeguards, maximum local iterations and stopping differ from NLopt. Lower bounds are estimates, not certificates. |
 | `pattern_search` | [Kolda et al.](#ref-direct-search) | Coordinate polling on a finite box; this is not a claim to implement all generalized pattern-search methods in the survey. |
 | `nelder_mead` | [Nelder and Mead](#ref-nelder-mead) | Simplex operations are projected onto finite bounds, unlike the original unconstrained method; projection can collapse a simplex. |
-| `subplex` | [Nelder and Mead](#ref-nelder-mead), [NLopt's description of Rowan's Subplex thesis](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#sbplx-based-on-subplex) | Applies bounded Nelder-Mead to adaptively grouped subspaces. This is a related independent variant; a direct URL for Rowan's thesis has not been verified here. |
+| `subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | The Netlib README identifies Subplex as subspace-searching simplex optimization; nlopt4m uses bounded Nelder-Mead and adaptively grouped subspaces, but changes the partition, step update and stopping. Rowan's full thesis was not accessible for a formula-by-formula comparison. |
 | `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
 | `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
 | `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
@@ -144,6 +144,7 @@ full chapter comparison against this independent method remains outstanding.
 - <a id="ref-stogo-report"></a>S. Zertchaninov and K. Madsen, “A C++ Programme for Global Optimization,” IMM-REP-1998-04, Technical University of Denmark, 1998. [PDF in pinned NLopt source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/stogo/techreport.pdf).
 - <a id="ref-direct-search"></a>T. G. Kolda, R. M. Lewis and V. Torczon, “Optimization by Direct Search: New Perspectives on Some Classical and Modern Methods,” 2003. [DOI](https://doi.org/10.1137/S003614450242889).
 - <a id="ref-nelder-mead"></a>J. A. Nelder and R. Mead, “A Simplex Method for Function Minimization,” 1965. [DOI](https://doi.org/10.1093/comjnl/7.4.308).
+- <a id="ref-subplex"></a>T. H. Rowan, *Functional Stability Analysis of Numerical Algorithms*, Ph.D. thesis, University of Texas at Austin, 1990. [OpenAlex bibliographic record](https://openalex.org/W56921542); [Netlib Subplex README](https://netlib.org/opt/subplex.tgz) identifies it as the Subplex reference.
 - <a id="ref-newuoa"></a>M. J. D. Powell, “The NEWUOA software for unconstrained optimization without derivatives,” 2006. [DOI](https://doi.org/10.1007/0-387-30065-1_16).
 - <a id="ref-cobyla"></a>M. J. D. Powell, “A Direct Search Optimization Method That Models the Objective and Constraint Functions by Linear Interpolation,” 1994. [DOI](https://doi.org/10.1007/978-94-015-8330-5_4).
 - <a id="ref-de"></a>R. Storn and K. Price, “Differential Evolution – A Simple and Efficient Heuristic for global Optimization over Continuous Spaces,” 1997. [DOI](https://doi.org/10.1023/A:1008202821328).
@@ -172,6 +173,10 @@ and follows the [algorithm reference](https://nlopt.readthedocs.io/en/latest/NLo
 Prefixes below omit `NLOPT_`. **Related** means an independent method in the
 same broad family; it does not mean NLopt compatibility. All other entries
 are missing from nlopt4m.
+
+Every listed identifier currently has a Related entry, but no entry is
+certified equivalent to NLopt. In particular, related-family coverage does
+not complete the original-algorithm implementation or parity work.
 
 | NLopt identifiers | nlopt4m today | Work required |
 | --- | --- | --- |
