@@ -19,6 +19,7 @@ priv struct NloptDirectRun {
   axes : Array[Int32]
   rectangles : Array[NloptDirectRectangle]
   locally_biased : Bool
+  scaled : Bool
   max_evaluations : Int32
   target_value : Double?
   mut best : Array[Double]
@@ -57,7 +58,11 @@ fn NloptDirectRun::evaluate(
 ) -> Double raise {
   let point = self.lower.copy()
   for i, axis in self.axes {
-    point[axis] += center[i] * self.widths[axis]
+    point[axis] = if self.scaled {
+      self.lower[axis] + center[i] * self.widths[axis]
+    } else {
+      center[i]
+    }
   }
   let value = value_only(self.objective, point[:])
   if self.evaluations == 0 || value < self.best_value {
@@ -287,7 +292,7 @@ pub fn nlopt_gn_direct(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, false, magic_epsilon, max_iterations, max_evaluations,
+    objective, lower, upper, false, true, magic_epsilon, max_iterations, max_evaluations,
     target_value,
   )
 }
@@ -318,7 +323,73 @@ pub fn nlopt_gn_direct_l(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, true, magic_epsilon, max_iterations, max_evaluations,
+    objective, lower, upper, true, true, magic_epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// NLopt-derived unscaled `NLOPT_GN_DIRECT_NOSCAL`. In NLopt 2.11.0, the
+/// unscaled variants all dispatch to the locally biased DIRECT-L rules.
+/// Rectangle sizes and subdivision use physical coordinate widths.
+/// Stopping limitations and initial evaluation behavior match `nlopt_gn_direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.nlopt_gn_direct_noscal(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn nlopt_gn_direct_noscal(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  magic_epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  nlopt_direct_impl(
+    objective, lower, upper, true, false, magic_epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// NLopt-derived unscaled `NLOPT_GN_DIRECT_L_NOSCAL` and
+/// `NLOPT_GN_DIRECT_L_RAND_NOSCAL`. NLopt 2.11.0 dispatches both to the same
+/// deterministic local-bias rules, without consuming random numbers.
+/// Rectangle sizes and subdivision use physical coordinate widths.
+/// Stopping limitations and initial evaluation behavior match `nlopt_gn_direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.nlopt_gn_direct_l_noscal(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+#alias(nlopt_gn_direct_l_rand_noscal)
+pub fn nlopt_gn_direct_l_noscal(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  magic_epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  nlopt_direct_impl(
+    objective, lower, upper, true, false, magic_epsilon, max_iterations, max_evaluations,
     target_value,
   )
 }
@@ -329,6 +400,7 @@ fn nlopt_direct_impl(
   lower : ArrayView[Double],
   upper : ArrayView[Double],
   locally_biased : Bool,
+  scaled : Bool,
   magic_epsilon : Double,
   max_iterations : Int32,
   max_evaluations : Int32,
@@ -338,9 +410,23 @@ fn nlopt_direct_impl(
   if !magic_epsilon.is_finite() || magic_epsilon < 0.0 {
     raise OptimizeError::InvalidInput("invalid DIRECT magic epsilon")
   }
-  let (lo, _, widths) = validate_box(lower, lower, upper)
+  let (lo, hi, widths) = validate_box(lower, lower, upper)
   let axes = [ for i in 0..<widths.length() if widths[i] > 0.0 => i ]
-  let center = Array::make(axes.length(), 0.5)
+  let center = axes.map(axis => {
+    if scaled {
+      0.5
+    } else {
+      0.5 * (lo[axis] + hi[axis])
+    }
+  })
+  if center.any(value => !value.is_finite()) {
+    raise OptimizeError::NumericalFailure("DIRECT center overflow")
+  }
+  let initial_widths = axes.map(axis => if scaled { 1.0 } else { widths[axis] })
+  let diameter = nlopt_direct_diameter(initial_widths[:], locally_biased)
+  if !diameter.is_finite() {
+    raise OptimizeError::NumericalFailure("DIRECT diameter overflow")
+  }
   let run : NloptDirectRun = {
     objective,
     lower: lo,
@@ -348,6 +434,7 @@ fn nlopt_direct_impl(
     axes,
     rectangles: [],
     locally_biased,
+    scaled,
     max_evaluations,
     target_value,
     best: lo.copy(),
@@ -363,12 +450,9 @@ fn nlopt_direct_impl(
   } else if !axes.is_empty() {
     let rectangle : NloptDirectRectangle = {
       center,
-      width: Array::make(axes.length(), 1.0),
+      width: initial_widths,
       value: first,
-      diameter: nlopt_direct_diameter(
-        Array::make(axes.length(), 1.0),
-        locally_biased,
-      ),
+      diameter,
       age: run.age,
     }
     run.age += 1

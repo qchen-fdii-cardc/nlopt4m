@@ -123,7 +123,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.direct_noscal"),
+    Some("search.nlopt_gn_direct_noscal"),
   )
   add_nlopt_family(
     algorithms,
@@ -143,7 +143,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.direct_l_noscal"),
+    Some("search.nlopt_gn_direct_l_noscal"),
   )
   add_nlopt_family(
     algorithms,
@@ -163,7 +163,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.direct_l_rand_noscal"),
+    Some("search.nlopt_gn_direct_l_rand_noscal"),
   )
   add_nlopt_family(
     algorithms,

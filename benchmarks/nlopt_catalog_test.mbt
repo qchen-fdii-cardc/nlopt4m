@@ -32,7 +32,9 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_GN_DIRECT_NOSCAL" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.direct_noscal"))
+        assert_true(
+          algorithm.related_solver is Some("search.nlopt_gn_direct_noscal"),
+        )
       }
       "NLOPT_GN_DIRECT_L" => {
         assert_true(algorithm.alignment is Related)
@@ -42,7 +44,9 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_GN_DIRECT_L_NOSCAL" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.direct_l_noscal"))
+        assert_true(
+          algorithm.related_solver is Some("search.nlopt_gn_direct_l_noscal"),
+        )
       }
       "NLOPT_GN_DIRECT_L_RAND" => {
         assert_true(algorithm.alignment is Related)
@@ -51,7 +55,8 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       "NLOPT_GN_DIRECT_L_RAND_NOSCAL" => {
         assert_true(algorithm.alignment is Related)
         assert_true(
-          algorithm.related_solver is Some("search.direct_l_rand_noscal"),
+          algorithm.related_solver
+          is Some("search.nlopt_gn_direct_l_rand_noscal"),
         )
       }
       "NLOPT_GN_CRS2_LM" => {

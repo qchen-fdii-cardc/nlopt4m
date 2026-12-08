@@ -303,6 +303,65 @@ static void check_nlopt_direct_l_trace(int plateau)
     nlopt_destroy(opt);
 }
 
+static const double direct_noscal_trace[][2] = {
+    {0, 0}, {-6, 0}, {6, 0}, {-2, 0}, {2, 0},
+    {1.3333333333333335, 0}, {2.6666666666666665, 0},
+    {2, -0.66666666666666663}, {2, 0.66666666666666663}, {4, 0}, {8, 0},
+    {1.3333333333333335, 0.66666666666666663},
+    {2.6666666666666665, 0.66666666666666663}, {-8, 0}, {-4, 0},
+    {1.1111111111111112, 0.66666666666666663},
+    {1.5555555555555558, 0.66666666666666663},
+    {1.3333333333333335, 0.44444444444444442},
+    {1.3333333333333335, 0.88888888888888884},
+    {-0.66666666666666663, 0}, {0.66666666666666663, 0},
+    {0, -0.66666666666666663}, {0, 0.66666666666666663},
+    {1.1111111111111112, 0.44444444444444442},
+    {1.1111111111111112, 0.88888888888888884},
+    {-0.66666666666666663, 0.66666666666666663},
+    {0.66666666666666663, 0.66666666666666663},
+    {1.0370370370370372, 0.66666666666666663},
+    {1.1851851851851851, 0.66666666666666663},
+    {1.1111111111111112, 0.59259259259259256},
+    {1.1111111111111112, 0.7407407407407407},
+    {1.5555555555555558, 0.44444444444444442},
+    {1.5555555555555558, 0.88888888888888884},
+    {1.3333333333333335, -0.66666666666666663},
+    {2.6666666666666665, -0.66666666666666663},
+    {1.1851851851851851, 0.59259259259259256},
+    {1.1851851851851851, 0.7407407407407407},
+    {0.44444444444444442, 0.66666666666666663},
+    {0.88888888888888884, 0.66666666666666663},
+    {0.66666666666666663, 0.44444444444444442}
+};
+
+static double trace_nlopt_direct_noscal(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    for (unsigned i = 0; i < n; ++i)
+        assert(fabs(x[i] - direct_noscal_trace[*calls][i]) < 1e-12);
+    ++*calls;
+    return (x[0] - 1.2) * (x[0] - 1.2) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_nlopt_direct_noscal_trace(nlopt_algorithm algorithm)
+{
+    const double lower[] = { -9.0, -1.0 }, upper[] = { 9.0, 1.0 };
+    double x[] = { 0.0, 0.0 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_nlopt_direct_noscal, &calls) > 0);
+    assert(nlopt_set_maxeval(opt, 40) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 40);
+    assert(fabs(value - 0.0035528120713305888) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1102,6 +1161,9 @@ int main(void)
     check_nlopt_direct_epsilon();
     check_nlopt_direct_l_trace(0);
     check_nlopt_direct_l_trace(1);
+    check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_NOSCAL);
+    check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_L_NOSCAL);
+    check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_L_RAND_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
