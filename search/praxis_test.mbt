@@ -26,6 +26,38 @@ test "principal-axis search minimizes a rotated quadratic" {
 }
 
 ///|
+test "principal-axis search improves a curved Rosenbrock valley" {
+  let result = @nlopt4m.praxis(
+    x => {
+      let a = 1.0 - x[0]
+      let b = x[1] - x[0] * x[0]
+      a * a + 100.0 * b * b
+    },
+    [-1.2, 1.0],
+    target_value=1.0e-4,
+    max_evaluations=10000,
+  )
+  assert_true(result.termination is TargetReached)
+  assert_true(result.value <= 1.0e-4)
+}
+
+///|
+test "principal-axis search resolves an ill-conditioned rotated valley" {
+  let result = @nlopt4m.praxis(
+    x => {
+      let a = x[0] + x[1] - 1.0
+      let b = x[0] - x[1] - 2.0
+      a * a + 10000.0 * b * b
+    },
+    [0.0, 0.0],
+    target_value=1.0e-5,
+    max_evaluations=20000,
+  )
+  assert_true(result.termination is TargetReached)
+  assert_true(result.value <= 1.0e-5)
+}
+
+///|
 test "bounded principal-axis search respects active bounds and fixed axes" {
   let result = @nlopt4m.praxis_bounded(
     x => {

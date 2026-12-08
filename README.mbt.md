@@ -126,6 +126,8 @@ StoGO in nlopt4m and both fixed-version NLopt variants reach the same
 Rosenbrock target in smoke tests; these tests are not a benchmark.
 Both nlopt4m principal-axis variants and fixed-version NLopt PRAXIS reach
 the same rotated-quadratic target in bounded and unbounded smoke tests.
+The unbounded nlopt4m variant and fixed NLopt PRAXIS also reach a
+Rosenbrock target; nlopt4m has a separate ill-conditioned quadratic test.
 The author's book page describes the principal-axis modification, but a
 full chapter comparison against this independent method remains outstanding.
 

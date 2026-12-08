@@ -357,6 +357,7 @@ static void check_praxis_rotated_quadratic(int bounded)
     int calls = 0;
     nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
     assert(opt != NULL);
+    nlopt_srand(42);
     if (bounded) {
         assert(nlopt_set_lower_bounds(opt, lower) > 0);
         assert(nlopt_set_upper_bounds(opt, upper) > 0);
@@ -366,6 +367,33 @@ static void check_praxis_rotated_quadratic(int bounded)
     assert(nlopt_set_maxeval(opt, 5000) > 0);
     assert(nlopt_optimize(opt, x, &value) > 0);
     assert(value <= 1e-6 && calls > 0);
+    nlopt_destroy(opt);
+}
+
+static double praxis_rosenbrock(unsigned n, const double *x, double *gradient,
+                                void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    const double a = 1.0 - x[0];
+    const double b = x[1] - x[0] * x[0];
+    return a * a + 100.0 * b * b;
+}
+
+static void check_praxis_rosenbrock(void)
+{
+    double x[] = { -1.2, 1.0 };
+    double value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
+    assert(opt != NULL);
+    nlopt_srand(42);
+    assert(nlopt_set_min_objective(opt, praxis_rosenbrock, &calls) > 0);
+    assert(nlopt_set_stopval(opt, 1e-4) > 0);
+    assert(nlopt_set_maxeval(opt, 10000) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(value <= 1e-4 && calls > 0);
     nlopt_destroy(opt);
 }
 
@@ -502,6 +530,7 @@ int main(void)
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
     check_praxis_rotated_quadratic(0);
     check_praxis_rotated_quadratic(1);
+    check_praxis_rosenbrock();
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);
