@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_bobyqa"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Double, Int32) -> InterpolationUpdate raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+pub(all) struct InterpolationUpdate {
+  bmat : Array[Array[Double]]
+  zmat : Array[Array[Double]]
+  vlag : Array[Double]
+}
+
+// Type aliases
+
+// Traits
