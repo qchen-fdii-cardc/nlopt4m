@@ -67,6 +67,62 @@ test "BOBYQA quadratic model updates match nonlinear pinned C iterations" {
   ])
   assert_eq(original.interpolation.points[0][0], 0.0)
   assert_eq(original.implicit_hessian[0], 0.0)
+  let unchanged = @nlopt_bobyqa.least_norm_update(
+    first.model,
+    [-2.0, -2.0],
+    [2.0, 2.0],
+    0,
+  )
+  assert_false(unchanged.replaced)
+  assert_eq(unchanged.rejected_count, 0)
+  assert_true(
+    (unchanged.gradient_norm_squared - 0.0061534895181817742).abs() < 1.0e-12,
+  )
+  assert_true(
+    (unchanged.interpolant_norm_squared - 0.006153489518182587).abs() < 1.0e-12,
+  )
+  let poor_model : @nlopt_bobyqa.QuadraticModel = {
+    ..first.model,
+    gradient: [10.0, 10.0],
+  }
+  let replacement = @nlopt_bobyqa.least_norm_update(
+    poor_model,
+    [-2.0, -2.0],
+    [2.0, 2.0],
+    2,
+  )
+  assert_true(replacement.replaced)
+  assert_eq(replacement.rejected_count, 0)
+  check_model_update_values(replacement.model.gradient, [
+    -0.066541602114398302, 0.041541602114406828,
+  ])
+  check_model_update_values(replacement.model.hessian, [0.0, 0.0, 0.0])
+  check_model_update_values(replacement.model.implicit_hessian, [
+    425.95448114455797, 16.464451750863333, 23.179816413415072, -3.7065186400843628,
+    1.04721354351225, -462.93944421226428,
+  ])
+  let first_rejection = @nlopt_bobyqa.least_norm_update(
+    poor_model,
+    [-2.0, -2.0],
+    [2.0, 2.0],
+    0,
+  )
+  assert_false(first_rejection.replaced)
+  assert_eq(first_rejection.rejected_count, 1)
+  let bound_model : @nlopt_bobyqa.QuadraticModel = {
+    ..first.model,
+    gradient: [10.0, -10.0],
+  }
+  let projected = @nlopt_bobyqa.least_norm_update(
+    bound_model,
+    [-0.5, -2.0],
+    [2.0, 0.5],
+    2,
+  )
+  assert_eq(projected.gradient_norm_squared, 0.0)
+  assert_true(projected.interpolant_norm_squared > 0.0)
+  assert_eq(projected.rejected_count, 0)
+  assert_false(projected.replaced)
   let second_trial = [-0.46770907998304317, 0.53817455283901172]
   let second_step = [
     second_trial[0] - first.model.interpolation.point[0],

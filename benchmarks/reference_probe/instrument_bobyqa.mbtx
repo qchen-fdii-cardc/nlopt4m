@@ -59,11 +59,37 @@ async fn main {
     #|                             &fval[1], &gopt[1], &hq[1], &pq[1],
     #|                             &bmat[bmat_offset], &zmat[zmat_offset]);
     #|/*     Calculate the parameters of the least Frobenius norm interpolant to */
+  let least_marker = "	++itest;"
+  guard source.find(least_marker) is Some(_) else {
+    fail("missing BOBYQA least-norm test")
+  }
+  let least_inserted =
+    #|        bobyqa_probe_least_before(*n, *npt, itest, gqsq, gisq,
+    #|                                   &gopt[1], &vlag[*npt + 1], &w[*npt + 1]);
+    #|	++itest;
+  let force_marker = "	gqsq = zero;"
+  guard source.find(force_marker) is Some(_) else {
+    fail("missing BOBYQA projected-gradient calculation")
+  }
+  let force_inserted =
+    #|        bobyqa_probe_force_gradient(*n, &gopt[1], &itest);
+    #|	gqsq = zero;
+  let least_after_marker = "/*     If a trust region step has provided a sufficient decrease in F, then */"
+  guard source.find(least_after_marker) is Some(_) else {
+    fail("missing BOBYQA least-norm test completion")
+  }
+  let least_after_inserted =
+    #|    if (ntrits > 0) bobyqa_probe_least_after(*n, *npt, itest, &gopt[1],
+    #|                                              &hq[1], &pq[1]);
+    #|/*     If a trust region step has provided a sufficient decrease in F, then */
   let instrumented = source
     .replace(old=marker, new=inserted)
     .replace(old=replacement_marker, new=replacement_inserted)
     .replace(old=improved_marker, new=improved_inserted)
     .replace(old=update_marker, new=update_inserted)
     .replace(old=after_marker, new=after_inserted)
+    .replace(old=least_marker, new=least_inserted)
+    .replace(old=force_marker, new=force_inserted)
+    .replace(old=least_after_marker, new=least_after_inserted)
   @fs.write_text(args[2], instrumented, create_mode=CreateNew)
 }

@@ -16,6 +16,10 @@ static void bobyqa_probe_model_before(int, int, int, int, double *, double *,
                                       double, double, double);
 static void bobyqa_probe_model_after(int, int, int, double *, double *, double *,
                                      double *, double *, double *, double *, double *);
+static void bobyqa_probe_least_before(int, int, int, double, double,
+                                      double *, double *, double *);
+static void bobyqa_probe_least_after(int, int, int, double *, double *, double *);
+static void bobyqa_probe_force_gradient(int, double *, int *);
 #include "bobyqa-instrumented.c"
 
 static int samples;
@@ -23,6 +27,66 @@ static int selections;
 static int improvements;
 static int model_samples;
 static int nonlinear;
+static int least_samples;
+static int forced;
+
+static void bobyqa_probe_force_gradient(int n, double *gradient, int *counter)
+{
+    if (!forced || least_samples != 0) return;
+    assert(n == 2);
+    gradient[0] = 10;
+    gradient[1] = 10;
+    *counter = 2;
+}
+
+static void check_values(const char *, const double *, const double *, int);
+
+static void bobyqa_probe_least_before(int n, int npt, int previous,
+                                      double gqsq, double gisq, double *gradient,
+                                      double *least_gradient, double *coefficients)
+{
+    static const double expected_gradient[] = {-0.066541602114397747, 0.041541602114397946};
+    static const double expected_least[] = {-0.066541602114398302, 0.041541602114406828};
+    static const double expected_coefficients[] = {
+        425.95448114455797, 16.464451750863333, 23.179816413415072,
+        -3.7065186400843628, 1.04721354351225, -462.93944421226428,
+    };
+    if (!nonlinear || least_samples != 0) return;
+    assert(n == 2 && npt == 6 && previous == (forced ? 2 : 0));
+    assert(fabs(gqsq - (forced ? 200 : 0.0061534895181817742)) < 1e-12);
+    assert(fabs(gisq - 0.006153489518182587) < 1e-12);
+    if (!forced) check_values("gradient least before", gradient, expected_gradient, 2);
+    check_values("least gradient", least_gradient, expected_least, 2);
+    check_values("least coefficients", coefficients, expected_coefficients, 6);
+}
+
+static void bobyqa_probe_least_after(int n, int npt, int count,
+                                     double *gradient, double *hessian, double *implicit)
+{
+    static const double expected_gradient[] = {-0.066541602114397747, 0.041541602114397946};
+    static const double expected_hessian[] = {2.15, 1, 4};
+    static const double expected_implicit[] = {
+        48.345374286407193, 2.2250841334702263, 2.5673247710833236,
+        -0.25951740000643386, -0.13991993344915044, -52.738345857505159,
+    };
+    if (!nonlinear || least_samples++ != 0) return;
+    assert(n == 2 && npt == 6 && count == 0);
+    if (forced) {
+        const double least_gradient[] = {-0.066541602114398302, 0.041541602114406828};
+        const double zero_hessian[] = {0, 0, 0};
+        const double least_coefficients[] = {
+            425.95448114455797, 16.464451750863333, 23.179816413415072,
+            -3.7065186400843628, 1.04721354351225, -462.93944421226428,
+        };
+        check_values("replaced gradient", gradient, least_gradient, 2);
+        check_values("replaced hessian", hessian, zero_hessian, 3);
+        check_values("replaced implicit", implicit, least_coefficients, 6);
+    } else {
+        check_values("gradient least after", gradient, expected_gradient, 2);
+        check_values("hessian least after", hessian, expected_hessian, 3);
+        check_values("implicit least after", implicit, expected_implicit, 6);
+    }
+}
 
 static void check_values(const char *name, const double *array,
                          const double *expected, int count)
@@ -234,6 +298,10 @@ int main(void)
     nonlinear = 1; model_samples = 0; evaluations = 0;
     x[0] = 0; x[1] = 0;
     result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value, objective, NULL);
-    assert(result > 0 && model_samples >= 2);
+    assert(result > 0 && model_samples >= 2 && least_samples >= 1);
+    forced = 1; least_samples = 0; model_samples = 0; evaluations = 0;
+    stop.maxeval = 7; x[0] = 0; x[1] = 0;
+    result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value, objective, NULL);
+    assert(result > 0 && least_samples >= 1);
     return 0;
 }

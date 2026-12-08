@@ -15,6 +15,8 @@ pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], 
 
 pub fn lagrange_values(LagrangeModel, ArrayView[Double]) -> LagrangeValues raise @common.OptimizeError
 
+pub fn least_norm_update(QuadraticModel, ArrayView[Double], ArrayView[Double], Int32) -> LeastNormUpdate raise @common.OptimizeError
+
 pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], Double, Int32, (ArrayView[Double]) -> Double raise, max_evaluations~ : Int32, stop_value? : Double) -> PreliminaryModel raise
 
 pub fn replacement_candidate(LagrangeModel, LagrangeValues, ArrayView[Double], Double, exclude_best~ : Bool) -> ReplacementCandidate raise @common.OptimizeError
@@ -72,6 +74,14 @@ pub(all) struct LagrangeValues {
   point_products : Array[Double]
   beta : Double
   squared_length : Double
+}
+
+pub(all) struct LeastNormUpdate {
+  model : QuadraticModel
+  rejected_count : Int32
+  gradient_norm_squared : Double
+  interpolant_norm_squared : Double
+  replaced : Bool
 }
 
 pub(all) struct PreliminaryModel {
