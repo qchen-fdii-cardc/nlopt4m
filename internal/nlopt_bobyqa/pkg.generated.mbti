@@ -23,6 +23,8 @@ pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], Ar
 
 pub fn trust_region_step(TrustRegionModel) -> TrustRegionStep raise @common.OptimizeError
 
+pub fn update_quadratic_model(QuadraticModel, LagrangeValues, ArrayView[Double], ArrayView[Double], Double, Int32, Double) -> QuadraticUpdate raise @common.OptimizeError
+
 // Errors
 
 // Types and methods
@@ -91,6 +93,20 @@ pub(all) enum PreliminaryStop {
   Initialized
   StopValue
   EvaluationLimit
+}
+
+pub(all) struct QuadraticModel {
+  interpolation : LagrangeModel
+  values : Array[Double]
+  gradient : Array[Double]
+  hessian : Array[Double]
+  implicit_hessian : Array[Double]
+}
+
+pub(all) struct QuadraticUpdate {
+  model : QuadraticModel
+  prediction : Double
+  prediction_error : Double
 }
 
 pub(all) struct ReplacementCandidate {

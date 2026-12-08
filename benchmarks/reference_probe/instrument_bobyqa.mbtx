@@ -40,9 +40,30 @@ async fn main {
     #|                                   knew > 0 ? denom : 0.0, scaden, biglsq,
     #|                                   delta, &xnew[1], &vlag[1]);
     #|	    if (scaden <= half * biglsq) {
+  let update_marker = "    update_(n, npt, &bmat[bmat_offset], &zmat[zmat_offset], ndim, &vlag[1], &"
+  guard source.find(update_marker) is Some(_) else {
+    fail("missing BOBYQA quadratic-model update")
+  }
+  let update_inserted =
+    #|    bobyqa_probe_model_before(*n, *npt, kopt, knew, &xpt[xpt_offset], &xopt[1],
+    #|                              &fval[1], &gopt[1], &hq[1], &pq[1], &xnew[1],
+    #|                              &d__[1], &bmat[bmat_offset], &zmat[zmat_offset],
+    #|                              &vlag[1], &w[*npt + 1], beta, denom, f, vquad, diff);
+    #|    update_(n, npt, &bmat[bmat_offset], &zmat[zmat_offset], ndim, &vlag[1], &
+  let after_marker = "/*     Calculate the parameters of the least Frobenius norm interpolant to */"
+  guard source.find(after_marker) is Some(_) else {
+    fail("missing BOBYQA quadratic-model update completion")
+  }
+  let after_inserted =
+    #|    bobyqa_probe_model_after(*n, *npt, kopt, &xpt[xpt_offset], &xopt[1],
+    #|                             &fval[1], &gopt[1], &hq[1], &pq[1],
+    #|                             &bmat[bmat_offset], &zmat[zmat_offset]);
+    #|/*     Calculate the parameters of the least Frobenius norm interpolant to */
   let instrumented = source
     .replace(old=marker, new=inserted)
     .replace(old=replacement_marker, new=replacement_inserted)
     .replace(old=improved_marker, new=improved_inserted)
+    .replace(old=update_marker, new=update_inserted)
+    .replace(old=after_marker, new=after_inserted)
   @fs.write_text(args[2], instrumented, create_mode=CreateNew)
 }

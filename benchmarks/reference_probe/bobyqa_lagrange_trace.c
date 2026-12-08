@@ -9,11 +9,134 @@ static void bobyqa_probe_replacement(int, int, int, int, double, double,
                                      double, double, double, double *, double *);
 static void bobyqa_probe_improved(int, int, int, int, double, double,
                                   double, double, double, double *, double *);
+static void bobyqa_probe_model_before(int, int, int, int, double *, double *,
+                                      double *, double *, double *, double *,
+                                      double *, double *, double *, double *,
+                                      double *, double *, double, double,
+                                      double, double, double);
+static void bobyqa_probe_model_after(int, int, int, double *, double *, double *,
+                                     double *, double *, double *, double *, double *);
 #include "bobyqa-instrumented.c"
 
 static int samples;
 static int selections;
 static int improvements;
+static int model_samples;
+static int nonlinear;
+
+static void check_values(const char *name, const double *array,
+                         const double *expected, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (!isfinite(array[i]) || fabs(array[i] - expected[i]) > 1e-9) {
+            fprintf(stderr, "%s[%d]: %.17g != %.17g\n", name, i, array[i], expected[i]);
+            assert(0);
+        }
+    }
+}
+
+static void bobyqa_probe_model_before(int n, int npt, int best, int replacement,
+                                      double *points, double *point, double *values,
+                                      double *gradient, double *hessian, double *implicit,
+                                      double *trial, double *step, double *bmat,
+                                      double *zmat, double *weights, double *products,
+                                      double beta, double denominator, double value,
+                                      double prediction, double difference)
+{
+    static const double expected_trial[2][2] = {
+        {-0.51973684210526283, 0.51743421052631555},
+        {-0.46770907998304317, 0.53817455283901172},
+    };
+    static const double expected_gradient[2][2] = {
+        {0.024999999999999578, -0.049999999999999378},
+        {-0.066541602114397747, 0.041541602114397946},
+    };
+    static const double expected_implicit[2][6] = {
+        {0, 0, 0, 0, 0, 0},
+        {48.345374286407193, 2.2250841334702263, 2.5673247710833236,
+         -0.25951740000643386, -0.13991993344915044, -52.738345857505159},
+    };
+    static const double expected_den[] = {0.0057365019672651011, 0.0014015529328559862};
+    static const double expected_value[] = {-0.14346589910569688, -0.13986817433067694};
+    static const double expected_prediction[] = {-0.0006825657894736646, 0.0053887263216313794};
+    static const double expected_diff[] = {0.0034666666837767802, 0.00099309934769166962};
+    (void)bmat; (void)zmat; (void)weights; (void)products; (void)beta;
+    if (!nonlinear) {
+        if (model_samples != 0) return;
+        assert(n == 2 && npt == 6 && best == 6 && replacement == 1);
+        assert(fabs(value + 0.19571428571428573) < 1e-12);
+        assert(fabs(prediction + 0.0057142857142856978) < 1e-12);
+        assert(fabs(gradient[0] - 0.1) < 1e-12);
+        assert(fabs(gradient[1] + 0.1) < 1e-12);
+        return;
+    }
+    if (model_samples >= 2) return;
+    int i = model_samples;
+    assert(n == 2 && npt == 6 && best == 6 && replacement == (i == 0 ? 1 : 4));
+    check_values("trial", trial, expected_trial[i], 2);
+    check_values("gradient before", gradient, expected_gradient[i], 2);
+    check_values("implicit before", implicit, expected_implicit[i], 6);
+    assert(point[0] == -0.5 && point[1] == 0.5);
+    assert(points[best-1] == point[0] && points[npt+best-1] == point[1]);
+    assert(fabs(step[0] - (trial[0] - point[0])) < 1e-14);
+    assert(fabs(step[1] - (trial[1] - point[1])) < 1e-14);
+    assert(fabs(values[best-1] + 0.14625) < 1e-12);
+    assert(fabs(hessian[0] - 2.15) < 1e-12);
+    assert(fabs(denominator - expected_den[i]) < 1e-12);
+    assert(fabs(value - expected_value[i]) < 1e-12);
+    assert(fabs(prediction - expected_prediction[i]) < 1e-12);
+    assert(fabs(difference - expected_diff[i]) < 1e-12);
+}
+
+static void bobyqa_probe_model_after(int n, int npt, int best, double *points,
+                                     double *point, double *values, double *gradient,
+                                     double *hessian, double *implicit, double *bmat,
+                                     double *zmat)
+{
+    static const double expected_gradient[2][2] = {
+        {-0.066541602114397747, 0.041541602114397946},
+        {-0.054385565691766259, 0.055912553901618436},
+    };
+    static const double expected_hessian[2][3] = {
+        {2.1500000000000012, 1.0000000000000002, 4.0000000000000018},
+        {2.0851206499983928, 1.0000000000000002, 4.0000000000000018},
+    };
+    static const double expected_implicit[2][6] = {
+        {48.345374286407193, 2.2250841334702263, 2.5673247710833236,
+         -0.25951740000643386, -0.13991993344915044, -52.738345857505159},
+        {49.031943234671552, 2.6281757234715877, 2.4052544704784435,
+         3.685879810335603, -0.18878912728705616, -57.302946711663701},
+    };
+    static const double expected_zmat[] = {
+        118.09225620388912, 5.4351674683146216, 6.2711516686014246,
+        -0.63391784101966686, -0.34177955746127986, -128.82287794232423,
+    };
+    static const double expected_bmat[] = {
+        9.4156631580296626, -3.5664087967683908, 3.1690701065496167,
+        -26.711313698383329, 0.92766659594780576, 16.765322634624635, 0, 0,
+    };
+    int i = model_samples++;
+    if (!nonlinear) {
+        if (i != 0) return;
+        assert(n == 2 && npt == 6 && best == 1);
+        assert(fabs(point[0] + 0.57142857142857129) < 1e-12);
+        assert(fabs(point[1] - 0.54285714285714282) < 1e-12);
+        assert(points[0] == point[0] && points[npt] == point[1]);
+        assert(fabs(values[0] + 0.19571428571428573) < 1e-12);
+        assert(fabs(gradient[0]) < 1e-12 && fabs(gradient[1]) < 1e-12);
+        return;
+    }
+    if (i >= 2) return;
+    assert(n == 2 && npt == 6 && best == 6);
+    assert(point[0] == -0.5 && point[1] == 0.5);
+    assert(points[5] == point[0] && points[npt+5] == point[1]);
+    assert(fabs(values[best-1] + 0.14625) < 1e-12);
+    check_values("gradient after", gradient, expected_gradient[i], 2);
+    check_values("hessian after", hessian, expected_hessian[i], 3);
+    check_values("implicit after", implicit, expected_implicit[i], 6);
+    if (i == 0) check_values("zmat after", zmat, expected_zmat, 6);
+    if (i == 1) check_values("bmat after", bmat, expected_bmat, 8);
+}
 
 static void bobyqa_probe_improved(int n, int npt, int best, int replacement,
                                   double beta, double denominator,
@@ -93,7 +216,8 @@ static double objective(unsigned n, const double *x, double *grad, void *data)
     (void)grad;
     assert(n == 2);
     return (x[0] + 0.3) * (x[0] + 0.3) +
-           2 * (x[1] - 0.4) * (x[1] - 0.4) + x[0] * x[1];
+           2 * (x[1] - 0.4) * (x[1] - 0.4) + x[0] * x[1] +
+           (nonlinear ? 0.3*x[0]*x[0]*x[0]*x[0] + 0.2*x[1]*x[1]*x[1] : 0);
 }
 
 int main(void)
@@ -107,5 +231,9 @@ int main(void)
     nlopt_result result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value,
                                  objective, NULL);
     assert(result > 0 && samples >= 2 && selections >= 1 && improvements >= 1);
+    nonlinear = 1; model_samples = 0; evaluations = 0;
+    x[0] = 0; x[1] = 0;
+    result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value, objective, NULL);
+    assert(result > 0 && model_samples >= 2);
     return 0;
 }
