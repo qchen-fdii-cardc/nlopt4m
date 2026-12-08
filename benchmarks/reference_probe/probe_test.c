@@ -22,6 +22,200 @@ static double trace_direct(unsigned n, const double *x, double *gradient, void *
     return 0.0;
 }
 
+struct nlopt_direct_trace {
+    int calls;
+    int plateau;
+};
+
+static const double direct_smooth_trace[][2] = {
+    {0.5, 0.5}, {0.16666666666666669, 0.5}, {0.83333333333333326, 0.5},
+    {0.5, 0.16666666666666669}, {0.5, 0.83333333333333326},
+    {0.16666666666666669, 0.16666666666666669},
+    {0.16666666666666669, 0.83333333333333326},
+    {0.05555555555555558, 0.83333333333333326},
+    {0.27777777777777779, 0.83333333333333326},
+    {0.16666666666666669, 0.7222222222222221},
+    {0.16666666666666669, 0.94444444444444442},
+    {0.83333333333333326, 0.16666666666666669},
+    {0.83333333333333326, 0.83333333333333326},
+    {0.05555555555555558, 0.7222222222222221},
+    {0.27777777777777779, 0.7222222222222221},
+    {0.05555555555555558, 0.5}, {0.27777777777777779, 0.5},
+    {0.16666666666666669, 0.3888888888888889},
+    {0.16666666666666669, 0.61111111111111116},
+    {0.12962962962962965, 0.7222222222222221},
+    {0.20370370370370372, 0.7222222222222221},
+    {0.16666666666666669, 0.68518518518518512},
+    {0.16666666666666669, 0.75925925925925908},
+    {0.05555555555555558, 0.61111111111111116},
+    {0.27777777777777779, 0.61111111111111116},
+    {0.3888888888888889, 0.83333333333333326},
+    {0.61111111111111116, 0.83333333333333326},
+    {0.5, 0.7222222222222221}, {0.5, 0.94444444444444442},
+    {0.20370370370370372, 0.68518518518518512},
+    {0.20370370370370372, 0.75925925925925908},
+    {0.24074074074074076, 0.7222222222222221},
+    {0.31481481481481483, 0.7222222222222221},
+    {0.27777777777777779, 0.68518518518518512},
+    {0.27777777777777779, 0.75925925925925908},
+    {0.3888888888888889, 0.7222222222222221},
+    {0.3888888888888889, 0.94444444444444442},
+    {0.3888888888888889, 0.5}, {0.61111111111111116, 0.5},
+    {0.5, 0.3888888888888889}
+};
+
+static const double direct_plateau_trace[][2] = {
+    {0.5, 0.5}, {0.16666666666666669, 0.5}, {0.83333333333333326, 0.5},
+    {0.5, 0.16666666666666669}, {0.5, 0.83333333333333326},
+    {0.3888888888888889, 0.5}, {0.61111111111111116, 0.5},
+    {0.5, 0.3888888888888889}, {0.5, 0.61111111111111116},
+    {0.3888888888888889, 0.16666666666666669},
+    {0.61111111111111116, 0.16666666666666669},
+    {0.5, 0.05555555555555558}, {0.5, 0.27777777777777779},
+    {0.3888888888888889, 0.83333333333333326},
+    {0.61111111111111116, 0.83333333333333326},
+    {0.5, 0.7222222222222221}, {0.5, 0.94444444444444442},
+    {0.16666666666666669, 0.16666666666666669},
+    {0.16666666666666669, 0.83333333333333326},
+    {0.83333333333333326, 0.16666666666666669},
+    {0.83333333333333326, 0.83333333333333326},
+    {0.46296296296296297, 0.5}, {0.53703703703703698, 0.5},
+    {0.5, 0.46296296296296297}, {0.5, 0.53703703703703698}
+};
+
+static double trace_nlopt_direct(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct nlopt_direct_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    const double (*expected)[2] = trace->plateau ? direct_plateau_trace : direct_smooth_trace;
+    for (unsigned i = 0; i < n; ++i)
+        assert(fabs(x[i] - expected[trace->calls][i]) < 1e-12);
+    ++trace->calls;
+    if (trace->plateau) return 1.0;
+    return (x[0] - 0.2) * (x[0] - 0.2) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_nlopt_direct_trace(int plateau)
+{
+    double x[] = { 0.2, 0.8 }, lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double value;
+    struct nlopt_direct_trace trace = { 0, plateau };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_nlopt_direct, &trace) > 0);
+    const int limit = plateau ? 25 : 40;
+    assert(nlopt_set_maxeval(opt, limit) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == limit);
+    assert(fabs(value - (plateau ? 1.0 : 0.00067215363511660003)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static void check_nlopt_direct_initial_stop(int target)
+{
+    const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 }, value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, target ? 10 : 1) > 0);
+    if (target) assert(nlopt_set_stopval(opt, 1.0) > 0);
+    assert(nlopt_optimize(opt, x, &value) ==
+           (target ? NLOPT_STOPVAL_REACHED : NLOPT_MAXEVAL_REACHED));
+    assert(trace.calls == 2);
+    nlopt_destroy(opt);
+}
+
+static const double direct_3d_initial[][3] = {
+    {0, 0.5, 1}, {-1.3333333333333333, 0.5, 1}, {1.333333333333333, 0.5, 1},
+    {0, 0.16666666666666669, 1}, {0, 0.83333333333333326, 1},
+    {0, 0.5, -0.33333333333333326}, {0, 0.5, 2.333333333333333},
+    {-1.3333333333333333, 0.83333333333333326, 1},
+    {1.333333333333333, 0.83333333333333326, 1},
+    {0, 0.83333333333333326, -0.33333333333333326},
+    {0, 0.83333333333333326, 2.333333333333333},
+    {-1.3333333333333333, 0.16666666666666669, 1},
+    {1.333333333333333, 0.16666666666666669, 1}
+};
+
+static double trace_nlopt_direct_3d(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 3 && gradient == NULL);
+    ++*calls;
+    if (*calls <= 13)
+        for (unsigned i = 0; i < n; ++i)
+            assert(fabs(x[i] - direct_3d_initial[*calls - 1][i]) < 1e-12);
+    if (*calls == 30) {
+        assert(fabs(x[0]) < 1e-12 && fabs(x[1] - 1.0 / 6.0) < 1e-12);
+        assert(fabs(x[2] + 1.0 / 3.0) < 1e-12);
+    }
+    if (*calls == 50) {
+        assert(fabs(x[0] + 4.0 / 9.0) < 1e-12 && fabs(x[1] - 5.0 / 6.0) < 1e-12);
+        assert(fabs(x[2] - 1.0 / 9.0) < 1e-12);
+    }
+    if (*calls == 90) {
+        assert(fabs(x[0] + 4.0 / 9.0) < 1e-12 && fabs(x[1] - 1.0 / 6.0) < 1e-12);
+        assert(fabs(x[2] + 1.0 / 3.0) < 1e-12);
+    }
+    return (x[0] - 0.1) * (x[0] - 0.1) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7) +
+           2.0 * (x[2] - 0.35) * (x[2] - 0.35);
+}
+
+static void check_nlopt_direct_3d(void)
+{
+    const double lower[] = { -2.0, 0.0, -1.0 }, upper[] = { 2.0, 1.0, 3.0 };
+    double x[] = { 0.0, 0.5, 1.0 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_nlopt_direct_3d, &calls) > 0);
+    assert(nlopt_set_maxeval(opt, 90) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 90);
+    assert(fabs(value - 0.0031054717268708845) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double nlopt_direct_epsilon_objective(unsigned n, const double *x,
+                                             double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    return (x[0] - 0.2) * (x[0] - 0.2) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7) + 1.0;
+}
+
+static void check_nlopt_direct_epsilon(void)
+{
+    const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_epsilon_objective, &calls) > 0);
+    assert(nlopt_set_param(opt, "magic_eps", 0.1) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 80);
+    assert(fabs(x[0] - 0.20370370370370372) < 1e-12);
+    assert(fabs(x[1] - 0.7222222222222221) < 1e-12);
+    assert(fabs(value - 1.0014951989026064) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -811,6 +1005,12 @@ static void check_direct_l_noncube(void)
 
 int main(void)
 {
+    check_nlopt_direct_trace(0);
+    check_nlopt_direct_trace(1);
+    check_nlopt_direct_initial_stop(0);
+    check_nlopt_direct_initial_stop(1);
+    check_nlopt_direct_3d();
+    check_nlopt_direct_epsilon();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

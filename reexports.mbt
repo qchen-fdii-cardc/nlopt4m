@@ -25,6 +25,7 @@ pub using @search {
   praxis,
   praxis_bounded,
   direct,
+  nlopt_gn_direct,
   direct_constrained,
   direct_l_constrained,
   direct_l,

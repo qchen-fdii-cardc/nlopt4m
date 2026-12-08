@@ -1,0 +1,374 @@
+// Adapted from NLopt 2.11.0 src/algs/cdirect/cdirect.c.
+// Copyright (c) 2007-2014 Massachusetts Institute of Technology
+// The MIT license notice is reproduced in nlopt_nelder_mead.mbt.
+
+///|
+priv struct NloptDirectRectangle {
+  center : Array[Double]
+  width : Array[Double]
+  value : Double
+  mut diameter : Double
+  mut age : Int32
+}
+
+///|
+priv struct NloptDirectRun {
+  objective : (ArrayView[Double]) -> Double raise
+  lower : Array[Double]
+  widths : Array[Double]
+  axes : Array[Int32]
+  rectangles : Array[NloptDirectRectangle]
+  max_evaluations : Int32
+  target_value : Double?
+  mut best : Array[Double]
+  mut best_value : Double
+  mut evaluations : Int32
+  mut age : Int32
+  mut termination : SearchTermination
+}
+
+///|
+priv suberror NloptDirectStop {
+  NloptDirectStop
+}
+
+///|
+fn nlopt_direct_diameter(width : ArrayView[Double]) -> Double {
+  let mut squares = 0.0
+  for w in width {
+    squares += w * w
+  }
+  Float::from_double(squares.sqrt() * 0.5).to_double()
+}
+
+///|
+fn NloptDirectRun::evaluate(
+  self : NloptDirectRun,
+  center : ArrayView[Double],
+  check_stop : Bool,
+) -> Double raise {
+  let point = self.lower.copy()
+  for i, axis in self.axes {
+    point[axis] += center[i] * self.widths[axis]
+  }
+  let value = value_only(self.objective, point[:])
+  if self.evaluations == 0 || value < self.best_value {
+    self.best = point
+    self.best_value = value
+  }
+  self.evaluations += 1
+  if check_stop {
+    if self.target_value is Some(target) && self.best_value < target {
+      self.termination = TargetReached
+      raise NloptDirectStop
+    }
+    if self.evaluations >= self.max_evaluations {
+      self.termination = MaxEvaluations
+      raise NloptDirectStop
+    }
+  }
+  value
+}
+
+///|
+fn NloptDirectRun::divide(
+  self : NloptDirectRun,
+  rectangle : NloptDirectRectangle,
+) -> Unit raise {
+  let n = self.axes.length()
+  let mut longest = rectangle.width[0]
+  let mut longest_axis = 0
+  for i in 1..<n {
+    if rectangle.width[i] > longest {
+      longest = rectangle.width[i]
+      longest_axis = i
+    }
+  }
+  let mut equal_sides = 0
+  for width in rectangle.width {
+    if longest - width <= longest * 0.05 {
+      equal_sides += 1
+    }
+  }
+  if equal_sides == n {
+    let values = Array::make(2 * n, 0.0)
+    for i in 0..<n {
+      let point = rectangle.center.copy()
+      point[i] -= rectangle.width[i] * (1.0 / 3.0)
+      values[2 * i] = self.evaluate(point[:], true)
+      point[i] = rectangle.center[i] + rectangle.width[i] * (1.0 / 3.0)
+      values[2 * i + 1] = self.evaluate(point[:], true)
+    }
+    let order = [ for i in 0..<n => i ]
+    order.sort_by((a, b) => {
+      let comparison = values[2 * a]
+        .min(values[2 * a + 1])
+        .compare(values[2 * b].min(values[2 * b + 1]))
+      if comparison == 0 {
+        a.compare(b)
+      } else {
+        comparison
+      }
+    })
+    for axis in order {
+      rectangle.width[axis] *= 1.0 / 3.0
+      rectangle.diameter = nlopt_direct_diameter(rectangle.width[:])
+      rectangle.age = self.age
+      self.age += 1
+      for side in 0..<2 {
+        let center = rectangle.center.copy()
+        center[axis] += rectangle.width[axis] * (2 * side - 1).to_double()
+        self.rectangles.push({
+          center,
+          width: rectangle.width.copy(),
+          value: values[2 * axis + side],
+          diameter: rectangle.diameter,
+          age: self.age,
+        })
+        self.age += 1
+      }
+    }
+  } else {
+    rectangle.width[longest_axis] *= 1.0 / 3.0
+    rectangle.diameter = nlopt_direct_diameter(rectangle.width[:])
+    rectangle.age = self.age
+    self.age += 1
+    for side in 0..<2 {
+      let center = rectangle.center.copy()
+      center[longest_axis] += rectangle.width[longest_axis] *
+        (2 * side - 1).to_double()
+      let value = self.evaluate(center[:], true)
+      self.rectangles.push({
+        center,
+        width: rectangle.width.copy(),
+        value,
+        diameter: rectangle.diameter,
+        age: self.age,
+      })
+      self.age += 1
+    }
+  }
+}
+
+///|
+fn nlopt_direct_hull(
+  rectangles : ArrayView[NloptDirectRectangle],
+) -> Array[NloptDirectRectangle] {
+  let sorted = rectangles.to_owned()
+  sorted.sort_by((a, b) => {
+    let diameter = a.diameter.compare(b.diameter)
+    if diameter != 0 {
+      diameter
+    } else {
+      let value = a.value.compare(b.value)
+      if value != 0 {
+        value
+      } else {
+        a.age.compare(b.age)
+      }
+    }
+  })
+  let hull : Array[NloptDirectRectangle] = []
+  let smallest = sorted[0]
+  let largest_diameter = sorted[sorted.length() - 1].diameter
+  let mut start = 0
+  while start < sorted.length() &&
+        sorted[start].diameter == smallest.diameter &&
+        sorted[start].value == smallest.value {
+    hull.push(sorted[start])
+    start += 1
+  }
+  if smallest.diameter == largest_diameter {
+    return hull
+  }
+  let mut last = sorted.length() - 1
+  while last > 0 && sorted[last - 1].diameter == largest_diameter {
+    last -= 1
+  }
+  let largest = sorted[last]
+  let slope = (largest.value - smallest.value) /
+    (largest.diameter - smallest.diameter)
+  while start < last && sorted[start].diameter == smallest.diameter {
+    start += 1
+  }
+  for i in start..<last {
+    let point = sorted[i]
+    if point.value >
+      smallest.value + (point.diameter - smallest.diameter) * slope {
+      continue
+    }
+    if !hull.is_empty() && point.diameter == hull[hull.length() - 1].diameter {
+      if point.value == hull[hull.length() - 1].value {
+        hull.push(point)
+      }
+      continue
+    }
+    while hull.length() > 1 {
+      let t1 = hull[hull.length() - 1]
+      let mut index = hull.length() - 2
+      let mut t2 = hull[index]
+      index -= 1
+      while index >= 0 && t2.diameter == t1.diameter && t2.value == t1.value {
+        t2 = hull[index]
+        index -= 1
+      }
+      if index < 0 ||
+        (t1.diameter - t2.diameter) * (point.value - t2.value) -
+        (t1.value - t2.value) * (point.diameter - t2.diameter) >=
+        0.0 {
+        break
+      }
+      ignore(hull.pop())
+    }
+    hull.push(point)
+  }
+  while last < sorted.length() &&
+        sorted[last].diameter == largest.diameter &&
+        sorted[last].value == largest.value {
+    hull.push(sorted[last])
+    last += 1
+  }
+  hull
+}
+
+///|
+/// NLopt-derived scaled `NLOPT_GN_DIRECT` search. The original `direct`
+/// remains independent. This port uses NLopt's rectangle sizes, hull selection
+/// and subdivision rules; function, coordinate and time tolerances are not yet
+/// supported, and its array-based hull can be slower than NLopt's tree.
+/// Equal-value sort ties use coordinate order. The target comparison is strict.
+/// Like NLopt 2.11.0, the initial center is not checked against the target or
+/// evaluation limit until the next trial; a limit of one can make two calls.
+/// `max_iterations` is an additional nlopt4m subdivision-round limit.
+/// A fully fixed box is evaluated once and reports `Stagnated`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.nlopt_gn_direct(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn nlopt_gn_direct(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  magic_epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  validate_search_limits(max_iterations, max_evaluations, target_value)
+  if !magic_epsilon.is_finite() || magic_epsilon < 0.0 {
+    raise OptimizeError::InvalidInput("invalid DIRECT magic epsilon")
+  }
+  let (lo, _, widths) = validate_box(lower, lower, upper)
+  let axes = [ for i in 0..<widths.length() if widths[i] > 0.0 => i ]
+  let center = Array::make(axes.length(), 0.5)
+  let run : NloptDirectRun = {
+    objective,
+    lower: lo,
+    widths,
+    axes,
+    rectangles: [],
+    max_evaluations,
+    target_value,
+    best: lo.copy(),
+    best_value: 0.0,
+    evaluations: 0,
+    age: 0,
+    termination: Stagnated,
+  }
+  let first = run.evaluate(center[:], false)
+  let mut iterations = 0
+  if !axes.is_empty() && max_iterations == 0 {
+    run.termination = MaxIterations
+  } else if !axes.is_empty() {
+    let rectangle : NloptDirectRectangle = {
+      center,
+      width: Array::make(axes.length(), 1.0),
+      value: first,
+      diameter: nlopt_direct_diameter(Array::make(axes.length(), 1.0)),
+      age: run.age,
+    }
+    run.age += 1
+    run.rectangles.push(rectangle)
+    try {
+      run.divide(rectangle)
+      iterations += 1
+      for ;; {
+        if iterations >= max_iterations {
+          run.termination = MaxIterations
+          break
+        }
+        let hull = nlopt_direct_hull(run.rectangles[:])
+        let mut divided = false
+        let mut epsilon = magic_epsilon
+        for ;; {
+          for i in 0..<hull.length() {
+            let current = hull[i]
+            let mut left = i - 1
+            while left >= 0 && hull[left].diameter == current.diameter {
+              left -= 1
+            }
+            let mut right = i + 1
+            while right < hull.length() &&
+                  hull[right].diameter == current.diameter {
+              right += 1
+            }
+            let mut slope : Double? = None
+            if left >= 0 {
+              slope = Some(
+                (current.value - hull[left].value) /
+                (current.diameter - hull[left].diameter),
+              )
+            }
+            if right < hull.length() {
+              let right_slope = (current.value - hull[right].value) /
+                (current.diameter - hull[right].diameter)
+              slope = Some(
+                match slope {
+                  Some(value) => value.max(right_slope)
+                  None => right_slope
+                },
+              )
+            }
+            if right == hull.length() ||
+              (
+                slope is Some(k) &&
+                current.value - k * current.diameter <=
+                run.best_value - epsilon * run.best_value.abs()
+              ) {
+              run.divide(current)
+              divided = true
+            }
+          }
+          if divided {
+            break
+          }
+          if epsilon != 0.0 {
+            epsilon = 0.0
+          } else {
+            run.divide(hull[hull.length() - 1])
+            break
+          }
+        }
+        iterations += 1
+      }
+    } catch {
+      NloptDirectStop => ()
+      error => raise error
+    }
+  }
+  {
+    x: run.best,
+    value: run.best_value,
+    iterations,
+    evaluations: run.evaluations,
+    termination: run.termination,
+  }
+}

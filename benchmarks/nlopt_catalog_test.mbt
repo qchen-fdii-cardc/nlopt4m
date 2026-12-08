@@ -28,7 +28,7 @@ test "NLopt catalog distinguishes constraints and build requirements" {
     match algorithm.id {
       "NLOPT_GN_DIRECT" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.direct"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_gn_direct"))
       }
       "NLOPT_GN_DIRECT_NOSCAL" => {
         assert_true(algorithm.alignment is Related)

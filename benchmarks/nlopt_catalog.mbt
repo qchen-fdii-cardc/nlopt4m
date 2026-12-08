@@ -113,7 +113,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.direct"),
+    Some("search.nlopt_gn_direct"),
   )
   add_nlopt_family(
     algorithms,
