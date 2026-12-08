@@ -574,6 +574,7 @@ variables, the norm is left untouched and inequalities are not checked;
 the internal MoonBit result represents the missing norm explicitly.
 `slsqp_lsq_test.c` checks selected LDL-based quadratic subproblems, bounds,
 incompatible inequalities and the artificial restoration coordinate.
+`slsqp_ldl_test.c` checks selected positive and negative rank-one updates.
 The SLSQP main solver remains missing; these fixtures do not establish
 full equivalence.
 
