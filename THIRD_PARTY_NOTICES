@@ -1,6 +1,9 @@
 NLopt-derived algorithms
 Copyright (c) 2007-2024 Massachusetts Institute of Technology
 Copyright (c) 2008-2013 Carlos Henrique da Silva Santos
+Copyright (c) 1992, Michael J. D. Powell (M.J.D.Powell@damtp.cam.ac.uk)
+Copyright (c) 2004, Jean-Sebastien Roy (js@jeannot.org)
+Copyright (c) 2008, Steven G. Johnson (stevenj@alum.mit.edu)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

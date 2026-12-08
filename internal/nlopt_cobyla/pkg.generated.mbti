@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_cobyla"
+
+import {
+  "moonbitlang/core/ref",
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn initial_simplex(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> InitialSimplex raise @common.OptimizeError
+
+pub fn simplex_random(@ref.Ref[UInt32], Double, Double) -> Double
+
+// Errors
+
+// Types and methods
+pub(all) struct InitialSimplex {
+  scales : Array[Double]
+  point : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
+  diagonal : Array[Double]
+  inverse_diagonal : Array[Double]
+  initial_radius : Double
+  final_radius : Double
+}
+
+// Type aliases
+
+// Traits
