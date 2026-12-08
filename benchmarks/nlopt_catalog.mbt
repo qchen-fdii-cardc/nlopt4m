@@ -420,7 +420,17 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_LN_AUGLAG", "NLOPT_LD_AUGLAG", "NLOPT_AUGLAG"],
+    ["NLOPT_LN_AUGLAG", "NLOPT_AUGLAG"],
+    Subsidiary,
+    Subsidiary,
+    EqualitiesAndInequalities,
+    true,
+    Standard,
+    Some("search.nlopt_auglag"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_LD_AUGLAG"],
     Subsidiary,
     Subsidiary,
     EqualitiesAndInequalities,

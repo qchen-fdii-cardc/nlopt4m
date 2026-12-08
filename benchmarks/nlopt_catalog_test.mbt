@@ -134,6 +134,11 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.constraints is SubsidiaryInequalities)
         assert_true(algorithm.subsidiary)
       }
+      "NLOPT_AUGLAG" | "NLOPT_LN_AUGLAG" => {
+        assert_true(algorithm.constraints is EqualitiesAndInequalities)
+        assert_true(algorithm.related_solver is Some("search.nlopt_auglag"))
+        assert_true(algorithm.subsidiary)
+      }
       "NLOPT_LN_NEWUOA" => {
         assert_true(algorithm.bounds is UnconstrainedOnly)
         assert_true(algorithm.alignment is Related)

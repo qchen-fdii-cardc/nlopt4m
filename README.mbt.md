@@ -66,8 +66,9 @@ Matching method names do not guarantee identical iterations or results.
   complete algorithm catalog. For example, the original COBYLA, BOBYQA,
   and MMA implementations are not reproduced; related independent variants
   are available. Independent DIRECT-style searches are not yet
-  validated for NLopt equivalence. The available SQP and augmented-Lagrangian
+  validated for NLopt equivalence. The original SQP and augmented-Lagrangian
   solvers should not be assumed to reproduce NLopt's corresponding implementations.
+  A separate, restricted NLopt-derived AUGLAG implementation is available.
 
 ## Algorithm literature and implementation differences
 
@@ -92,6 +93,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `levenberg_marquardt` | [Marquardt](#ref-marquardt) | Uses scaled, damped QR steps and an adaptive acceptance test; it is not a transcription of the 1963 algorithm. |
 | `minimize_scalar` (`GoldenSection`, `Parabolic`) | [Brent](#ref-brent) | The parabolic variant safeguards interpolation with golden steps; endpoints and evaluation budgets are handled explicitly. |
 | `quadratic_minimize`, `equality_constrained_quadratic`, `equality_newton`, `sqp_with_restoration`, `augmented_lagrangian` | [Nocedal and Wright](#ref-nw) | These use the respective active-set, KKT, SQP or augmented-Lagrangian ideas with project-specific safeguards and stopping; the SQP method is not NLopt SLSQP. |
+| `nlopt_auglag`, `nlopt_ln_auglag` | [Birgin and Martínez](#ref-auglag), [NLopt AUGLAG source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/auglag/auglag.c) | Separate derivative-free NLopt-derived outer method with finite boxes, combined callbacks, a common constraint tolerance, and Nelder–Mead or Subplex local search. Selected constrained and unconstrained trajectories and budget overshoot match the pinned reference. Other local solvers, gradient paths, `AUGLAG_EQ`, time limits and cancellation are not implemented. Full paper comparison remains outstanding. |
 | `ccsaq` | [Svanberg 2002](#ref-ccsa) | Convex separable quadratic models and conservative retries; uses its own bounded dual and penalty, requires finite boxes, and lacks NLopt's preconditioner. |
 | `mma` | [Svanberg 1987](#ref-mma), [Svanberg 2002](#ref-ccsa) | Uses rational models and moving asymptotes, but different asymptote updates, dual solver and penalty; it is not NLopt MMA. |
 | `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
@@ -150,6 +152,7 @@ full chapter comparison against this independent method remains outstanding.
 ### References
 
 - <a id="ref-nw"></a>J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006. ISBN 978-0-387-30303-1. [DOI](https://doi.org/10.1007/978-0-387-40065-5).
+- <a id="ref-auglag"></a>E. G. Birgin and J. M. Martínez, “Improving ultimate convergence of an augmented Lagrangian method,” 2008. [DOI](https://doi.org/10.1080/10556780701577730).
 - <a id="ref-steihaug"></a>T. Steihaug, “The Conjugate Gradient Method and Trust Regions in Large Scale Optimization,” 1983. [DOI](https://doi.org/10.1137/0720042).
 - <a id="ref-marquardt"></a>D. W. Marquardt, “An Algorithm for Least-Squares Estimation of Nonlinear Parameters,” 1963. [DOI](https://doi.org/10.1137/0111030).
 - <a id="ref-brent"></a>R. P. Brent, *Algorithms for Minimization without Derivatives*, 1973; Dover reprint, 2013, ISBN 978-0-486-41998-5. [Author's publication page](https://maths-people.anu.edu.au/~brent/pub/pub011.html).
@@ -235,7 +238,8 @@ absolute tolerance.
 | `LD_MMA` | Related: `constrained.mma` | Compare moving-asymptote updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
-| `LN_AUGLAG`, `LD_AUGLAG`, `LN_AUGLAG_EQ`, `LD_AUGLAG_EQ`, `AUGLAG`, `AUGLAG_EQ` | Related: `constrained.augmented_lagrangian` | Add configurable subsidiary solvers, derivative-free paths, and equality-only handling; the existing method uses dense BFGS internally. |
+| `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
+| `LD_AUGLAG`, `LN_AUGLAG_EQ`, `LD_AUGLAG_EQ`, `AUGLAG_EQ` | Related: `constrained.augmented_lagrangian` | Add gradient subsidiary solvers and equality-only handling with inequalities passed to the subsidiary solver; the existing method uses dense BFGS internally. |
 
 Differential evolution, particle swarm, projected gradient, BFGS, trust
 regions, least squares, and the other current nlopt4m methods remain useful

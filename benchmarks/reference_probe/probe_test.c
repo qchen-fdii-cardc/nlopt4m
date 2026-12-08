@@ -1498,6 +1498,101 @@ static void check_mlsl_sobol_population(void)
     nlopt_destroy(opt);
 }
 
+struct auglag_trace {
+    int calls;
+    double inequality_bound;
+    double points[200][2];
+};
+
+static double trace_auglag(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct auglag_trace *trace = data;
+    assert(n == 2 && gradient == NULL && trace->calls < 200);
+    trace->points[trace->calls][0] = x[0];
+    trace->points[trace->calls][1] = x[1];
+    ++trace->calls;
+    return (x[0] - 1.0) * (x[0] - 1.0) +
+           (x[1] - 0.25) * (x[1] - 0.25);
+}
+
+static double trace_auglag_equality(unsigned n, const double *x, double *gradient, void *data)
+{
+    (void)data;
+    assert(n == 2 && gradient == NULL);
+    return x[1] - 0.25;
+}
+
+static double trace_auglag_inequality(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct auglag_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    return trace->inequality_bound - x[0];
+}
+
+static void check_auglag_trace(nlopt_algorithm local_algorithm, int budget, int scenario)
+{
+    double lower[] = { -2.0, -2.0 }, upper[] = { 2.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct auglag_trace trace = { .inequality_bound = scenario == 1 ? 1.4 : 0.4 };
+    if (scenario == 4) lower[0] = upper[0] = 0.8;
+    nlopt_opt opt = nlopt_create(NLOPT_AUGLAG, 2);
+    nlopt_opt local = nlopt_create(local_algorithm, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, budget) > 0);
+    assert(nlopt_set_min_objective(opt, trace_auglag, &trace) > 0);
+    if (scenario < 2 || scenario == 4) {
+        assert(nlopt_add_equality_constraint(opt, trace_auglag_equality, NULL, 1e-8) > 0);
+        assert(nlopt_add_inequality_constraint(opt, trace_auglag_inequality, &trace, 1e-8) > 0);
+    }
+    if (scenario == 3) assert(nlopt_set_stopval(opt, 3.0) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    if (scenario == 4) {
+        assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 81);
+        assert(nlopt_get_numevals(opt) == 81);
+        assert(x[0] == 0.8 && fabs(x[1] - 0.253125) < 1e-12);
+        assert(fabs(value - 0.040009765625) < 1e-12);
+        assert(trace.points[10][0] == 0.8 && fabs(trace.points[10][1]) < 1e-12);
+        nlopt_destroy(local);
+        nlopt_destroy(opt);
+        return;
+    }
+    int subplex = local_algorithm == NLOPT_LN_SBPLX;
+    int calls = scenario == 3 ? 2 : scenario == 2 ? 36 : budget == 1 ? 35 : 81;
+    double expected_x = scenario == 3 ? 0.8 : scenario == 2 ? 1.0143516540527344 :
+                        scenario == 1 ? 1.3623517193355692 :
+                        subplex ? 0.99992771148681614 : 1.0054058074951171;
+    double expected_y = scenario == 3 ? 1.8 : scenario == 2 ? 0.25540895462036317 :
+                        scenario == 1 ? 0.27006855010986441 :
+                        subplex ? 0.25384429693222171 : 0.26886856555938843;
+    double expected_value = scenario == 3 ? 2.4425 : scenario == 2 ? 0.00023522676413451638 :
+                            scenario == 1 ? 0.13170151520895526 :
+                            subplex ? 0.00001478384453222761 : 0.00038524552094320333;
+    assert(status == (scenario == 3 ? NLOPT_STOPVAL_REACHED :
+                      scenario == 2 ? NLOPT_FTOL_REACHED : NLOPT_MAXEVAL_REACHED));
+    assert(trace.calls == calls && nlopt_get_numevals(opt) == calls);
+    assert(fabs(x[0] - expected_x) < 1e-12 && fabs(x[1] - expected_y) < 1e-12);
+    assert(fabs(value - expected_value) < 1e-12);
+    if (scenario == 0) {
+        int index = subplex ? 47 : 33;
+        double checkpoint_x = subplex ? 0.99992771148681614 : 1.0054058074951171;
+        double checkpoint_y = subplex ? 0.25384429693222171 : 0.26886856555938843;
+        assert(fabs(trace.points[index][0] - checkpoint_x) < 1e-12);
+        assert(fabs(trace.points[index][1] - checkpoint_y) < 1e-12);
+    } else if (scenario == 1) {
+        assert(fabs(trace.points[46][0] - 1.4152888745069501) < 1e-12);
+        assert(fabs(trace.points[46][1] - 0.26333942413330191) < 1e-12);
+    } else if (scenario == 2) {
+        assert(fabs(trace.points[32][0] - expected_x) < 1e-12);
+        assert(fabs(trace.points[32][1] - expected_y) < 1e-12);
+    }
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -2350,6 +2445,13 @@ int main(void)
     check_mlsl_all_fixed(NLOPT_GN_MLSL);
     check_mlsl_all_fixed(NLOPT_GN_MLSL_LDS);
     check_mlsl_sobol_population();
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 0);
+    check_auglag_trace(NLOPT_LN_SBPLX, 80, 0);
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 1, 0);
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 1);
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 2);
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 3);
+    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 4);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
