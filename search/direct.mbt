@@ -2,7 +2,7 @@
 priv struct DirectRectangle {
   center : Array[Double]
   half : Array[Double]
-  value : Double
+  mut value : Double
   mut splittable : Bool
 }
 
@@ -126,6 +126,63 @@ fn direct_selected(
     }
   }
   result
+}
+
+///|
+fn direct_candidates(
+  rectangle : DirectRectangle,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  widths : ArrayView[Double],
+  scaled : Bool,
+  random : PopulationRandom?,
+) -> Array[(Int32, Array[Double], Array[Double])] {
+  let longest = rectangle.half.fold(init=0.0, (a, b) => a.max(b))
+  let dimensions : Array[Int32] = []
+  for i in 0..<widths.length() {
+    if rectangle.half[i] > 0.0 &&
+      (match random {
+        Some(_) => longest - rectangle.half[i] <= 0.05 * longest
+        None => rectangle.half[i] == longest
+      }) {
+      dimensions.push(i)
+    }
+  }
+  let chosen = match random {
+    Some(generator) =>
+      if dimensions.is_empty() {
+        None
+      } else if dimensions.length() == 1 {
+        Some(dimensions[0])
+      } else {
+        Some(dimensions[generator.int(limit=dimensions.length())])
+      }
+    None => None
+  }
+  let candidates : Array[(Int32, Array[Double], Array[Double])] = []
+  for i in dimensions {
+    if (match chosen {
+        Some(value) => value == i
+        None => true
+      }) {
+      let offset = if scaled {
+        widths[i] * (rectangle.half[i] * (2.0 / 3.0))
+      } else {
+        rectangle.half[i] * (2.0 / 3.0)
+      }
+      let negative = rectangle.center.copy()
+      let positive = rectangle.center.copy()
+      negative[i] = (negative[i] - offset).clamp(min=lower[i], max=upper[i])
+      positive[i] = (positive[i] + offset).clamp(min=lower[i], max=upper[i])
+      if negative[i] == rectangle.center[i] ||
+        positive[i] == rectangle.center[i] {
+        candidates.clear()
+        break
+      }
+      candidates.push((i, negative, positive))
+    }
+  }
+  candidates
 }
 
 ///|
@@ -448,51 +505,14 @@ fn direct_impl(
     let mut divided = false
     for index in selected {
       let rectangle = rectangles[index]
-      let longest = rectangle.half.fold(init=0.0, (a, b) => a.max(b))
-      let dimensions : Array[Int32] = []
-      for i in 0..<widths.length() {
-        if rectangle.half[i] > 0.0 &&
-          (match random {
-            Some(_) => longest - rectangle.half[i] <= 0.05 * longest
-            None => rectangle.half[i] == longest
-          }) {
-          dimensions.push(i)
-        }
-      }
-      let chosen = match random {
-        Some(generator) =>
-          if dimensions.is_empty() {
-            None
-          } else if dimensions.length() == 1 {
-            Some(dimensions[0])
-          } else {
-            Some(dimensions[generator.int(limit=dimensions.length())])
-          }
-        None => None
-      }
-      let candidates : Array[(Int32, Array[Double], Array[Double])] = []
-      for i in dimensions {
-        if (match chosen {
-            Some(value) => value == i
-            None => true
-          }) {
-          let offset = if scaled {
-            widths[i] * (rectangle.half[i] * (2.0 / 3.0))
-          } else {
-            rectangle.half[i] * (2.0 / 3.0)
-          }
-          let negative = rectangle.center.copy()
-          let positive = rectangle.center.copy()
-          negative[i] = (negative[i] - offset).clamp(min=lo[i], max=hi[i])
-          positive[i] = (positive[i] + offset).clamp(min=lo[i], max=hi[i])
-          if negative[i] == rectangle.center[i] ||
-            positive[i] == rectangle.center[i] {
-            candidates.clear()
-            break
-          }
-          candidates.push((i, negative, positive))
-        }
-      }
+      let candidates = direct_candidates(
+        rectangle,
+        lo[:],
+        hi[:],
+        widths[:],
+        scaled,
+        random,
+      )
       if candidates.is_empty() {
         rectangle.splittable = false
         continue

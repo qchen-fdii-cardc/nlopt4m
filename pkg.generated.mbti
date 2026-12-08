@@ -25,7 +25,11 @@ pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Dou
 
 pub fn direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
 
+pub fn direct_constrained((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.DirectConstrainedSolution raise
+
 pub fn direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
+pub fn direct_l_constrained((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.DirectConstrainedSolution raise
 
 pub fn direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
 
@@ -115,6 +119,8 @@ pub using @constrained {type ConstrainedEvaluation}
 pub using @constrained {type ConstrainedSolution}
 
 pub using @constrained {type Constraints}
+
+pub using @search {type DirectConstrainedSolution}
 
 pub using @constrained {type EqualityNewtonMethod}
 

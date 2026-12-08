@@ -187,13 +187,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_GN_ORIG_DIRECT", "NLOPT_GN_ORIG_DIRECT_L"],
+    ["NLOPT_GN_ORIG_DIRECT"],
     ValueOnly,
     FiniteBox,
     Inequalities,
     false,
     Standard,
-    None,
+    Some("search.direct_constrained"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_GN_ORIG_DIRECT_L"],
+    ValueOnly,
+    FiniteBox,
+    Inequalities,
+    false,
+    Standard,
+    Some("search.direct_l_constrained"),
   )
   add_nlopt_family(
     algorithms,

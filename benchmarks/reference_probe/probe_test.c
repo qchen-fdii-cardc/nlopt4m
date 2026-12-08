@@ -226,6 +226,30 @@ static void check_constrained_initialization(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+static void check_original_direct_inequality(nlopt_algorithm algorithm)
+{
+    const double lower[] = { -1.0, -1.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.25, 0.5 };
+    double value;
+    int inequality_calls = 0;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_direct, &trace) > 0);
+    assert(nlopt_add_inequality_constraint(opt, trace_constraint,
+                                           &inequality_calls, 0.0) > 0);
+    assert(nlopt_set_maxeval(opt, 5) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(trace.calls >= 5);
+    assert(inequality_calls == trace.calls);
+    assert(trace.points[0][0] == 0.0 && trace.points[0][1] == 0.0);
+    assert(x[0] + x[1] <= 1.0);
+    nlopt_destroy(opt);
+}
+
 static void check_esch_initialization(void)
 {
     const double lower[] = { -1.0, -1.0 };
@@ -352,6 +376,8 @@ int main(void)
     check_unbounded_newuoa_initialization();
     check_constrained_initialization(NLOPT_GN_ISRES);
     check_constrained_initialization(NLOPT_LN_COBYLA);
+    check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT);
+    check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT_L);
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);

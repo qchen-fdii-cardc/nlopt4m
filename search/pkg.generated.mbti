@@ -15,7 +15,11 @@ pub fn differential_evolution((ArrayView[Double]) -> Double raise, ArrayView[Dou
 
 pub fn direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
+pub fn direct_constrained((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> DirectConstrainedSolution raise
+
 pub fn direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn direct_l_constrained((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> DirectConstrainedSolution raise
 
 pub fn direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
@@ -71,6 +75,17 @@ pub(all) struct CobylaEvent {
 
 #derive(@debug.Debug)
 pub(all) struct CobylaSolution {
+  x : Array[Double]
+  value : Double
+  violation : Double
+  feasible : Bool
+  iterations : Int32
+  evaluations : Int32
+  termination : SearchTermination
+}
+
+#derive(@debug.Debug)
+pub(all) struct DirectConstrainedSolution {
   x : Array[Double]
   value : Double
   violation : Double
