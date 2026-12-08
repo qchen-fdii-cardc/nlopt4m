@@ -36,6 +36,8 @@ pub using @search {
   nlopt_gn_isres,
   nlopt_auglag,
   nlopt_ln_auglag,
+  nlopt_auglag_eq,
+  nlopt_ln_auglag_eq,
   nlopt_gn_mlsl,
   nlopt_g_mlsl,
   nlopt_gn_mlsl_lds,

@@ -1593,6 +1593,40 @@ static void check_auglag_trace(nlopt_algorithm local_algorithm, int budget, int 
     nlopt_destroy(opt);
 }
 
+static void check_auglag_eq(nlopt_algorithm algorithm, nlopt_algorithm local_algorithm, int inequality)
+{
+    const double lower[] = { -2.0, -2.0 }, upper[] = { 2.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct auglag_trace trace = { .inequality_bound = 0.4 };
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    nlopt_opt local = nlopt_create(local_algorithm, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_set_min_objective(opt, trace_auglag, &trace) > 0);
+    assert(nlopt_add_equality_constraint(opt, trace_auglag_equality, NULL, 1e-8) > 0);
+    if (inequality)
+        assert(nlopt_add_inequality_constraint(opt, trace_auglag_inequality, &trace, 1e-8) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    if (inequality) {
+        assert(status == NLOPT_INVALID_ARGS && trace.calls == 0);
+    } else {
+        int subplex = local_algorithm == NLOPT_LN_SBPLX;
+        double expected_x = subplex ? 0.99992771148681614 : 1.0054058074951171;
+        double expected_y = subplex ? 0.25384429693222171 : 0.26886856555938843;
+        double expected_value = subplex ? 0.00001478384453222761 : 0.00038524552094320333;
+        assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 81);
+        assert(nlopt_get_numevals(opt) == 81);
+        assert(fabs(x[0] - expected_x) < 1e-12 && fabs(x[1] - expected_y) < 1e-12);
+        assert(fabs(value - expected_value) < 1e-12);
+    }
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -2452,6 +2486,10 @@ int main(void)
     check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 2);
     check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 3);
     check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 4);
+    check_auglag_eq(NLOPT_AUGLAG_EQ, NLOPT_LN_NELDERMEAD, 0);
+    check_auglag_eq(NLOPT_LN_AUGLAG_EQ, NLOPT_LN_SBPLX, 0);
+    check_auglag_eq(NLOPT_AUGLAG_EQ, NLOPT_LN_NELDERMEAD, 1);
+    check_auglag_eq(NLOPT_LN_AUGLAG_EQ, NLOPT_LN_SBPLX, 1);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
