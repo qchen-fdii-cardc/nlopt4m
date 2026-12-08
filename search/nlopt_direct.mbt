@@ -3,6 +3,29 @@
 // The MIT license notice is reproduced in nlopt_nelder_mead.mbt.
 
 ///|
+/// Why an NLopt-derived DIRECT search stopped.
+#derive(Debug, Eq)
+pub(all) enum NloptDirectTermination {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
+}
+
+///|
+/// Best point evaluated by an NLopt-derived DIRECT search.
+#derive(Debug)
+pub(all) struct NloptDirectSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptDirectTermination
+}
+
+///|
 priv struct NloptDirectRectangle {
   center : Array[Double]
   width : Array[Double]
@@ -23,11 +46,13 @@ priv struct NloptDirectRun {
   random : @rng.NloptMt19937?
   max_evaluations : Int32
   target_value : Double?
+  step_tolerance : @common.Tolerance?
+  absolute_step_tolerances : Array[Double]?
   mut best : Array[Double]
   mut best_value : Double
   mut evaluations : Int32
   mut age : Int32
-  mut termination : SearchTermination
+  mut termination : NloptDirectTermination
 }
 
 ///|
@@ -73,15 +98,50 @@ fn NloptDirectRun::evaluate(
   self.evaluations += 1
   if check_stop {
     if self.target_value is Some(target) && self.best_value < target {
-      self.termination = TargetReached
+      self.termination = StopValue
       raise NloptDirectStop
     }
     if self.evaluations >= self.max_evaluations {
-      self.termination = MaxEvaluations
+      self.termination = EvaluationLimit
       raise NloptDirectStop
     }
   }
   value
+}
+
+///|
+fn NloptDirectRun::small(
+  self : NloptDirectRun,
+  width : ArrayView[Double],
+) -> Bool {
+  let relative = match self.step_tolerance {
+    Some(tolerance) => tolerance.relative
+    None => 0.0
+  }
+  let common_absolute = match self.step_tolerance {
+    Some(tolerance) => tolerance.absolute
+    None => 0.0
+  }
+  for i, axis in self.axes {
+    let absolute = match self.absolute_step_tolerances {
+      Some(tolerances) => tolerances[axis]
+      None => common_absolute
+    }
+    let absolute = if self.scaled {
+      absolute / self.widths[axis]
+    } else {
+      absolute
+    }
+    let relative_width = if self.scaled {
+      relative
+    } else {
+      self.widths[axis] * relative
+    }
+    if width[i] > absolute && width[i] > relative_width {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -282,7 +342,13 @@ fn nlopt_direct_hull(
 /// Like NLopt 2.11.0, the initial center is not checked against the target or
 /// evaluation limit until the next trial; a limit of one can make two calls.
 /// `max_iterations` is an additional nlopt4m subdivision-round limit.
-/// A fully fixed box is evaluated once and reports `Stagnated`.
+/// A fully fixed box is evaluated once and reports `FixedDomain`.
+/// `step_tolerance` compares rectangle widths to absolute tolerances and to
+/// relative tolerances times the initial box widths. `absolute_step_tolerances`
+/// supplies per-coordinate absolute tolerances and cannot be combined with a
+/// nonzero `step_tolerance.absolute`. `value_tolerance` compares successive
+/// best values after a subdivision round. Parameter tolerance takes priority
+/// over function tolerance. Time limits and cancellation are not supported.
 ///
 /// ```mbt check
 /// test {
@@ -292,7 +358,7 @@ fn nlopt_direct_hull(
 ///     [1.0],
 ///     target_value=1.0e-5,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 pub fn nlopt_gn_direct(
@@ -303,7 +369,10 @@ pub fn nlopt_gn_direct(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+) -> NloptDirectSolution raise {
   nlopt_direct_impl(
     objective,
     lower,
@@ -315,6 +384,9 @@ pub fn nlopt_gn_direct(
     max_iterations,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
   )
 }
 
@@ -331,7 +403,7 @@ pub fn nlopt_gn_direct(
 ///     [1.0],
 ///     target_value=1.0e-5,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 pub fn nlopt_gn_direct_l(
@@ -342,7 +414,10 @@ pub fn nlopt_gn_direct_l(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+) -> NloptDirectSolution raise {
   nlopt_direct_impl(
     objective,
     lower,
@@ -354,6 +429,9 @@ pub fn nlopt_gn_direct_l(
     max_iterations,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
   )
 }
 
@@ -372,7 +450,7 @@ pub fn nlopt_gn_direct_l(
 ///     seed=42UL,
 ///     target_value=1.0e-5,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 pub fn nlopt_gn_direct_l_rand(
@@ -384,7 +462,10 @@ pub fn nlopt_gn_direct_l_rand(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+) -> NloptDirectSolution raise {
   nlopt_direct_impl(
     objective,
     lower,
@@ -396,6 +477,9 @@ pub fn nlopt_gn_direct_l_rand(
     max_iterations,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
   )
 }
 
@@ -413,7 +497,7 @@ pub fn nlopt_gn_direct_l_rand(
 ///     [1.0],
 ///     target_value=1.0e-5,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 pub fn nlopt_gn_direct_noscal(
@@ -424,7 +508,10 @@ pub fn nlopt_gn_direct_noscal(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+) -> NloptDirectSolution raise {
   nlopt_direct_impl(
     objective,
     lower,
@@ -436,6 +523,9 @@ pub fn nlopt_gn_direct_noscal(
     max_iterations,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
   )
 }
 
@@ -454,7 +544,7 @@ pub fn nlopt_gn_direct_noscal(
 ///     [1.0],
 ///     target_value=1.0e-5,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 #alias(nlopt_gn_direct_l_rand_noscal)
@@ -466,7 +556,10 @@ pub fn nlopt_gn_direct_l_noscal(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+) -> NloptDirectSolution raise {
   nlopt_direct_impl(
     objective,
     lower,
@@ -478,6 +571,9 @@ pub fn nlopt_gn_direct_l_noscal(
     max_iterations,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
   )
 }
 
@@ -493,8 +589,21 @@ fn nlopt_direct_impl(
   max_iterations : Int32,
   max_evaluations : Int32,
   target_value : Double?,
-) -> SearchSolution raise {
+  step_tolerance : @common.Tolerance?,
+  value_tolerance : @common.Tolerance?,
+  absolute_step_tolerances : Array[Double]?,
+) -> NloptDirectSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
+  @support.validate_tolerance(step_tolerance)
+  @support.validate_tolerance(value_tolerance)
+  if absolute_step_tolerances is Some(tolerances) &&
+    (
+      tolerances.length() != lower.length() ||
+      tolerances.any(value => !value.is_finite() || value < 0.0) ||
+      (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid DIRECT coordinate tolerances")
+  }
   if !magic_epsilon.is_finite() || magic_epsilon < 0.0 {
     raise OptimizeError::InvalidInput("invalid DIRECT magic epsilon")
   }
@@ -526,16 +635,20 @@ fn nlopt_direct_impl(
     random,
     max_evaluations,
     target_value,
+    step_tolerance,
+    absolute_step_tolerances: absolute_step_tolerances.map(values => {
+      values.copy()
+    }),
     best: lo.copy(),
     best_value: 0.0,
     evaluations: 0,
     age: 0,
-    termination: Stagnated,
+    termination: FixedDomain,
   }
   let first = run.evaluate(center[:], false)
   let mut iterations = 0
   if !axes.is_empty() && max_iterations == 0 {
-    run.termination = MaxIterations
+    run.termination = IterationLimit
   } else if !axes.is_empty() {
     let rectangle : NloptDirectRectangle = {
       center,
@@ -551,11 +664,13 @@ fn nlopt_direct_impl(
       iterations += 1
       for ;; {
         if iterations >= max_iterations {
-          run.termination = MaxIterations
+          run.termination = IterationLimit
           break
         }
+        let previous_value = run.best_value
         let hull = nlopt_direct_hull(run.rectangles[:], locally_biased)
         let mut divided = false
+        let mut small = true
         let mut epsilon = magic_epsilon
         for ;; {
           let mut i = 0
@@ -595,6 +710,7 @@ fn nlopt_direct_impl(
               ) {
               run.divide(current)
               divided = true
+              small = small && run.small(current.width[:])
             }
             i = if locally_biased { right } else { i + 1 }
           }
@@ -605,10 +721,34 @@ fn nlopt_direct_impl(
             epsilon = 0.0
           } else {
             run.divide(hull[hull.length() - 1])
+            small = false
             break
           }
         }
         iterations += 1
+        if small {
+          run.termination = ParameterTolerance
+          break
+        }
+        if run.best_value < previous_value {
+          let difference = (run.best_value - previous_value).abs()
+          let target_met = target_value is Some(target) &&
+            run.best_value <= target
+          let function_met = match value_tolerance {
+            Some(tolerance) =>
+              difference < tolerance.absolute ||
+              difference <
+              tolerance.relative *
+              (run.best_value.abs() + previous_value.abs()) *
+              0.5 ||
+              (tolerance.relative > 0.0 && run.best_value == previous_value)
+            None => false
+          }
+          if target_met || function_met {
+            run.termination = FunctionTolerance
+            break
+          }
+        }
       }
     } catch {
       NloptDirectStop => ()

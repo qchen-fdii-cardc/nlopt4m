@@ -101,7 +101,7 @@ test "NLopt randomized DIRECT-L matches pinned seeded trial sequences" {
       seed=seeds[seed_index],
       max_evaluations=35,
     )
-    assert_true(result.termination is MaxEvaluations)
+    assert_true(result.termination is EvaluationLimit)
     assert_eq(result.evaluations, 35)
     assert_true((result.value - expected_values[seed_index]).abs() < 1.0e-12)
   }

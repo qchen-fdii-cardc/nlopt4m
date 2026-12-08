@@ -31,6 +31,8 @@ pub using @search {
   nlopt_gn_direct_noscal,
   nlopt_gn_direct_l_noscal,
   nlopt_gn_direct_l_rand_noscal,
+  type NloptDirectSolution,
+  type NloptDirectTermination,
   direct_constrained,
   direct_l_constrained,
   direct_l,

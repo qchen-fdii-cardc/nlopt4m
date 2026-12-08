@@ -76,7 +76,7 @@ test "NLopt unscaled DIRECT variants match pinned anisotropic trial sequence" {
         max_evaluations=expected.length(),
       )
     }
-    assert_true(result.termination is MaxEvaluations)
+    assert_true(result.termination is EvaluationLimit)
     assert_eq(result.evaluations, expected.length())
     assert_eq(calls.val, expected.length())
     assert_true((result.value - 0.0035528120713305888).abs() < 1.0e-12)
@@ -96,7 +96,7 @@ test "NLopt unscaled DIRECT uses physical coordinates and rejects diameter overf
     [3.0, 16.0],
     max_evaluations=3,
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(points, [13.0, 11.0, 15.0])
   try @nlopt4m.nlopt_gn_direct_noscal(_ => 0.0, [-1.0e100], [1.0e100]) catch {
     @nlopt4m.OptimizeError::NumericalFailure(_) => ()

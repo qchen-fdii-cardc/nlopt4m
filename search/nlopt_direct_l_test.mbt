@@ -58,7 +58,7 @@ test "NLopt DIRECT-L matches pinned two-dimensional trial sequence" {
     [1.0, 1.0],
     max_evaluations=expected.length(),
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, expected.length())
   assert_eq(calls.val, expected.length())
   assert_true((result.value - 3.2007315957932784e-05).abs() < 1.0e-12)
@@ -107,7 +107,7 @@ test "NLopt DIRECT-L matches pinned equal-value selection" {
     [1.0, 1.0],
     max_evaluations=expected.length(),
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, expected.length())
   assert_eq(result.x, [0.5, 0.5])
 }
@@ -120,7 +120,7 @@ test "NLopt DIRECT-L matches pinned initial stopping" {
     [1.0, 1.0],
     max_evaluations=1,
   )
-  assert_true(budget.termination is MaxEvaluations)
+  assert_true(budget.termination is EvaluationLimit)
   assert_eq(budget.evaluations, 2)
   let target = @nlopt4m.nlopt_gn_direct_l(
     _ => 0.0,
@@ -129,6 +129,6 @@ test "NLopt DIRECT-L matches pinned initial stopping" {
     max_evaluations=10,
     target_value=1.0,
   )
-  assert_true(target.termination is TargetReached)
+  assert_true(target.termination is StopValue)
   assert_eq(target.evaluations, 2)
 }

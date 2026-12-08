@@ -448,6 +448,143 @@ static void check_nlopt_random_direct(unsigned long seed)
     nlopt_destroy(opt);
 }
 
+static void check_nlopt_direct_tolerance(nlopt_algorithm algorithm, int scenario)
+{
+    static const int expected_calls[4][5] = {
+        {7, 7, 7, 7, 19}, {7, 7, 7, 7, 15},
+        {5, 5, 5, 5, 17}, {7, 7, 7, 7, 15}
+    };
+    const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_epsilon_objective, &calls) > 0);
+    assert(nlopt_set_maxeval(opt, 1000) > 0);
+    if (scenario == 0) assert(nlopt_set_ftol_abs(opt, 0.1) > 0);
+    if (scenario == 1) assert(nlopt_set_ftol_rel(opt, 0.1) > 0);
+    if (scenario == 2) assert(nlopt_set_xtol_abs1(opt, 0.5) > 0);
+    if (scenario == 3) assert(nlopt_set_xtol_rel(opt, 0.5) > 0);
+    if (scenario == 4) {
+        const double tolerances[] = { 0.6, 0.2 };
+        assert(nlopt_set_xtol_abs(opt, tolerances) > 0);
+    }
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == (scenario < 2 ? NLOPT_FTOL_REACHED : NLOPT_XTOL_REACHED));
+    assert(calls == expected_calls[(int)algorithm][scenario]);
+    double expected_x = scenario == 4 && algorithm == NLOPT_GN_DIRECT_L_RAND
+        ? 0.20370370370370372 : 0.16666666666666669;
+    double expected_y = scenario == 4 ? 0.7222222222222221 : 0.83333333333333326;
+    double expected_value = scenario != 4 ? 1.0544444444444445 :
+        algorithm == NLOPT_GN_DIRECT_L_RAND ? 1.0014951989026064 : 1.0025925925925925;
+    assert(fabs(x[0] - expected_x) < 1e-12);
+    assert(fabs(x[1] - expected_y) < 1e-12);
+    assert(fabs(value - expected_value) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double nlopt_direct_fixed_axis_objective(unsigned n, const double *x,
+                                                 double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 3 && gradient == NULL);
+    ++*calls;
+    return (x[0] - 1.2) * (x[0] - 1.2) +
+           3.0 * (x[2] - 0.7) * (x[2] - 0.7) + 1.0;
+}
+
+static void check_direct_fixed_axis_tolerance(nlopt_algorithm algorithm)
+{
+    const double lower[] = { -9.0, 3.0, -1.0 }, upper[] = { 9.0, 3.0, 1.0 };
+    const double tolerances[] = { 4.5, 100.0, 0.4 };
+    double x[] = { 0.0, 3.0, 0.0 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(algorithm, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_fixed_axis_objective, &calls) > 0);
+    assert(nlopt_set_maxeval(opt, 1000) > 0);
+    assert(nlopt_set_xtol_abs(opt, tolerances) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
+    assert(calls == (algorithm == NLOPT_GN_DIRECT ? 19 : 589));
+    assert(fabs(x[0] - (algorithm == NLOPT_GN_DIRECT ? 2.0 : 1.199999832739874)) < 1e-12);
+    assert(x[1] == 3.0);
+    assert(fabs(x[2] - (algorithm == NLOPT_GN_DIRECT ? 0.66666666666666652
+                                                        : 0.69999993727745247)) < 1e-12);
+    assert(fabs(value - (algorithm == NLOPT_GN_DIRECT ? 1.6433333333333335
+                                                       : 1.0000000000000397)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double nlopt_direct_equal_target(unsigned n, const double *x,
+                                        double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 1 && gradient == NULL);
+    ++*calls;
+    return x[0] < 0.1 ? 0.0 : 1.0;
+}
+
+static void check_direct_equal_target(void)
+{
+    const double lower[] = { 0.0 }, upper[] = { 1.0 };
+    double x[] = { 0.5 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 1);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_equal_target, &calls) > 0);
+    assert(nlopt_set_stopval(opt, 0.0) > 0);
+    assert(nlopt_set_maxeval(opt, 100) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_FTOL_REACHED);
+    assert(calls == 9);
+    assert(fabs(x[0] - 0.05555555555555558) < 1e-12);
+    assert(value == 0.0);
+    nlopt_destroy(opt);
+}
+
+static double nlopt_direct_flat(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 1 && x != NULL && gradient == NULL);
+    ++*calls;
+    return 1.0;
+}
+
+static void check_direct_tolerance_priority(void)
+{
+    const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_epsilon_objective, &calls) > 0);
+    assert(nlopt_set_xtol_abs1(opt, 0.5) > 0);
+    assert(nlopt_set_ftol_abs(opt, 0.5) > 0);
+    assert(nlopt_set_maxeval(opt, 100) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
+    assert(calls == 7);
+    nlopt_destroy(opt);
+    calls = 0;
+    opt = nlopt_create(NLOPT_GN_DIRECT, 1);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, nlopt_direct_flat, &calls) > 0);
+    assert(nlopt_set_ftol_abs(opt, 0.5) > 0);
+    assert(nlopt_set_maxeval(opt, 20) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 20);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1254,6 +1391,16 @@ int main(void)
     check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_L_RAND_NOSCAL);
     check_nlopt_random_direct(42UL);
     check_nlopt_random_direct(19UL);
+    for (int scenario = 0; scenario < 5; ++scenario) {
+        check_nlopt_direct_tolerance(NLOPT_GN_DIRECT, scenario);
+        check_nlopt_direct_tolerance(NLOPT_GN_DIRECT_L, scenario);
+        check_nlopt_direct_tolerance(NLOPT_GN_DIRECT_L_RAND, scenario);
+        check_nlopt_direct_tolerance(NLOPT_GN_DIRECT_NOSCAL, scenario);
+    }
+    check_direct_fixed_axis_tolerance(NLOPT_GN_DIRECT);
+    check_direct_fixed_axis_tolerance(NLOPT_GN_DIRECT_NOSCAL);
+    check_direct_equal_target();
+    check_direct_tolerance_priority();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

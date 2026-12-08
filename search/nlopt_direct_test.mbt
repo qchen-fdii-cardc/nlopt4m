@@ -59,7 +59,7 @@ test "NLopt DIRECT matches pinned two-dimensional trial sequence" {
     [1.0, 1.0],
     max_evaluations=expected.length(),
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, expected.length())
   assert_eq(calls.val, expected.length())
   assert_true((result.value - 0.00067215363511660003).abs() < 1.0e-12)
@@ -108,7 +108,7 @@ test "NLopt DIRECT matches pinned equal-value rectangle selection" {
     [1.0, 1.0],
     max_evaluations=expected.length(),
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, expected.length())
   assert_eq(result.x, [0.5, 0.5])
 }
@@ -122,7 +122,7 @@ test "NLopt DIRECT matches initial budget and strict target stopping" {
     [1.0, 1.0],
     max_evaluations=1,
   )
-  assert_true(budget.termination is MaxEvaluations)
+  assert_true(budget.termination is EvaluationLimit)
   assert_eq(budget.evaluations, 2)
   let target = @nlopt4m.nlopt_gn_direct(
     objective,
@@ -131,7 +131,7 @@ test "NLopt DIRECT matches initial budget and strict target stopping" {
     max_evaluations=10,
     target_value=1.0,
   )
-  assert_true(target.termination is TargetReached)
+  assert_true(target.termination is StopValue)
   assert_eq(target.evaluations, 2)
   let equal = @nlopt4m.nlopt_gn_direct(
     objective,
@@ -140,21 +140,21 @@ test "NLopt DIRECT matches initial budget and strict target stopping" {
     max_evaluations=3,
     target_value=0.0,
   )
-  assert_true(equal.termination is MaxEvaluations)
+  assert_true(equal.termination is EvaluationLimit)
   let iterations = @nlopt4m.nlopt_gn_direct(
     objective,
     [0.0],
     [1.0],
     max_iterations=0,
   )
-  assert_true(iterations.termination is MaxIterations)
+  assert_true(iterations.termination is IterationLimit)
   assert_eq(iterations.evaluations, 1)
 }
 
 ///|
 test "NLopt DIRECT handles fixed coordinates and callback errors" {
   let fixed = @nlopt4m.nlopt_gn_direct(x => x[0], [3.0], [3.0])
-  assert_true(fixed.termination is Stagnated)
+  assert_true(fixed.termination is FixedDomain)
   assert_eq(fixed.evaluations, 1)
   assert_eq(fixed.x, [3.0])
   let result = @nlopt4m.nlopt_gn_direct(
@@ -166,7 +166,7 @@ test "NLopt DIRECT handles fixed coordinates and callback errors" {
     [3.0, 2.0],
     max_evaluations=3,
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, 3)
   assert_eq(result.x, [3.0, 0.0])
   try
@@ -237,7 +237,7 @@ test "NLopt DIRECT matches pinned three-dimensional scaled box" {
     [2.0, 1.0, 3.0],
     max_evaluations=90,
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, 90)
   assert_true((result.value - 0.0031054717268708845).abs() < 1.0e-12)
 }
@@ -255,7 +255,7 @@ test "NLopt DIRECT matches pinned nonzero magic epsilon" {
     magic_epsilon=0.1,
     max_evaluations=80,
   )
-  assert_true(result.termination is MaxEvaluations)
+  assert_true(result.termination is EvaluationLimit)
   assert_eq(result.evaluations, 80)
   assert_true((result.x[0] - 0.20370370370370372).abs() < 1.0e-12)
   assert_true((result.x[1] - 0.7222222222222221).abs() < 1.0e-12)
