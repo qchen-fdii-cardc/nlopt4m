@@ -563,9 +563,11 @@ It checks selected Householder construction, application, strided and aliased
 cases. `slsqp_nnls_test.c` uses the same command to compare selected NNLS
 solutions, transformed states, rank-deficient and underdetermined systems,
 and active-set deletion. `slsqp_ldp_test.c` checks selected feasible,
-incompatible and empty-constraint least-distance problems. Other SLSQP
-least-squares subproblems and the main solver remain missing; these fixtures
-do not establish full equivalence.
+incompatible and empty-constraint least-distance problems.
+`slsqp_lsi_test.c` checks selected constrained and unconstrained
+least-squares solutions, rank deficiency and incompatible constraints.
+Other SLSQP least-squares subproblems and the main solver remain missing;
+these fixtures do not establish full equivalence.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
