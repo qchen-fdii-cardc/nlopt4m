@@ -17,6 +17,8 @@ pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation rai
 
 pub fn sphere_constraint(ArrayView[Double], Double) -> ModelEvaluation raise @common.OptimizeError
 
+pub fn unbounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Double) -> GeometryStep raise @common.OptimizeError
+
 pub fn unbounded_trust_region(QuadraticModel, Double) -> TrustRegionStep raise @common.OptimizeError
 
 // Errors
@@ -27,6 +29,11 @@ pub(all) struct BoundedTrustRegionStep {
   minimum_curvature : Double
   evaluations : Int32
   mma_stop : @nlopt_mma.UnconstrainedStop
+}
+
+pub(all) struct GeometryStep {
+  step : Array[Double]
+  alpha : Double
 }
 
 pub(all) struct InterpolationUpdate {
