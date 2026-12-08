@@ -26,13 +26,10 @@ pub(all) struct DualEvaluation {
 }
 
 ///|
-/// Evaluate NLopt MMA's minimized dual and its analytic gradient. Constraint
-/// values use NLopt's `c(x) <= 0` convention. As in NLopt, a NaN constraint
-/// value disables that constraint in this model.
-pub fn dual_evaluate(
+fn validate_dual_model(
   model : DualModel,
   multipliers : ArrayView[Double],
-) -> DualEvaluation raise @common.OptimizeError {
+) -> Unit raise @common.OptimizeError {
   let n = model.point.length()
   let m = model.constraints.length()
   if n == 0 ||
@@ -71,6 +68,19 @@ pub fn dual_evaluate(
       raise @common.OptimizeError::InvalidInput("invalid MMA dual constraint")
     }
   }
+}
+
+///|
+/// Evaluate NLopt MMA's minimized dual and its analytic gradient. Constraint
+/// values use NLopt's `c(x) <= 0` convention. As in NLopt, a NaN constraint
+/// value disables that constraint in this model.
+pub fn dual_evaluate(
+  model : DualModel,
+  multipliers : ArrayView[Double],
+) -> DualEvaluation raise @common.OptimizeError {
+  validate_dual_model(model, multipliers)
+  let n = model.point.length()
+  let m = model.constraints.length()
   let point = model.point.copy()
   let constraint_models = [
     for value in model.constraints => if value.is_nan() { 0.0 } else { value }

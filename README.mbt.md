@@ -239,7 +239,7 @@ absolute tolerance.
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
 | `LD_MMA` | Related: `constrained.nlopt_ld_mma` | Separate default-parameter implementation; selected constrained and unconstrained paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
-| `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
+| `LD_CCSAQ` | Related: `constrained.ccsaq` | A separate non-preconditioned quadratic dual model is under development and checked against pinned C values. The NLopt-derived solver and public entry point remain missing. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
 | `LN_AUGLAG_EQ`, `AUGLAG_EQ` | Related: `search.nlopt_auglag_eq` | Equality-only path matches selected pinned C cases. The currently supported Nelder–Mead and Subplex local solvers reject inequalities, matching NLopt; inequality-capable subsidiary solvers remain to be added. |
@@ -423,6 +423,10 @@ selected unconstrained and constrained trajectories, stops, and the internal
 inactive-NaN behavior. Compile them with the same command, substituting the
 fixture filename. The public MoonBit API intentionally rejects NaN callbacks;
 these fixtures do not establish complete equivalence.
+
+The in-progress `ccsaq_dual_test.c` fixture uses the same compile command to
+check the non-preconditioned quadratic dual model against the pinned source.
+It does not yet test a complete NLopt-derived CCSAQ solver.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
