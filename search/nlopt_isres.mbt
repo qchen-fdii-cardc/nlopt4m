@@ -8,6 +8,7 @@
 pub(all) enum NloptIsresTermination {
   StopValue
   FunctionTolerance
+  ParameterTolerance
   FixedDomain
   IterationLimit
   EvaluationLimit
@@ -32,12 +33,17 @@ pub(all) struct NloptIsresSolution {
 ///|
 /// NLopt 2.11.0-derived `NLOPT_GN_ISRES`, separate from `isres`.
 /// The callback uses nlopt4m's `g(x) >= 0` inequality convention. A common
-/// constraint tolerance applies to every equality and inequality. The low
-/// 32 bits of `seed` initialize a private NLopt MT19937 stream.
-/// `max_generations` is an additional nlopt4m limit. Per-constraint
-/// tolerances, function and coordinate tolerances, time limits and
-/// cancellation are not yet supported. A fully fixed box calls the combined
+/// constraint tolerance applies to every equality and inequality unless
+/// per-constraint tolerances are supplied; their lengths must match the
+/// callback results, which is checked after the first callback. The low 32
+/// bits of `seed` initialize a private NLopt MT19937 stream.
+/// `max_generations` is an additional nlopt4m limit. Time limits and
+/// cancellation are not supported. A fully fixed box calls the combined
 /// callback once and reports `FixedDomain` without applying stopping limits.
+/// Function tolerance must hold for both objective and selected penalty.
+/// Coordinate tolerance uses weighted L1 differences; fixed-axis elimination
+/// follows NLopt's use of the first weights. Per-coordinate absolute
+/// tolerances cannot be combined with a nonzero common absolute tolerance.
 ///
 /// ```mbt check
 /// test {
@@ -63,11 +69,41 @@ pub fn nlopt_gn_isres(
   max_generations~ : Int32 = 10000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
+  equality_tolerances? : Array[Double],
+  inequality_tolerances? : Array[Double],
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+  step_weights? : Array[Double],
 ) -> NloptIsresSolution raise {
   validate_search_limits(max_generations, max_evaluations, target_value)
   if !constraint_tolerance.is_finite() || constraint_tolerance < 0.0 {
     raise OptimizeError::InvalidInput("invalid ISRES constraint tolerance")
   }
+  if (
+      equality_tolerances is Some(values) &&
+      values.any(value => !value.is_finite() || value < 0.0)
+    ) ||
+    (
+      inequality_tolerances is Some(values) &&
+      values.any(value => !value.is_finite() || value < 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid ISRES constraint tolerances")
+  }
+  nlopt_validate_tolerances(
+    initial.length(),
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
+    step_weights,
+    "ISRES",
+  )
+  let equality_tolerances = equality_tolerances.map(values => values.copy())
+  let inequality_tolerances = inequality_tolerances.map(values => values.copy())
+  let absolute_step_tolerances = absolute_step_tolerances.map(values => {
+    values.copy()
+  })
+  let step_weights = step_weights.map(values => values.copy())
   let (lo, hi, widths) = validate_box(initial, lower, upper)
   let axes = [ for i in 0..<widths.length() if widths[i] > 0.0 => i ]
   let n = axes.length()
@@ -119,20 +155,40 @@ pub fn nlopt_gn_isres(
         constraint_tolerance,
         counts,
       )
+      if (
+          equality_tolerances is Some(values) &&
+          values.length() != state.equalities.length()
+        ) ||
+        (
+          inequality_tolerances is Some(values) &&
+          values.length() != state.inequalities.length()
+        ) {
+        raise OptimizeError::InvalidInput(
+          "ISRES constraint tolerance counts must match callback results",
+        )
+      }
       counts = Some((state.equalities.length(), state.inequalities.length()))
       evaluations += 1
       let mut feasible = true
       let mut penalty = 0.0
-      for g in state.inequalities {
-        if g < -constraint_tolerance {
+      for i, g in state.inequalities {
+        let tolerance = match inequality_tolerances {
+          Some(values) => values[i]
+          None => constraint_tolerance
+        }
+        if g < -tolerance {
           feasible = false
         }
         let violation = (-g).max(0.0)
         penalty += violation * violation
       }
       let inequality_penalty = penalty
-      for h in state.equalities {
-        if h.abs() > constraint_tolerance {
+      for i, h in state.equalities {
+        let tolerance = match equality_tolerances {
+          Some(values) => values[i]
+          None => constraint_tolerance
+        }
+        if h.abs() > tolerance {
           feasible = false
         }
         penalty += h * h
@@ -167,10 +223,27 @@ pub fn nlopt_gn_isres(
           termination = StopValue
           stopped = true
         } else if found &&
-          target_value is Some(target) &&
-          state.value <= target &&
-          candidate_penalty <= target {
+          nlopt_stop_function(
+            state.value,
+            best_value,
+            target_value,
+            value_tolerance,
+          ) &&
+          nlopt_stop_function(
+            candidate_penalty, best_penalty, target_value, value_tolerance,
+          ) {
           termination = FunctionTolerance
+          stopped = true
+        } else if found &&
+          nlopt_stop_coordinates(
+            points[k][:],
+            best[:],
+            axes[:],
+            step_tolerance,
+            absolute_step_tolerances,
+            step_weights,
+          ) {
+          termination = ParameterTolerance
           stopped = true
         }
         best = points[k].copy()

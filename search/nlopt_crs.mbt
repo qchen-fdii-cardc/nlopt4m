@@ -152,23 +152,14 @@ pub fn nlopt_gn_crs2_lm(
   step_weights? : Array[Double],
 ) -> NloptCrsSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
-  @support.validate_tolerance(step_tolerance)
-  @support.validate_tolerance(value_tolerance)
-  if absolute_step_tolerances is Some(tolerances) &&
-    (
-      tolerances.length() != initial.length() ||
-      tolerances.any(value => !value.is_finite() || value < 0.0) ||
-      (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
-    ) {
-    raise OptimizeError::InvalidInput("invalid CRS coordinate tolerances")
-  }
-  if step_weights is Some(weights) &&
-    (
-      weights.length() != initial.length() ||
-      weights.any(value => !value.is_finite() || value < 0.0)
-    ) {
-    raise OptimizeError::InvalidInput("invalid CRS coordinate weights")
-  }
+  nlopt_validate_tolerances(
+    initial.length(),
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
+    step_weights,
+    "CRS",
+  )
   let absolute_step_tolerances = absolute_step_tolerances.map(values => {
     values.copy()
   })
@@ -281,48 +272,22 @@ pub fn nlopt_gn_crs2_lm(
           if values[best] < previous_best {
             if target_value is Some(target) && values[best] < target {
               termination = StopValue
-            } else if target_value is Some(target) && values[best] <= target {
-              termination = FunctionTolerance
-            } else if value_tolerance is Some(tolerance) &&
-              (
-                (values[best] - previous_best).abs() < tolerance.absolute ||
-                (values[best] - previous_best).abs() <
-                tolerance.relative *
-                (values[best].abs() + previous_best.abs()) *
-                0.5
+            } else if nlopt_stop_function(
+                values[best],
+                previous_best,
+                target_value,
+                value_tolerance,
               ) {
               termination = FunctionTolerance
-            } else {
-              let relative = match step_tolerance {
-                Some(tolerance) => tolerance.relative
-                None => 0.0
-              }
-              let common_absolute = match step_tolerance {
-                Some(tolerance) => tolerance.absolute
-                None => 0.0
-              }
-              let mut delta_norm = 0.0
-              let mut point_norm = 0.0
-              let mut absolute_reached = true
-              for i, axis in axes {
-                let delta = (population[best][axis] - result_x[axis]).abs()
-                let weight = match step_weights {
-                  Some(weights) => weights[i]
-                  None => 1.0
-                }
-                delta_norm += weight * delta
-                point_norm += weight * population[best][axis].abs()
-                let absolute = match absolute_step_tolerances {
-                  Some(tolerances) => tolerances[axis]
-                  None => common_absolute
-                }
-                if delta >= absolute {
-                  absolute_reached = false
-                }
-              }
-              if delta_norm < relative * point_norm || absolute_reached {
-                termination = ParameterTolerance
-              }
+            } else if nlopt_stop_coordinates(
+                population[best][:],
+                result_x[:],
+                axes[:],
+                step_tolerance,
+                absolute_step_tolerances,
+                step_weights,
+              ) {
+              termination = ParameterTolerance
             }
             result_x = population[best].copy()
             result_value = values[best]

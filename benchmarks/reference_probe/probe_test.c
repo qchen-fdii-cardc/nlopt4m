@@ -1043,6 +1043,112 @@ static void check_isres_fixed(void)
     nlopt_destroy(opt);
 }
 
+static void check_isres_tolerance(int scenario)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 14) > 0);
+    assert(nlopt_set_maxeval(opt, scenario == 6 ? 11 : scenario == 7 ? 34 : 1000) > 0);
+    assert(nlopt_set_min_objective(opt, crs_tolerance_objective, &calls) > 0);
+    assert(nlopt_add_inequality_constraint(opt, trace_isres_inequality, NULL, 0.05) > 0);
+    assert(nlopt_add_equality_constraint(opt, trace_isres_equality, NULL, 0.05) > 0);
+    if (scenario == 0 || scenario == 6) assert(nlopt_set_ftol_abs(opt, 0.1) > 0);
+    if (scenario == 1) assert(nlopt_set_ftol_rel(opt, 0.5) > 0);
+    if (scenario == 2 || scenario == 7) assert(nlopt_set_xtol_abs1(opt, 0.1) > 0);
+    if (scenario == 3) assert(nlopt_set_xtol_rel(opt, 0.5) > 0);
+    if (scenario == 4) {
+        const double tolerances[] = { 0.2, 0.05 };
+        assert(nlopt_set_xtol_abs(opt, tolerances) > 0);
+    }
+    if (scenario == 5) {
+        const double weights[] = { 0.1, 10.0 };
+        assert(nlopt_set_x_weights(opt, weights) > 0);
+        assert(nlopt_set_xtol_rel(opt, 0.2) > 0);
+    }
+    static const int expected_calls[] = { 11, 3, 34, 34, 34, 34, 11, 34 };
+    const double expected_x = scenario == 0 || scenario == 6 ? 0.22370578944475894 :
+        scenario == 1 ? -0.68796271911512696 : 0.30839405450775248;
+    const double expected_y = scenario == 0 || scenario == 6 ? 0.27898772130408367 :
+        scenario == 1 ? 0.31198904067240529 : 0.2840769419674784;
+    const double expected_value = scenario == 0 || scenario == 6 ? 1.5323159808913829 :
+        scenario == 1 ? 2.2401353042132905 : 1.5307252416620025;
+    assert(nlopt_optimize(opt, x, &value) ==
+           (scenario < 2 || scenario == 6 ? NLOPT_FTOL_REACHED : NLOPT_XTOL_REACHED));
+    assert(calls == expected_calls[scenario]);
+    assert(fabs(x[0] - expected_x) < 1e-12);
+    assert(fabs(x[1] - expected_y) < 1e-12);
+    assert(fabs(value - expected_value) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double isres_constant_objective(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 1 && x != NULL && gradient == NULL);
+    ++*calls;
+    return 0.0;
+}
+
+static double isres_constant_constraint(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 1 && x != NULL && gradient == NULL);
+    return *(const double *)data;
+}
+
+static void check_isres_constraint_tolerances(int feasible)
+{
+    const double lower[] = { -1.0 }, upper[] = { 1.0 };
+    double inequality = 0.2, equality = 0.1;
+    double x[] = { 0.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 1);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_set_stopval(opt, 1.0) > 0);
+    assert(nlopt_set_min_objective(opt, isres_constant_objective, &calls) > 0);
+    assert(nlopt_add_inequality_constraint(opt, isres_constant_constraint, &inequality, 0.25) > 0);
+    assert(nlopt_add_inequality_constraint(opt, isres_constant_constraint, &inequality,
+                                            feasible ? 0.25 : 0.1) > 0);
+    assert(nlopt_add_equality_constraint(opt, isres_constant_constraint, &equality, 0.2) > 0);
+    assert(nlopt_optimize(opt, x, &value) ==
+           (feasible ? NLOPT_STOPVAL_REACHED : NLOPT_MAXEVAL_REACHED));
+    assert(calls == 1 && value == 0.0);
+    nlopt_destroy(opt);
+}
+
+static void check_isres_fixed_weights(void)
+{
+    const double lower[] = { -1.0, 3.0, 0.0 }, upper[] = { 1.0, 3.0, 2.0 };
+    const double weights[] = { 0.1, 10.0, 0.2 };
+    double x[] = { 0.8, 3.0, 1.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 14) > 0);
+    assert(nlopt_set_maxeval(opt, 1000) > 0);
+    assert(nlopt_set_xtol_rel(opt, 0.2) > 0);
+    assert(nlopt_set_x_weights(opt, weights) > 0);
+    assert(nlopt_set_min_objective(opt, crs_fixed_tolerance_objective, &calls) > 0);
+    assert(nlopt_add_inequality_constraint(opt, isres_fixed_inequality, NULL, 0.05) > 0);
+    assert(nlopt_add_equality_constraint(opt, isres_fixed_equality, NULL, 0.05) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
+    assert(calls == 34);
+    assert(fabs(value - 1.5307252416620025) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1874,6 +1980,10 @@ int main(void)
     check_isres_trace(19UL);
     check_isres_unconstrained();
     check_isres_fixed();
+    for (int i = 0; i < 8; ++i) check_isres_tolerance(i);
+    check_isres_constraint_tolerances(0);
+    check_isres_constraint_tolerances(1);
+    check_isres_fixed_weights();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
