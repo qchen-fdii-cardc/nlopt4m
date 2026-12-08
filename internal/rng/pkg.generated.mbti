@@ -2,11 +2,19 @@
 package "qchen-fdii-cardc/nlopt4m/internal/rng"
 
 // Values
+pub fn nlopt_mt19937(UInt64) -> NloptMt19937
+
 pub fn rust_chacha8(UInt64) -> RustChaCha8
 
 // Errors
 
 // Types and methods
+pub struct NloptMt19937 {
+  state : Array[UInt32]
+  mut index : Int32
+}
+pub fn NloptMt19937::int(Self, limit~ : Int32) -> Int32
+
 pub struct RustChaCha8 {
   key : Array[UInt32]
   block : Array[UInt32]

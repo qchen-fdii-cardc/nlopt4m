@@ -5,6 +5,29 @@
 #include <assert.h>
 #include <string.h>
 
+extern int nlopt_iurand(int n);
+
+static void check_nlopt_mt_reference(unsigned long seed)
+{
+    static const int expected[][13] = {
+        { 1351727965, 581869302, 1742863087, 1438850938, 545404204,
+          79864660, 1872842240, 2031410265, 610818241, 639913577,
+          614957733, 1289910010, 2030369078 },
+        { 1608637542, 1273642420, 1935803229, 787846414, 996406379,
+          336967606, 1077437785, 108880612, 791707097, 1987059829,
+          347346749, 1443023639, 1839596670 }
+    };
+    const int *sequence = expected[seed == 5489UL ? 0 : 1];
+    int matched = 0;
+    nlopt_srand(seed);
+    for (int i = 0; i < 630; ++i) {
+        int value = nlopt_iurand(0x7fffffff);
+        if (i < 5 || i >= 622)
+            assert(value == sequence[matched++]);
+    }
+    assert(matched == 13);
+}
+
 struct direct_trace {
     int calls;
     double points[5][2];
@@ -359,6 +382,69 @@ static void check_nlopt_direct_noscal_trace(nlopt_algorithm algorithm)
     assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
     assert(calls == 40);
     assert(fabs(value - 0.0035528120713305888) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static const double random_direct_trace[2][35][2] = {
+    {
+      {0.5, 0.5}, {1.0/6, 0.5}, {5.0/6, 0.5}, {1.0/6, 1.0/6},
+      {1.0/6, 5.0/6}, {1.0/6, 13.0/18}, {1.0/6, 17.0/18},
+      {0.5, 1.0/6}, {0.5, 5.0/6}, {1.0/18, 13.0/18}, {5.0/18, 13.0/18},
+      {5.0/6, 1.0/6}, {5.0/6, 5.0/6}, {7.0/54, 13.0/18}, {11.0/54, 13.0/18},
+      {1.0/18, 5.0/6}, {5.0/18, 5.0/6}, {11.0/54, 37.0/54}, {11.0/54, 41.0/54},
+      {1.0/18, 0.5}, {5.0/18, 0.5}, {31.0/162, 37.0/54}, {35.0/162, 37.0/54},
+      {1.0/6, 37.0/54}, {1.0/6, 41.0/54}, {1.0/6, 7.0/18}, {1.0/6, 11.0/18},
+      {11.0/54, 109.0/162}, {11.0/54, 113.0/162}, {7.0/54, 37.0/54},
+      {7.0/54, 41.0/54}, {5.0/18, 7.0/18}, {5.0/18, 11.0/18},
+      {11.0/54, 337.0/486}, {11.0/54, 341.0/486}
+    },
+    {
+      {0.5, 0.5}, {0.5, 1.0/6}, {0.5, 5.0/6}, {1.0/6, 5.0/6},
+      {5.0/6, 5.0/6}, {1.0/18, 5.0/6}, {5.0/18, 5.0/6},
+      {1.0/6, 0.5}, {5.0/6, 0.5}, {1.0/6, 13.0/18}, {1.0/6, 17.0/18},
+      {1.0/6, 1.0/6}, {5.0/6, 1.0/6}, {1.0/6, 37.0/54}, {1.0/6, 41.0/54},
+      {5.0/18, 13.0/18}, {5.0/18, 17.0/18}, {7.0/54, 37.0/54}, {11.0/54, 37.0/54},
+      {1.0/18, 13.0/18}, {1.0/18, 17.0/18}, {31.0/162, 37.0/54},
+      {35.0/162, 37.0/54}, {7.0/54, 13.0/18}, {11.0/54, 13.0/18},
+      {1.0/18, 0.5}, {5.0/18, 0.5}, {11.0/54, 109.0/162}, {11.0/54, 113.0/162},
+      {5.0/18, 37.0/54}, {5.0/18, 41.0/54}, {1.0/6, 7.0/18}, {1.0/6, 11.0/18},
+      {97.0/486, 113.0/162}, {101.0/486, 113.0/162}
+    }
+};
+
+struct random_direct_data {
+    int calls;
+    int seed_index;
+};
+
+static double trace_nlopt_random_direct(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct random_direct_data *trace = data;
+    assert(n == 2 && gradient == NULL);
+    assert(trace->calls < 35);
+    for (unsigned i = 0; i < n; ++i)
+        assert(fabs(x[i] - random_direct_trace[trace->seed_index][trace->calls][i]) < 1e-12);
+    ++trace->calls;
+    return (x[0] - 0.2) * (x[0] - 0.2) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_nlopt_random_direct(unsigned long seed)
+{
+    const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 }, value;
+    struct random_direct_data trace = { 0, seed == 42UL ? 0 : 1 };
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_DIRECT_L_RAND, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_nlopt_random_direct, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 35) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 35);
+    assert(fabs(value - (seed == 42UL ? 2.1846263272875255e-05 :
+                        1.8459245711188521e-05)) < 1e-12);
     nlopt_destroy(opt);
 }
 
@@ -1151,6 +1237,8 @@ static void check_direct_l_noncube(void)
 
 int main(void)
 {
+    check_nlopt_mt_reference(5489UL);
+    check_nlopt_mt_reference(42UL);
     check_nlopt_direct_trace(0);
     check_nlopt_direct_trace(1);
     check_nlopt_direct_initial_stop(NLOPT_GN_DIRECT, 0);
@@ -1164,6 +1252,8 @@ int main(void)
     check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_NOSCAL);
     check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_L_NOSCAL);
     check_nlopt_direct_noscal_trace(NLOPT_GN_DIRECT_L_RAND_NOSCAL);
+    check_nlopt_random_direct(42UL);
+    check_nlopt_random_direct(19UL);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

@@ -20,6 +20,7 @@ priv struct NloptDirectRun {
   rectangles : Array[NloptDirectRectangle]
   locally_biased : Bool
   scaled : Bool
+  random : @rng.NloptMt19937?
   max_evaluations : Int32
   target_value : Double?
   mut best : Array[Double]
@@ -103,7 +104,7 @@ fn NloptDirectRun::divide(
       equal_sides += 1
     }
   }
-  if self.locally_biased || equal_sides == n {
+  if self.random is None && (self.locally_biased || equal_sides == n) {
     let values = Array::make(2 * n, 0.0)
     let order : Array[Int32] = []
     for i in 0..<n {
@@ -149,6 +150,18 @@ fn NloptDirectRun::divide(
       }
     }
   } else {
+    if self.random is Some(generator) && equal_sides > 1 {
+      let mut chosen = generator.int(limit=equal_sides)
+      for i in 0..<n {
+        if longest - rectangle.width[i] <= longest * 0.05 {
+          if chosen == 0 {
+            longest_axis = i
+            break
+          }
+          chosen -= 1
+        }
+      }
+    }
     rectangle.width[longest_axis] *= 1.0 / 3.0
     rectangle.diameter = nlopt_direct_diameter(
       rectangle.width[:],
@@ -292,7 +305,15 @@ pub fn nlopt_gn_direct(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, false, true, magic_epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    false,
+    true,
+    None,
+    magic_epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -323,7 +344,57 @@ pub fn nlopt_gn_direct_l(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, true, true, magic_epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    true,
+    true,
+    None,
+    magic_epsilon,
+    max_iterations,
+    max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// Seeded NLopt-derived scaled `NLOPT_GN_DIRECT_L_RAND`. Uses NLopt 2.11.0's
+/// MT19937 stream, seeded by the low 32 bits of `seed`, to choose a longest
+/// side when several are tied. Each call owns its stream, unlike NLopt's
+/// thread-local global stream. Stopping limitations match `nlopt_gn_direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.nlopt_gn_direct_l_rand(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     seed=42UL,
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn nlopt_gn_direct_l_rand(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed~ : UInt64,
+  magic_epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  nlopt_direct_impl(
+    objective,
+    lower,
+    upper,
+    true,
+    true,
+    Some(@rng.nlopt_mt19937(seed)),
+    magic_epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -355,7 +426,15 @@ pub fn nlopt_gn_direct_noscal(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, true, false, magic_epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    true,
+    false,
+    None,
+    magic_epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -389,7 +468,15 @@ pub fn nlopt_gn_direct_l_noscal(
   target_value? : Double,
 ) -> SearchSolution raise {
   nlopt_direct_impl(
-    objective, lower, upper, true, false, magic_epsilon, max_iterations, max_evaluations,
+    objective,
+    lower,
+    upper,
+    true,
+    false,
+    None,
+    magic_epsilon,
+    max_iterations,
+    max_evaluations,
     target_value,
   )
 }
@@ -401,6 +488,7 @@ fn nlopt_direct_impl(
   upper : ArrayView[Double],
   locally_biased : Bool,
   scaled : Bool,
+  random : @rng.NloptMt19937?,
   magic_epsilon : Double,
   max_iterations : Int32,
   max_evaluations : Int32,
@@ -435,6 +523,7 @@ fn nlopt_direct_impl(
     rectangles: [],
     locally_biased,
     scaled,
+    random,
     max_evaluations,
     target_value,
     best: lo.copy(),

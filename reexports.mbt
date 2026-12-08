@@ -27,6 +27,7 @@ pub using @search {
   direct,
   nlopt_gn_direct,
   nlopt_gn_direct_l,
+  nlopt_gn_direct_l_rand,
   nlopt_gn_direct_noscal,
   nlopt_gn_direct_l_noscal,
   nlopt_gn_direct_l_rand_noscal,

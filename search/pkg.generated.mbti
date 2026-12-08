@@ -54,6 +54,8 @@ pub fn nlopt_gn_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double],
 #alias(nlopt_gn_direct_l_rand_noscal)
 pub fn nlopt_gn_direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
+pub fn nlopt_gn_direct_l_rand((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed~ : UInt64, magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
+
 pub fn nlopt_gn_direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
 #alias(nlopt_ln_neldermead)
