@@ -2,7 +2,7 @@
 test "BOBYQA initial quadratic model matches pinned C" {
   let trace : Array[Array[Double]] = []
   let result = @nlopt_bobyqa.preliminary_model(
-    [0.0, 0.0],
+    @nlopt_bobyqa.adjust_initial([0.0, 0.0], [-2.0, -2.0], [2.0, 2.0], 0.5),
     [-2.0, -2.0],
     [2.0, 2.0],
     0.5,
@@ -61,7 +61,7 @@ test "BOBYQA initial quadratic model matches pinned C" {
 ///|
 test "BOBYQA initialization stops at the evaluation limit" {
   let result = @nlopt_bobyqa.preliminary_model(
-    [0.0, 0.0],
+    @nlopt_bobyqa.adjust_initial([0.0, 0.0], [-2.0, -2.0], [2.0, 2.0], 0.5),
     [-2.0, -2.0],
     [2.0, 2.0],
     0.5,
@@ -77,7 +77,7 @@ test "BOBYQA initialization stops at the evaluation limit" {
 ///|
 test "BOBYQA boundary initialization matches pinned C" {
   let result = @nlopt_bobyqa.preliminary_model(
-    [0.0, 2.0],
+    @nlopt_bobyqa.adjust_initial([0.0, 2.0], [0.0, -2.0], [2.0, 2.0], 0.5),
     [0.0, -2.0],
     [2.0, 2.0],
     0.5,
@@ -111,7 +111,7 @@ test "BOBYQA boundary initialization matches pinned C" {
 ///|
 test "BOBYQA initialization prioritizes target over evaluation budget" {
   let result = @nlopt_bobyqa.preliminary_model(
-    [0.0],
+    @nlopt_bobyqa.adjust_initial([0.0], [-1.0], [1.0], 0.5),
     [-1.0],
     [1.0],
     0.5,
@@ -127,7 +127,12 @@ test "BOBYQA initialization prioritizes target over evaluation budget" {
 ///|
 test "BOBYQA initialization constructs three-dimensional cross terms" {
   let result = @nlopt_bobyqa.preliminary_model(
-    [0.0, 0.0, 0.0],
+    @nlopt_bobyqa.adjust_initial(
+      [0.0, 0.0, 0.0],
+      [-2.0, -2.0, -2.0],
+      [2.0, 2.0, 2.0],
+      0.5,
+    ),
     [-2.0, -2.0, -2.0],
     [2.0, 2.0, 2.0],
     0.5,
@@ -155,7 +160,7 @@ test "BOBYQA initialization constructs three-dimensional cross terms" {
 test "BOBYQA initialization rejects an unadjusted base" {
   try
     @nlopt_bobyqa.preliminary_model(
-      [0.1],
+      { point: [0.1], lower_displacement: [-0.1], upper_displacement: [1.9], },
       [0.0],
       [2.0],
       0.5,

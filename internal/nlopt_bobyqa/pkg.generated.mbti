@@ -7,13 +7,21 @@ import {
 }
 
 // Values
+pub fn adjust_initial(ArrayView[Double], ArrayView[Double], ArrayView[Double], Double) -> AdjustedInitial raise @common.OptimizeError
+
 pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Double, Int32) -> InterpolationUpdate raise @common.OptimizeError
 
-pub fn preliminary_model(ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, Int32, (ArrayView[Double]) -> Double raise, max_evaluations~ : Int32, stop_value? : Double) -> PreliminaryModel raise
+pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], Double, Int32, (ArrayView[Double]) -> Double raise, max_evaluations~ : Int32, stop_value? : Double) -> PreliminaryModel raise
 
 // Errors
 
 // Types and methods
+pub(all) struct AdjustedInitial {
+  point : Array[Double]
+  lower_displacement : Array[Double]
+  upper_displacement : Array[Double]
+}
+
 pub(all) struct InterpolationUpdate {
   bmat : Array[Array[Double]]
   zmat : Array[Array[Double]]

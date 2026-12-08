@@ -25,12 +25,22 @@ pub(all) struct PreliminaryModel {
 }
 
 ///|
-/// Build BOBYQA's initial model at an already adjusted base. Matrix arrays
-/// are column-major; `best` is a zero-based interpolation-point index.
+fn valid_displacement(actual : Double, expected : Double) -> Bool {
+  if actual == expected {
+    return true
+  }
+  actual.is_finite() &&
+  expected.is_finite() &&
+  (actual - expected).abs() <= 2.0e-15 * expected.abs().max(1.0)
+}
+
+///|
+/// Build BOBYQA's initial model at an adjusted base. Matrix arrays are
+/// column-major; `best` is a zero-based interpolation-point index.
 /// Entries beyond `evaluations` have not been sampled when initialization
 /// stops early.
 pub fn preliminary_model(
-  base : ArrayView[Double],
+  initial : AdjustedInitial,
   lower : ArrayView[Double],
   upper : ArrayView[Double],
   radius : Double,
@@ -39,6 +49,7 @@ pub fn preliminary_model(
   max_evaluations~ : Int32,
   stop_value? : Double,
 ) -> PreliminaryModel raise {
+  let base = initial.point
   let n = base.length()
   let npt = interpolation_points
   let wide_n = n.to_int64()
@@ -62,8 +73,13 @@ pub fn preliminary_model(
   if stop_value is Some(target) && !target.is_finite() {
     raise @common.OptimizeError::InvalidInput("invalid BOBYQA stop value")
   }
-  let sl = Array::make(n, 0.0)
-  let su = Array::make(n, 0.0)
+  let sl = initial.lower_displacement
+  let su = initial.upper_displacement
+  if sl.length() != n || su.length() != n {
+    raise @common.OptimizeError::InvalidInput(
+      "invalid BOBYQA bound displacement dimensions",
+    )
+  }
   for j in 0..<n {
     if !base[j].is_finite() ||
       lower[j].is_nan() ||
@@ -72,12 +88,18 @@ pub fn preliminary_model(
       base[j] > upper[j] {
       raise @common.OptimizeError::InvalidInput("invalid BOBYQA initial bounds")
     }
-    sl[j] = lower[j] - base[j]
-    su[j] = upper[j] - base[j]
-    if (lower[j].is_finite() && !sl[j].is_finite()) ||
-      (upper[j].is_finite() && !su[j].is_finite()) {
+    let expected_lower = lower[j] - base[j]
+    let expected_upper = upper[j] - base[j]
+    if (lower[j].is_finite() && !expected_lower.is_finite()) ||
+      (upper[j].is_finite() && !expected_upper.is_finite()) {
       raise @common.OptimizeError::NumericalFailure(
         "BOBYQA bound displacement overflow",
+      )
+    }
+    if !valid_displacement(sl[j], expected_lower) ||
+      !valid_displacement(su[j], expected_upper) {
+      raise @common.OptimizeError::InvalidInput(
+        "invalid BOBYQA bound displacement",
       )
     }
     if upper[j] - lower[j] < 2.0 * radius ||
@@ -234,7 +256,7 @@ pub fn preliminary_model(
     }
   }
   {
-    base: base.to_owned(),
+    base: base.copy(),
     points: xpt,
     values: fval,
     gradient,
