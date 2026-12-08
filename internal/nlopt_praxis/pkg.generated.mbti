@@ -10,9 +10,18 @@ pub fn line_search((Double) -> Double raise, LineSearchInput) -> LineSearchResul
 
 pub fn minfit(Array[Array[Double]]) -> Array[Double]
 
+pub fn quad(QuadState, (ArrayView[Double]) -> Double raise, Double, Double, Double, Double) -> Unit raise
+
+pub fn update_axes(Array[Array[Double]], Array[Double]) -> AxisUpdate
+
 // Errors
 
 // Types and methods
+pub(all) struct AxisUpdate {
+  minimum_curvature : Double
+  ill_conditioned : Bool
+}
+
 pub(all) struct LineSearchInput {
   value : Double
   curvature : Double
@@ -31,6 +40,16 @@ pub(all) struct LineSearchResult {
   value : Double
   curvature : Double
   step : Double
+}
+
+pub(all) struct QuadState {
+  x : Array[Double]
+  q0 : Array[Double]
+  q1 : Array[Double]
+  mut value : Double
+  mut q1_value : Double
+  mut previous_distance : Double
+  mut line_searches : Int32
 }
 
 // Type aliases
