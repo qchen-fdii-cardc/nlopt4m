@@ -96,6 +96,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `nlopt_auglag`, `nlopt_ln_auglag`, `nlopt_ld_auglag`, `nlopt_auglag_eq`, `nlopt_ln_auglag_eq`, `nlopt_ld_auglag_eq` | [Birgin and Martínez](#ref-auglag), [NLopt AUGLAG source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/auglag/auglag.c) | Separate NLopt-derived outer method with finite boxes, combined callbacks, a common constraint tolerance, and explicitly selected Nelder–Mead or Subplex local search. Selected constrained and unconstrained trajectories and budget overshoot match the pinned reference. `AUGLAG_EQ` passes inequalities to the local solver, and therefore rejects them with the currently supported local solvers. Despite the `LD` names, no gradient-based local solver or NLopt's gradient-based default is implemented. Other local solvers, time limits and cancellation are not implemented. Full paper comparison remains outstanding. |
 | `ccsaq` | [Svanberg 2002](#ref-ccsa) | Convex separable quadratic models and conservative retries; uses its own bounded dual and penalty, requires finite boxes, and lacks NLopt's preconditioner. |
 | `mma` | [Svanberg 1987](#ref-mma), [Svanberg 2002](#ref-ccsa) | Uses rational models and moving asymptotes, but different asymptote updates, dual solver and penalty; it is not NLopt MMA. |
+| `nlopt_ld_mma` | [Svanberg 2002](#ref-ccsa), [NLopt MMA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mma/mma.c) | Separate NLopt-derived MMA with default recursive MMA dual optimization. Selected constrained and unconstrained trajectories and stops match the pinned C reference; time limits, cancellation, weighted tolerances and optional MMA parameters are not implemented. Nonfinite callbacks are rejected rather than treated as inactive constraints. A full paper comparison remains outstanding. |
 | `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
 | `nlopt_gn_direct` | [Jones et al.](#ref-direct), [NLopt C DIRECT source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/cdirect/cdirect.c) | Separate scaled NLopt-derived rectangle and hull implementation. It retains NLopt's size rounding and subdivision rules, with function and coordinate tolerances checked against the pinned reference. Time limits and cancellation are not supported; it uses an array-based hull and deterministic coordinate ordering for equal subdivision scores. |
 | `nlopt_gn_direct_l` | [Gablonsky and Kelley](#ref-direct-l), [NLopt C DIRECT source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/cdirect/cdirect.c) | Separate NLopt-derived locally biased diameter, subdivision and selection, with the same stopping and tie limitations as `nlopt_gn_direct`. |
@@ -237,7 +238,7 @@ absolute tolerance.
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
-| `LD_MMA` | Related: `constrained.mma` | A separate NLopt port has begun with the rational dual model and default unconstrained MMA iteration, checked on selected pinned C traces. The constrained outer method remains missing; the existing independent method is unchanged. |
+| `LD_MMA` | Related: `constrained.nlopt_ld_mma` | Separate default-parameter implementation; selected constrained and unconstrained paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
 | `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
@@ -416,12 +417,12 @@ cc -std=c11 -O2 -Wall -Wextra -Werror \
 ./mma-dual-test
 ```
 
-The `mma_unconstrained_test.c` and `mma_recursive_test.c` fixtures additionally
-check an unconstrained trajectory and stopping conditions, and the first trial
-of one constrained problem using NLopt's recursive MMA dual optimizer. Compile
-them with the same command, substituting the fixture filename. These are
-selected checks only: the constrained outer solver and a public NLopt-compatible
-MMA entry point are not yet implemented.
+The `mma_unconstrained_test.c`, `mma_recursive_test.c`,
+`mma_constrained_test.c` and `mma_nan_test.c` fixtures additionally check
+selected unconstrained and constrained trajectories, stops, and the internal
+inactive-NaN behavior. Compile them with the same command, substituting the
+fixture filename. The public MoonBit API intentionally rejects NaN callbacks;
+these fixtures do not establish complete equivalence.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
@@ -480,7 +481,12 @@ inequality callback and one-evaluation budget; equivalence is not established.
 asymptotes and shares the bounded-dual, constraint and error semantics of the
 quadratic variant. Its asymptote update, penalty and dual solver differ from
 NLopt's. The pinned `LD_MMA` probe checks only the initial point, gradient
-callbacks, inequality callback and one-evaluation budget.
+callbacks, inequality callback and one-evaluation budget for that independent
+method. Separately, `constrained.nlopt_ld_mma` ports NLopt's default rational
+model and recursive MMA dual iterations. It accepts infinite bounds and
+inequalities, rejects equality and nonfinite callback values, and returns
+NLopt's selected point even when it is infeasible. Selected reference
+comparisons are described above; full equivalence is not claimed.
 
 An optional standalone C smoke probe can inspect an installed NLopt build
 without adding it to the MoonBit solver dependencies:

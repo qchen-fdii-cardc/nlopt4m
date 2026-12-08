@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn constrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> ConstrainedSample raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double]) -> ConstrainedResult raise
+
 pub fn dual_evaluate(DualModel, ArrayView[Double]) -> DualEvaluation raise @common.OptimizeError
 
 pub fn unconstrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Array[Double]) raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double]) -> UnconstrainedResult raise
@@ -14,6 +16,20 @@ pub fn unconstrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Do
 // Errors
 
 // Types and methods
+pub(all) struct ConstrainedResult {
+  point : Array[Double]
+  sample : ConstrainedSample
+  evaluations : Int32
+  stop : UnconstrainedStop
+}
+
+pub(all) struct ConstrainedSample {
+  objective : Double
+  gradient : Array[Double]
+  constraints : Array[Double]
+  constraint_gradients : Array[Array[Double]]
+}
+
 pub(all) struct DualEvaluation {
   value : Double
   gradient : Array[Double]

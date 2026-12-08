@@ -17,6 +17,8 @@ pub fn equality_newton((ArrayView[Double]) -> ConstrainedEvaluation raise, (Arra
 
 pub fn mma((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, max_dual_sweeps? : Int32) -> MmaSolution raise
 
+pub fn nlopt_ld_mma((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], inequality_count~ : Int32, constraint_tolerance? : Double, inequality_tolerances? : Array[Double], max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> NloptMmaSolution raise
+
 pub fn quadratic_minimize(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32) -> QuadraticSolution raise @common.OptimizeError
 
 pub fn sqp_with_restoration((ArrayView[Double]) -> ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_subproblem_iterations? : Int32, max_subproblem_evaluations? : Int32, max_restoration_iterations? : Int32, restoration_damping? : Double, restoration_reduction? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> SqpSolution raise
@@ -74,6 +76,24 @@ pub(all) struct MmaSolution {
   iterations : Int32
   evaluations : Int32
   termination : @common.Termination
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptMmaSolution {
+  x : Array[Double]
+  value : Double
+  constraint_violation : Double
+  feasible : Bool
+  evaluations : Int32
+  termination : NloptMmaTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptMmaTermination {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  EvaluationLimit
 }
 
 #derive(@debug.Debug)

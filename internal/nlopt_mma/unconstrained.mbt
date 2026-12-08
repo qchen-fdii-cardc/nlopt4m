@@ -45,6 +45,76 @@ fn unconstrained_result(
 }
 
 ///|
+fn mma_function_stopped(
+  current : Double,
+  previous : Double,
+  relative : Double,
+  absolute : Double,
+) -> Bool {
+  let difference = (current - previous).abs()
+  difference < absolute ||
+  difference < relative * (current.abs() + previous.abs()) * 0.5 ||
+  (relative > 0.0 && current == previous)
+}
+
+///|
+fn mma_parameter_stopped(
+  current : ArrayView[Double],
+  previous : ArrayView[Double],
+  relative : Double,
+  absolute : ArrayView[Double]?,
+) -> Bool {
+  let mut distance = 0.0
+  let mut norm = 0.0
+  for j in 0..<current.length() {
+    distance += (current[j] - previous[j]).abs()
+    norm += current[j].abs()
+  }
+  if distance < relative * norm {
+    return true
+  }
+  if absolute is Some(values) {
+    for j in 0..<current.length() {
+      if (current[j] - previous[j]).abs() >= values[j] {
+        return false
+      }
+    }
+    return true
+  }
+  false
+}
+
+///|
+fn mma_update_sigma(
+  sigma : Array[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  current : ArrayView[Double],
+  previous : ArrayView[Double],
+  previous_previous : ArrayView[Double],
+) -> Unit raise @common.OptimizeError {
+  for j in 0..<sigma.length() {
+    let progress = (current[j] - previous[j]) *
+      (previous[j] - previous_previous[j])
+    let factor = if progress < 0.0 {
+      0.7
+    } else if progress > 0.0 {
+      1.2
+    } else {
+      1.0
+    }
+    sigma[j] *= factor
+    if !lower[j].is_inf() && !upper[j].is_inf() {
+      let width = upper[j] - lower[j]
+      sigma[j] = sigma[j].min(10.0 * width).max(0.01 * width)
+    }
+    if !sigma[j].is_finite() {
+      raise @common.OptimizeError::NumericalFailure("MMA scale overflow")
+    }
+  }
+}
+
+///|
 /// NLopt's default unconstrained MMA iteration, used to minimize its dual.
 pub fn unconstrained_minimize(
   initial : ArrayView[Double],
@@ -181,54 +251,19 @@ pub fn unconstrained_minimize(
         raise @common.OptimizeError::NumericalFailure("MMA rho overflow")
       }
     }
-    let difference = (current_value - previous_value).abs()
-    let function_stopped = difference < ftol_absolute ||
-      difference <
-      ftol_relative * (current_value.abs() + previous_value.abs()) * 0.5 ||
-      (ftol_relative > 0.0 && current_value == previous_value)
-    let mut distance = 0.0
-    let mut norm = 0.0
-    for j in 0..<n {
-      distance += (current[j] - previous[j]).abs()
-      norm += current[j].abs()
-    }
-    let mut parameter_stopped = distance < xtol_relative * norm
-    if xtol_absolute is Some(tolerances) {
-      let mut all_within = true
-      for j in 0..<n {
-        if (current[j] - previous[j]).abs() >= tolerances[j] {
-          all_within = false
-        }
-      }
-      parameter_stopped = parameter_stopped || all_within
-    }
-    if parameter_stopped {
+    if mma_parameter_stopped(current, previous, xtol_relative, xtol_absolute) {
       return unconstrained_result(point, value, evaluations, ParameterTolerance)
     }
-    if function_stopped {
+    if mma_function_stopped(
+        current_value, previous_value, ftol_relative, ftol_absolute,
+      ) {
       return unconstrained_result(point, value, evaluations, FunctionTolerance)
     }
     rho = (0.1 * rho).max(1.0e-5)
     if iteration > 1 {
-      for j in 0..<n {
-        let progress = (current[j] - previous[j]) *
-          (previous[j] - previous_previous[j])
-        let factor = if progress < 0.0 {
-          0.7
-        } else if progress > 0.0 {
-          1.2
-        } else {
-          1.0
-        }
-        sigma[j] *= factor
-        if !lower[j].is_inf() && !upper[j].is_inf() {
-          let width = upper[j] - lower[j]
-          sigma[j] = sigma[j].min(10.0 * width).max(0.01 * width)
-        }
-        if !sigma[j].is_finite() {
-          raise @common.OptimizeError::NumericalFailure("MMA scale overflow")
-        }
-      }
+      mma_update_sigma(
+        sigma, lower, upper, current, previous, previous_previous,
+      )
     }
   }
 }
