@@ -526,6 +526,10 @@ For the in-progress `newuoa_lagrange_values_test.c`, use
 `newuoa-lagrange-instrumented.c`, and compile with `-O0` instead of `-O2`.
 It checks the update vector and coefficient in one natural solver state and
 one artificial sign-partition and nonzero-BMAT state.
+The similarly instrumented `newuoa_model_update_test.c` uses
+`instrument_newuoa_model_update.mbtx` and output name
+`newuoa-model-update-instrumented.c` to check model replacement in one natural
+state and one artificial state with a nonzero implicit Hessian coefficient.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

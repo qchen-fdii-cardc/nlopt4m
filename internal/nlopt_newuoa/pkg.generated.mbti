@@ -21,6 +21,8 @@ pub fn lagrange_values(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Ar
 
 pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation raise @common.OptimizeError
 
+pub fn replace_model_point(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, ArrayView[Double], Double, Double) -> ModelUpdate raise @common.OptimizeError
+
 pub fn sphere_constraint(ArrayView[Double], Double) -> ModelEvaluation raise @common.OptimizeError
 
 pub fn unbounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Double) -> GeometryStep raise @common.OptimizeError
@@ -77,6 +79,14 @@ pub(all) struct LagrangeValues {
 pub(all) struct ModelEvaluation {
   value : Double
   gradient : Array[Double]
+}
+
+pub(all) struct ModelUpdate {
+  points : Array[Array[Double]]
+  values : Array[Double]
+  gradient : Array[Double]
+  hessian : Array[Double]
+  implicit_hessian : Array[Double]
 }
 
 pub(all) struct QuadraticModel {
