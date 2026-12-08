@@ -8,7 +8,7 @@ fn check_nlopt_simplex_trace(
   expected : ArrayView[Array[Double]],
 ) -> Unit raise {
   let points : Array[Array[Double]] = []
-  let result = @nlopt4m.nlopt_nelder_mead(
+  let result = @nlopt4m.nlopt_ln_neldermead(
     x => {
       points.push(x.to_owned())
       objective(x)

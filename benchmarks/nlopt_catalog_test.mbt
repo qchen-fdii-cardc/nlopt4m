@@ -138,12 +138,12 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_LN_SBPLX" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.nlopt_subplex"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_ln_sbplx"))
       }
       "NLOPT_LN_NELDERMEAD" => {
         assert_true(algorithm.alignment is Related)
         assert_true(
-          algorithm.related_solver is Some("search.nlopt_nelder_mead"),
+          algorithm.related_solver is Some("search.nlopt_ln_neldermead"),
         )
       }
       "NLOPT_LN_PRAXIS" => {

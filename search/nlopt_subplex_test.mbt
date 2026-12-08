@@ -33,7 +33,7 @@ test "NLopt Subplex matches pinned Rosenbrock trial sequence" {
     [-0.825244140625, 0.67315673828125],
   ]
   let calls = Ref(0)
-  let result = @nlopt4m.nlopt_subplex(
+  let result = @nlopt4m.nlopt_ln_sbplx(
     x => {
       let index = calls.val
       calls.val += 1

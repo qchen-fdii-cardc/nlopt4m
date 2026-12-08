@@ -406,7 +406,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.nlopt_subplex"),
+    Some("search.nlopt_ln_sbplx"),
   )
   add_nlopt_family(
     algorithms,
@@ -416,7 +416,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.nlopt_nelder_mead"),
+    Some("search.nlopt_ln_neldermead"),
   )
   add_nlopt_family(
     algorithms,

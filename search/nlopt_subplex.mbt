@@ -56,6 +56,7 @@ fn nlopt_subplex_group_size(
 ///   assert_true(result.termination is StopValue)
 /// }
 /// ```
+#alias(nlopt_ln_sbplx)
 pub fn nlopt_subplex(
   objective : (ArrayView[Double]) -> Double raise,
   initial : ArrayView[Double],

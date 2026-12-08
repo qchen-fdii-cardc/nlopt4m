@@ -436,6 +436,7 @@ fn nlopt_simplex_validate_tolerances(
 ///   assert_true(result.termination is StopValue)
 /// }
 /// ```
+#alias(nlopt_ln_neldermead)
 pub fn nlopt_nelder_mead(
   objective : (ArrayView[Double]) -> Double raise,
   initial : ArrayView[Double],

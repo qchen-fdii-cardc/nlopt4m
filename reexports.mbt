@@ -54,6 +54,8 @@ pub using @search {
   nelder_mead,
   nlopt_nelder_mead,
   nlopt_subplex,
+  nlopt_ln_neldermead,
+  nlopt_ln_sbplx,
   type NloptSimplexSolution,
   type NloptSimplexTermination,
   differential_evolution,
