@@ -61,8 +61,10 @@ fn nlopt_auglag_measure(
 }
 
 ///|
-/// NLopt 2.11.0-derived `NLOPT_AUGLAG` and `NLOPT_LN_AUGLAG` using a
-/// Nelder-Mead or Subplex subsidiary solver. The combined callback follows
+/// NLopt 2.11.0-derived `NLOPT_AUGLAG`, `NLOPT_LN_AUGLAG` and
+/// `NLOPT_LD_AUGLAG` using a Nelder-Mead or Subplex subsidiary solver.
+/// The `LD` default is gradient-based in NLopt, but this API defaults to
+/// Nelder-Mead and does not support gradient local solvers. The combined callback follows
 /// nlopt4m's `g(x) >= 0` convention; declared constraint counts are checked
 /// on every call. Only finite boxes, a common constraint tolerance and these
 /// two local solvers are currently supported. The local coordinate tolerance
@@ -91,6 +93,7 @@ fn nlopt_auglag_measure(
 /// }
 /// ```
 #alias(nlopt_ln_auglag)
+#alias(nlopt_ld_auglag)
 pub fn nlopt_auglag(
   objective : (ArrayView[Double]) -> ValueConstraints raise,
   initial : ArrayView[Double],

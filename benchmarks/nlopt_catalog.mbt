@@ -273,7 +273,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     true,
     Standard,
-    Some("search.mlsl_projected_gradient"),
+    Some("search.nlopt_gd_mlsl"),
   )
   add_nlopt_family(
     algorithms,
@@ -283,7 +283,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     true,
     Standard,
-    Some("search.mlsl_halton_projected_gradient"),
+    Some("search.nlopt_gd_mlsl_lds"),
   )
   add_nlopt_family(
     algorithms,
@@ -436,7 +436,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     EqualitiesAndInequalities,
     true,
     Standard,
-    Some("constrained.augmented_lagrangian"),
+    Some("search.nlopt_ld_auglag"),
   )
   add_nlopt_family(
     algorithms,
@@ -456,7 +456,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     SubsidiaryInequalities,
     true,
     Standard,
-    Some("constrained.augmented_lagrangian"),
+    Some("search.nlopt_ld_auglag_eq"),
   )
   algorithms
 }

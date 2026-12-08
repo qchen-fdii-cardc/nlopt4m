@@ -1195,7 +1195,7 @@ static double trace_mlsl(unsigned n, const double *x, double *gradient, void *da
     return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
 }
 
-static void check_mlsl_trace(unsigned long seed)
+static void check_mlsl_trace(nlopt_algorithm algorithm, unsigned long seed)
 {
     const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
     double x[] = { 0.8, 1.8 }, value;
@@ -1224,7 +1224,7 @@ static void check_mlsl_trace(unsigned long seed)
     const double expected_y = seed == 42UL ? 0.7038782476909482 : 0.70023171198666134;
     const double expected_value = seed == 42UL ? 0.00031583680534208735 : 0.000090500861959010289;
     nlopt_srand(seed);
-    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
     assert(opt != NULL && local != NULL);
     assert(nlopt_set_xtol_rel(local, 0.05) > 0);
@@ -1409,13 +1409,13 @@ static void check_mlsl_subplex(unsigned long seed)
     nlopt_destroy(opt);
 }
 
-static void check_mlsl_sobol(nlopt_algorithm local_algorithm)
+static void check_mlsl_sobol(nlopt_algorithm algorithm, nlopt_algorithm local_algorithm)
 {
     const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
     double x[] = { 0.8, 1.8 }, value;
     struct mlsl_trace trace = { 0 };
     nlopt_srand(42UL);
-    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL_LDS, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     nlopt_opt local = nlopt_create(local_algorithm, 2);
     assert(opt && local);
     assert(nlopt_set_xtol_rel(local, 0.05) > 0);
@@ -1529,13 +1529,14 @@ static double trace_auglag_inequality(unsigned n, const double *x, double *gradi
     return trace->inequality_bound - x[0];
 }
 
-static void check_auglag_trace(nlopt_algorithm local_algorithm, int budget, int scenario)
+static void check_auglag_trace(nlopt_algorithm algorithm, nlopt_algorithm local_algorithm,
+                               int budget, int scenario)
 {
     double lower[] = { -2.0, -2.0 }, upper[] = { 2.0, 2.0 };
     double x[] = { 0.8, 1.8 }, value;
     struct auglag_trace trace = { .inequality_bound = scenario == 1 ? 1.4 : 0.4 };
     if (scenario == 4) lower[0] = upper[0] = 0.8;
-    nlopt_opt opt = nlopt_create(NLOPT_AUGLAG, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     nlopt_opt local = nlopt_create(local_algorithm, 2);
     assert(opt && local);
     assert(nlopt_set_xtol_rel(local, 0.05) > 0);
@@ -2467,29 +2468,37 @@ int main(void)
     check_isres_constraint_tolerances(0);
     check_isres_constraint_tolerances(1);
     check_isres_fixed_weights();
-    check_mlsl_trace(42UL);
-    check_mlsl_trace(19UL);
+    check_mlsl_trace(NLOPT_GN_MLSL, 42UL);
+    check_mlsl_trace(NLOPT_GN_MLSL, 19UL);
+    check_mlsl_trace(NLOPT_GD_MLSL, 42UL);
+    check_mlsl_trace(NLOPT_GD_MLSL, 19UL);
     check_mlsl_flat();
     check_mlsl_fixed();
     check_mlsl_population();
     check_mlsl_1d();
     check_mlsl_subplex(42UL);
-    check_mlsl_sobol(NLOPT_LN_NELDERMEAD);
-    check_mlsl_sobol(NLOPT_LN_SBPLX);
+    check_mlsl_sobol(NLOPT_GN_MLSL_LDS, NLOPT_LN_NELDERMEAD);
+    check_mlsl_sobol(NLOPT_GN_MLSL_LDS, NLOPT_LN_SBPLX);
+    check_mlsl_sobol(NLOPT_GD_MLSL_LDS, NLOPT_LN_NELDERMEAD);
+    check_mlsl_sobol(NLOPT_GD_MLSL_LDS, NLOPT_LN_SBPLX);
     check_mlsl_all_fixed(NLOPT_GN_MLSL);
     check_mlsl_all_fixed(NLOPT_GN_MLSL_LDS);
     check_mlsl_sobol_population();
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 0);
-    check_auglag_trace(NLOPT_LN_SBPLX, 80, 0);
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 1, 0);
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 1);
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 2);
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 3);
-    check_auglag_trace(NLOPT_LN_NELDERMEAD, 80, 4);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 0);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_SBPLX, 80, 0);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 1, 0);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 1);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 2);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 3);
+    check_auglag_trace(NLOPT_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 4);
+    check_auglag_trace(NLOPT_LD_AUGLAG, NLOPT_LN_NELDERMEAD, 80, 0);
+    check_auglag_trace(NLOPT_LD_AUGLAG, NLOPT_LN_SBPLX, 80, 0);
     check_auglag_eq(NLOPT_AUGLAG_EQ, NLOPT_LN_NELDERMEAD, 0);
     check_auglag_eq(NLOPT_LN_AUGLAG_EQ, NLOPT_LN_SBPLX, 0);
     check_auglag_eq(NLOPT_AUGLAG_EQ, NLOPT_LN_NELDERMEAD, 1);
     check_auglag_eq(NLOPT_LN_AUGLAG_EQ, NLOPT_LN_SBPLX, 1);
+    check_auglag_eq(NLOPT_LD_AUGLAG_EQ, NLOPT_LN_NELDERMEAD, 0);
+    check_auglag_eq(NLOPT_LD_AUGLAG_EQ, NLOPT_LN_SBPLX, 1);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

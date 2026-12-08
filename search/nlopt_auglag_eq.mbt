@@ -1,6 +1,7 @@
 ///|
-/// NLopt-derived `NLOPT_AUGLAG_EQ` and `NLOPT_LN_AUGLAG_EQ` with
-/// Nelder-Mead or Subplex local search. These local solvers do not accept
+/// NLopt-derived `NLOPT_AUGLAG_EQ`, `NLOPT_LN_AUGLAG_EQ` and
+/// `NLOPT_LD_AUGLAG_EQ` with Nelder-Mead or Subplex local search. This API
+/// defaults to Nelder-Mead, not NLopt's gradient-based `LD` default. These solvers do not accept
 /// inequalities, so a nonzero `inequality_count` is rejected before the
 /// callback is evaluated, as by NLopt. Equalities are handled by the same
 /// augmented-Lagrangian outer method as `nlopt_auglag`.
@@ -23,6 +24,7 @@
 /// }
 /// ```
 #alias(nlopt_ln_auglag_eq)
+#alias(nlopt_ld_auglag_eq)
 pub fn nlopt_auglag_eq(
   objective : (ArrayView[Double]) -> ValueConstraints raise,
   initial : ArrayView[Double],

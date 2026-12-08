@@ -83,15 +83,12 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_GD_MLSL" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(
-          algorithm.related_solver is Some("search.mlsl_projected_gradient"),
-        )
+        assert_true(algorithm.related_solver is Some("search.nlopt_gd_mlsl"))
       }
       "NLOPT_GD_MLSL_LDS" => {
         assert_true(algorithm.alignment is Related)
         assert_true(
-          algorithm.related_solver
-          is Some("search.mlsl_halton_projected_gradient"),
+          algorithm.related_solver is Some("search.nlopt_gd_mlsl_lds"),
         )
       }
       "NLOPT_LN_COBYLA" => {
@@ -139,6 +136,16 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
         assert_true(algorithm.related_solver is Some("search.nlopt_auglag"))
         assert_true(algorithm.subsidiary)
+      }
+      "NLOPT_LD_AUGLAG" => {
+        assert_true(algorithm.constraints is EqualitiesAndInequalities)
+        assert_true(algorithm.related_solver is Some("search.nlopt_ld_auglag"))
+      }
+      "NLOPT_LD_AUGLAG_EQ" => {
+        assert_true(algorithm.constraints is SubsidiaryInequalities)
+        assert_true(
+          algorithm.related_solver is Some("search.nlopt_ld_auglag_eq"),
+        )
       }
       "NLOPT_LN_NEWUOA" => {
         assert_true(algorithm.bounds is UnconstrainedOnly)

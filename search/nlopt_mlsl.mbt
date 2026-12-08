@@ -113,7 +113,8 @@ fn nlopt_mlsl_radius(
 }
 
 ///|
-/// NLopt 2.11.0-derived random `NLOPT_GN_MLSL` and `NLOPT_G_MLSL`.
+/// NLopt 2.11.0-derived random `NLOPT_GN_MLSL`, `NLOPT_G_MLSL` and
+/// `NLOPT_GD_MLSL` with a derivative-free subsidiary.
 /// The subsidiary solver is NLopt-derived Nelder-Mead or Subplex and must have
 /// a nonzero `local_step_tolerance`. Its initial step follows NLopt's default
 /// box heuristic. The low 32 bits of `seed`
@@ -121,6 +122,9 @@ fn nlopt_mlsl_radius(
 /// rounds and is an nlopt4m extension. A target is reached only when the
 /// objective is strictly less than `target_value`. Other subsidiary solvers,
 /// time limits and cancellation are not yet supported.
+/// The `GD` name in NLopt normally selects a gradient-based default local
+/// solver; this API defaults to Nelder-Mead and provides no gradient local
+/// solvers.
 ///
 /// ```mbt check
 /// test {
@@ -137,6 +141,7 @@ fn nlopt_mlsl_radius(
 /// }
 /// ```
 #alias(nlopt_g_mlsl)
+#alias(nlopt_gd_mlsl)
 pub fn nlopt_gn_mlsl(
   objective : (ArrayView[Double]) -> Double raise,
   initial : ArrayView[Double],
@@ -169,7 +174,8 @@ pub fn nlopt_gn_mlsl(
 }
 
 ///|
-/// NLopt-derived Sobol `NLOPT_GN_MLSL_LDS` and `NLOPT_G_MLSL_LDS`.
+/// NLopt-derived Sobol `NLOPT_GN_MLSL_LDS`, `NLOPT_G_MLSL_LDS` and
+/// `NLOPT_GD_MLSL_LDS` with a derivative-free subsidiary.
 /// Uses up to 1111 dimensions and skips NLopt's initial power-of-two prefix.
 /// `seed` is used only if the 32-bit Sobol sequence is exhausted.
 /// The subsidiary solvers and stopping limits match `nlopt_gn_mlsl`.
@@ -193,6 +199,7 @@ pub fn nlopt_gn_mlsl(
 /// }
 /// ```
 #alias(nlopt_g_mlsl_lds)
+#alias(nlopt_gd_mlsl_lds)
 pub fn nlopt_gn_mlsl_lds(
   objective : (ArrayView[Double]) -> Double raise,
   initial : ArrayView[Double],
