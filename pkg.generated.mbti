@@ -71,6 +71,8 @@ pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], Array
 
 pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : @local.LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @local.NewtonCgSolution raise
 
+pub fn nlopt_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
 pub fn particle_swarm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, inertia? : Double, cognitive? : Double, social? : Double, velocity_limit? : Double, rust_compatible_rng? : Bool, initial_population? : Array[Array[Double]], target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.GlobalSolution raise
 
 pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.SearchSolution raise

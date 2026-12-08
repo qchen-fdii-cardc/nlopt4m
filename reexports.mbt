@@ -52,6 +52,7 @@ pub using @search {
   direct_noscal,
   pattern_search,
   nelder_mead,
+  nlopt_nelder_mead,
   differential_evolution,
   particle_swarm,
   directional_difference,

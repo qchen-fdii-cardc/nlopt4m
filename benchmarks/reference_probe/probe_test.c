@@ -297,6 +297,81 @@ static void check_original_direct_infeasible_selection(nlopt_algorithm algorithm
     nlopt_destroy(trace.opt);
 }
 
+static const double simplex_rosenbrock[][2] = {
+    {-1.2, 1.0}, {-0.7, 1.0}, {-1.2, 1.25}, {-1.7, 1.25},
+    {-0.95, 1.0625}, {-0.95, 1.3125}, {-1.0125, 1.234375},
+    {-0.7625, 1.046875}, {-1.090625, 1.19921875}, {-1.028125, 1.02734375},
+    {-1.0359375, 0.923828125}, {-1.16875, 1.1640625},
+    {-1.0046875, 1.087890625}, {-1.1140625, 1.138671875},
+    {-1.03203125, 1.1005859375}, {-0.96953125, 0.9287109375},
+    {-0.908984375, 0.79345703125}, {-0.905078125, 0.72021484375},
+    {-1.00029296875, 1.0054931640625}, {-0.88115234375, 0.7716064453125}
+};
+
+static const double simplex_bounded[][2] = {
+    {0.98, 0.02}, {0.48, 0.02}, {0.98, 0.52}, {1.0, 0.52},
+    {1.0, 1.0}, {0.995, 0.77}, {0.975, 0.77}, {0.9625, 0.895},
+    {0.99, 1.0}, {0.9825, 0.645}, {0.9625, 0.645}, {0.94625, 0.5825},
+    {0.955, 0.77}, {0.94125, 0.8325}, {0.9425, 0.645}
+};
+
+static const double simplex_plateau[][2] = {
+    {0.0, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.0, -1.0},
+    {0.75, 0.5}, {0.5, 0.0}, {0.5, 0.5}, {0.0, -0.5},
+    {0.375, 0.25}, {0.25, 0.0}, {0.25, 0.25}, {0.0, -0.25},
+    {0.1875, 0.125}, {0.125, 0.0}, {0.125, 0.125}
+};
+
+struct simplex_trace {
+    const double (*expected)[2];
+    int calls;
+    int limit;
+    int scenario;
+};
+
+static double trace_simplex(unsigned n, const double *x, double *gradient,
+                            void *data)
+{
+    struct simplex_trace *trace = data;
+    assert(n == 2 && gradient == NULL && trace->calls < trace->limit);
+    for (unsigned i = 0; i < n; ++i)
+        assert(fabs(x[i] - trace->expected[trace->calls][i]) < 1e-12);
+    ++trace->calls;
+    if (trace->scenario == 0) {
+        const double a = 1.0 - x[0], b = x[1] - x[0] * x[0];
+        return a * a + 100.0 * b * b;
+    }
+    if (trace->scenario == 1) {
+        const double a = x[0] - 0.8, b = x[1] - 0.7;
+        return a * a + b * b;
+    }
+    return 1.0;
+}
+
+static void check_nlopt_simplex_trace(int scenario)
+{
+    double x[] = { -1.2, 1.0 }, step[] = { 0.5, 0.25 }, value;
+    struct simplex_trace trace = { simplex_rosenbrock, 0, 20, scenario };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt != NULL);
+    if (scenario == 1) {
+        const double lower[] = { 0.0, 0.0 }, upper[] = { 1.0, 1.0 };
+        x[0] = 0.98; x[1] = 0.02; step[0] = step[1] = 0.5;
+        trace.expected = simplex_bounded; trace.limit = 15;
+        assert(nlopt_set_lower_bounds(opt, lower) > 0);
+        assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    } else if (scenario == 2) {
+        x[0] = x[1] = 0.0; step[0] = step[1] = 1.0;
+        trace.expected = simplex_plateau; trace.limit = 15;
+    }
+    assert(nlopt_set_min_objective(opt, trace_simplex, &trace) > 0);
+    assert(nlopt_set_initial_step(opt, step) > 0);
+    assert(nlopt_set_maxeval(opt, trace.limit) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == trace.limit);
+    nlopt_destroy(opt);
+}
+
 struct ags_trace {
     int first;
     int second;
@@ -574,6 +649,9 @@ int main(void)
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT_L);
     check_original_direct_infeasible_selection(NLOPT_GN_ORIG_DIRECT);
     check_original_direct_infeasible_selection(NLOPT_GN_ORIG_DIRECT_L);
+    check_nlopt_simplex_trace(0);
+    check_nlopt_simplex_trace(1);
+    check_nlopt_simplex_trace(2);
     check_ags_indexed_constraints();
     check_stogo_rosenbrock(NLOPT_GD_STOGO);
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
