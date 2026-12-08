@@ -23,6 +23,8 @@ pub fn replacement_candidate(LagrangeModel, LagrangeValues, ArrayView[Double], D
 
 pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> ScaledProblem raise @common.OptimizeError
 
+pub fn shift_model_base(QuadraticModel, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> ShiftedModel raise @common.OptimizeError
+
 pub fn trust_region_step(TrustRegionModel) -> TrustRegionStep raise @common.OptimizeError
 
 pub fn update_quadratic_model(QuadraticModel, LagrangeValues, ArrayView[Double], ArrayView[Double], Double, Int32, Double) -> QuadraticUpdate raise @common.OptimizeError
@@ -134,6 +136,14 @@ pub(all) struct ScaledProblem {
   upper : Array[Double]
   initial_radius : Double
   final_radius : Double
+}
+
+pub(all) struct ShiftedModel {
+  model : QuadraticModel
+  base : Array[Double]
+  trial : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
 }
 
 pub(all) struct TrustRegionModel {

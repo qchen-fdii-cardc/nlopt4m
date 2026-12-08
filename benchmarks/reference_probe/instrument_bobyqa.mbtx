@@ -82,6 +82,29 @@ async fn main {
     #|    if (ntrits > 0) bobyqa_probe_least_after(*n, *npt, itest, &gopt[1],
     #|                                              &hq[1], &pq[1]);
     #|/*     If a trust region step has provided a sufficient decrease in F, then */
+  let shift_marker = "    if (dsq <= xoptsq * .001) {"
+  guard source.find(shift_marker) is Some(_) else {
+    fail("missing BOBYQA base shift")
+  }
+  let shift_inserted =
+    #|    if (dsq <= xoptsq * .001) {
+    #|        bobyqa_probe_shift_before(*n, *npt, kopt, &xbase[1], &xpt[xpt_offset],
+    #|                                   &xopt[1], &xnew[1], &sl[1], &su[1], &hq[1],
+    #|                                   &pq[1], &bmat[bmat_offset], &zmat[zmat_offset]);
+  let shift_after_marker =
+    #|	xoptsq = zero;
+    #|    }
+    #|    if (ntrits == 0) {
+  guard source.find(shift_after_marker) is Some(_) else {
+    fail("missing BOBYQA base shift completion")
+  }
+  let shift_after_inserted =
+    #|        bobyqa_probe_shift_after(*n, *npt, kopt, &xbase[1], &xpt[xpt_offset],
+    #|                                  &xopt[1], &xnew[1], &sl[1], &su[1], &hq[1],
+    #|                                  &pq[1], &bmat[bmat_offset], &zmat[zmat_offset]);
+    #|	xoptsq = zero;
+    #|    }
+    #|    if (ntrits == 0) {
   let instrumented = source
     .replace(old=marker, new=inserted)
     .replace(old=replacement_marker, new=replacement_inserted)
@@ -91,5 +114,7 @@ async fn main {
     .replace(old=least_marker, new=least_inserted)
     .replace(old=force_marker, new=force_inserted)
     .replace(old=least_after_marker, new=least_after_inserted)
+    .replace(old=shift_marker, new=shift_inserted)
+    .replace(old=shift_after_marker, new=shift_after_inserted)
   @fs.write_text(args[2], instrumented, create_mode=CreateNew)
 }

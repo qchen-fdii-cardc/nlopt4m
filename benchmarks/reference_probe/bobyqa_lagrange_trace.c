@@ -20,6 +20,12 @@ static void bobyqa_probe_least_before(int, int, int, double, double,
                                       double *, double *, double *);
 static void bobyqa_probe_least_after(int, int, int, double *, double *, double *);
 static void bobyqa_probe_force_gradient(int, double *, int *);
+static void bobyqa_probe_shift_before(int, int, int, double *, double *, double *,
+                                      double *, double *, double *, double *,
+                                      double *, double *, double *);
+static void bobyqa_probe_shift_after(int, int, int, double *, double *, double *,
+                                     double *, double *, double *, double *,
+                                     double *, double *, double *);
 #include "bobyqa-instrumented.c"
 
 static int samples;
@@ -29,6 +35,60 @@ static int model_samples;
 static int nonlinear;
 static int least_samples;
 static int forced;
+static int shifts;
+
+static void check_values(const char *, const double *, const double *, int);
+
+static void bobyqa_probe_shift_before(int n, int npt, int best, double *base,
+                                      double *points, double *point, double *trial,
+                                      double *lower, double *upper, double *hessian,
+                                      double *implicit, double *bmat, double *zmat)
+{
+    const double expected_point[] = {-0.57142857142857129, 0.54285714285714282};
+    const double expected_points[] = {
+        -0.57142857142857129, -0.5, -0.61751164021527594, -0.54269826531506982, -0.59545530402681834, -0.5,
+        0.54285714285714282, 0, 0.52345738071427494, 0.58377864711376193, 0.58670592984894376, 0.5,
+    };
+    const double expected_bmat[] = {
+        -445.18442056492341, -2.31858500258959, 109.02836455888456, -21.683023560680308, 198.13055879449578, 162.02710577481284, 0, 0,
+        -31.447344926376825, -3.412721469522328, 78.600887562988206, 114.39654686591636, -124.40182896974549, -33.7355390632599, 0, 0,
+    };
+    (void)base; (void)trial; (void)lower; (void)upper;
+    (void)hessian; (void)implicit; (void)zmat;
+    if (shifts != 0) return;
+    assert(n == 2 && npt == 6 && best == 1);
+    check_values("shift point before", point, expected_point, 2);
+    check_values("shift points before", points, expected_points, 12);
+    check_values("shift bmat before", bmat, expected_bmat, 16);
+}
+
+static void bobyqa_probe_shift_after(int n, int npt, int best, double *base,
+                                     double *points, double *point, double *trial,
+                                     double *lower, double *upper, double *hessian,
+                                     double *implicit, double *bmat, double *zmat)
+{
+    const double expected_base[] = {-0.57142857142857129, 0.54285714285714282};
+    const double expected_points[] = {
+        0, 0.071428571428571286, -0.046083068786704651, 0.028730306113501469, -0.024026732598247058, 0.071428571428571286,
+        0, -0.54285714285714282, -0.019399762142867871, 0.040921504256619112, 0.043848786991800948, -0.042857142857142816,
+    };
+    const double expected_lower[] = {-1.4285714285714288, -2.5428571428571427};
+    const double expected_upper[] = {2.5714285714285712, 1.4571428571428573};
+    const double expected_hessian[] = {1.9999999999999929, 1.0000000000000002, 4.0000000000000018};
+    const double expected_bmat[] = {
+        5.3243097468839338, -0.0014662149761726084, -8.2689890868419269, 7.4721803191517404, -7.622986629332555, 3.0969518651149821, 0, 0,
+        -14.83632819932906, -0.10992696760052523, -3.4810273202915454, 7.2979644062547866, 12.122831202358675, -0.99351312139227588, 0, 0,
+    };
+    (void)trial; (void)implicit; (void)zmat;
+    if (shifts++ != 0) return;
+    assert(n == 2 && npt == 6 && best == 1 && point[0] == 0 && point[1] == 0);
+    check_values("shift base", base, expected_base, 2);
+    check_values("shift points", points, expected_points, 12);
+    check_values("shift lower", lower, expected_lower, 2);
+    check_values("shift upper", upper, expected_upper, 2);
+    check_values("shift hessian", hessian, expected_hessian, 3);
+    check_values("shift bmat", bmat, expected_bmat, 16);
+}
 
 static void bobyqa_probe_force_gradient(int n, double *gradient, int *counter)
 {
@@ -38,8 +98,6 @@ static void bobyqa_probe_force_gradient(int n, double *gradient, int *counter)
     gradient[1] = 10;
     *counter = 2;
 }
-
-static void check_values(const char *, const double *, const double *, int);
 
 static void bobyqa_probe_least_before(int n, int npt, int previous,
                                       double gqsq, double gisq, double *gradient,
@@ -294,7 +352,8 @@ int main(void)
     stop.maxeval = 20; stop.force_stop = &force; stop.xtol_rel = 1e-5;
     nlopt_result result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value,
                                  objective, NULL);
-    assert(result > 0 && samples >= 2 && selections >= 1 && improvements >= 1);
+    assert(result > 0 && samples >= 2 && selections >= 1 && improvements >= 1 &&
+           shifts >= 1);
     nonlinear = 1; model_samples = 0; evaluations = 0;
     x[0] = 0; x[1] = 0;
     result = bobyqa(2, 6, x, lo, hi, dx, &stop, &value, objective, NULL);
