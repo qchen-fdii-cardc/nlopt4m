@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_praxis"
+
+// Values
+pub fn apply_bound(Double, Double, Double) -> Double
+
+pub fn inverse_bound(Double, Double, Double) -> Double
+
+pub fn line_search((Double) -> Double raise, LineSearchInput) -> LineSearchResult raise
+
+// Errors
+
+// Types and methods
+pub(all) struct LineSearchInput {
+  value : Double
+  curvature : Double
+  step : Double
+  step_value : Double
+  step_value_known : Bool
+  point_norm : Double
+  minimum_curvature : Double
+  previous_step : Double
+  tolerance : Double
+  maximum_step : Double
+  retries : Int32
+}
+
+pub(all) struct LineSearchResult {
+  value : Double
+  curvature : Double
+  step : Double
+}
+
+// Type aliases
+
+// Traits

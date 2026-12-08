@@ -2258,6 +2258,104 @@ static double praxis_rotated_quadratic(unsigned n, const double *x,
     return a * a + 10.0 * b * b;
 }
 
+static double trace_praxis_initial(unsigned n, const double *x,
+                                   double *gradient, void *data)
+{
+    struct direct_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    if (trace->calls < 5) {
+        trace->points[trace->calls][0] = x[0];
+        trace->points[trace->calls][1] = x[1];
+    }
+    ++trace->calls;
+    return x[0] * x[0] + x[1] * x[1];
+}
+
+static void check_praxis_initial_transform(int scenario)
+{
+    double lower[] = { -2.0, -2.0 }, upper[] = { 2.0, 2.0 };
+    double x[] = { 1.0, -0.5 }, value;
+    if (scenario == 1) {
+        x[0] = -2.0;
+        x[1] = 2.0;
+    } else if (scenario == 2) {
+        lower[0] = 0.0; upper[0] = HUGE_VAL;
+        lower[1] = -HUGE_VAL; upper[1] = 2.0;
+        x[0] = 1.0; x[1] = 1.0;
+    } else if (scenario == 3) {
+        lower[0] = lower[1] = -HUGE_VAL;
+        upper[0] = upper[1] = HUGE_VAL;
+    }
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, trace_praxis_initial, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    double expected_x = scenario == 1 ? -1.999999999998 : 1.0;
+    double expected_y = scenario == 1 ? 1.999999999998 :
+                        scenario == 2 ? 1.0 : -0.5;
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 2);
+    assert(fabs(trace.points[0][0] - expected_x) < 1e-15);
+    assert(fabs(trace.points[0][1] - expected_y) < 1e-15);
+    nlopt_destroy(opt);
+}
+
+static void check_praxis_first_line(void)
+{
+    double x[] = { 1.0, 1.0 }, value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_min_objective(opt, trace_praxis_initial, &trace) > 0);
+    assert(nlopt_set_initial_step1(opt, 1.0) > 0);
+    assert(nlopt_set_maxeval(opt, 5) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 5);
+    assert(fabs(trace.points[1][0] - 1.0001726334915007) < 1e-15);
+    assert(fabs(trace.points[2][0] - 0.99982736650849935) < 1e-15);
+    assert(trace.points[3][0] == 0.0 && trace.points[3][1] == 1.0);
+    assert(trace.points[4][0] == 0.0 && fabs(trace.points[4][1] - 1.0001220703125) < 1e-15);
+    nlopt_destroy(opt);
+}
+
+static double trace_praxis_retry(unsigned n, const double *x,
+                                 double *gradient, void *data)
+{
+    struct direct_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    if (trace->calls < 5) {
+        trace->points[trace->calls][0] = x[0];
+        trace->points[trace->calls][1] = x[1];
+    }
+    ++trace->calls;
+    return x[0] == 1.0 ? 0.0 : x[0] > 1.0 ? 0.1 : 2.0;
+}
+
+static void check_praxis_retry(void)
+{
+    double x[] = { 1.0, 1.0 }, value;
+    struct direct_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_min_objective(opt, trace_praxis_retry, &trace) > 0);
+    assert(nlopt_set_initial_step1(opt, 1.0) > 0);
+    assert(nlopt_set_maxeval(opt, 5) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    const double expected[] = {
+        1.0, 1.0001451817853169, 0.99985481821468325,
+        1.00006567747431, 0.99985481821468325
+    };
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 5);
+    for (int i = 0; i < 5; ++i) {
+        assert(fabs(trace.points[i][0] - expected[i]) < 1e-15);
+        assert(trace.points[i][1] == 1.0);
+    }
+    nlopt_destroy(opt);
+}
+
 static void check_praxis_rotated_quadratic(int bounded)
 {
     const double lower[] = { -2.0, -2.0 };
@@ -2536,6 +2634,12 @@ int main(void)
     check_praxis_rotated_quadratic(0);
     check_praxis_rotated_quadratic(1);
     check_praxis_rosenbrock();
+    check_praxis_initial_transform(0);
+    check_praxis_initial_transform(1);
+    check_praxis_initial_transform(2);
+    check_praxis_initial_transform(3);
+    check_praxis_first_line();
+    check_praxis_retry();
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);
