@@ -140,6 +140,13 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.alignment is Related)
         assert_true(algorithm.related_solver is Some("search.subplex"))
       }
+      "NLOPT_LN_PRAXIS" => {
+        assert_true(algorithm.alignment is Related)
+        assert_true(
+          algorithm.related_solver
+          is Some("search.praxis/search.praxis_bounded"),
+        )
+      }
       "NLOPT_GN_AGS" => {
         assert_true(algorithm.build is Cxx)
         assert_true(algorithm.constraints is Inequalities)

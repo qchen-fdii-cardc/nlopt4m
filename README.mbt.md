@@ -98,6 +98,7 @@ all `*-style` searches are independent variants.
 | `nelder_mead` | [Nelder and Mead](#ref-nelder-mead) | Simplex operations are projected onto finite bounds, unlike the original unconstrained method; projection can collapse a simplex. |
 | `subplex` | [Nelder and Mead](#ref-nelder-mead), [NLopt's description of Rowan's Subplex thesis](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#sbplx-based-on-subplex) | Applies bounded Nelder-Mead to adaptively grouped subspaces. This is a related independent variant; a direct URL for Rowan's thesis has not been verified here. |
 | `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
+| `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
 | `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
 | `differential_evolution` | [Storn and Price](#ref-de) | Synchronous DE/rand/1/bin with forced crossover and a project-specific finite-box repair rule. |
 | `particle_swarm` | [Kennedy and Eberhart](#ref-pso) | Global-best swarm with inertia, velocity limiting and boundary clamping; these choices are not identical to the original 1995 presentation. |
@@ -123,6 +124,10 @@ NLopt StoGO source by S. Zertchaninov and K. Madsen; its notice is retained in
 the accompanying technical report, not proved equivalent. Deterministic
 StoGO in nlopt4m and both fixed-version NLopt variants reach the same
 Rosenbrock target in smoke tests; these tests are not a benchmark.
+Both nlopt4m principal-axis variants and fixed-version NLopt PRAXIS reach
+the same rotated-quadratic target in bounded and unbounded smoke tests.
+The author's book page describes the principal-axis modification, but a
+full chapter comparison against this independent method remains outstanding.
 
 ### References
 
@@ -185,7 +190,7 @@ are missing from nlopt4m.
 | `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
 | `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
-| `LN_PRAXIS` | Missing | Implement principal-axis search. |
+| `LN_PRAXIS` | Related: `search.praxis`, `search.praxis_bounded` | Compare Brent's line minimization, SVD axis update, curved searches, perturbations and NLopt's bounds transformation. The independent method is not PRAXIS equivalence. |
 | `LN_COBYLA` | Related: `search.cobyla` | Compare the interpolation simplex, trust-region subproblem, constraint restoration and stopping against the pinned reference. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |

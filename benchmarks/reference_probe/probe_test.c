@@ -337,6 +337,38 @@ static void check_stogo_rosenbrock(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+static double praxis_rotated_quadratic(unsigned n, const double *x,
+                                        double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    const double a = x[0] + x[1] - 1.0;
+    const double b = x[0] - x[1] - 2.0;
+    return a * a + 10.0 * b * b;
+}
+
+static void check_praxis_rotated_quadratic(int bounded)
+{
+    const double lower[] = { -2.0, -2.0 };
+    const double upper[] = { 2.0, 2.0 };
+    double x[] = { 0.0, 0.0 };
+    double value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_LN_PRAXIS, 2);
+    assert(opt != NULL);
+    if (bounded) {
+        assert(nlopt_set_lower_bounds(opt, lower) > 0);
+        assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    }
+    assert(nlopt_set_min_objective(opt, praxis_rotated_quadratic, &calls) > 0);
+    assert(nlopt_set_stopval(opt, 1e-6) > 0);
+    assert(nlopt_set_maxeval(opt, 5000) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(value <= 1e-6 && calls > 0);
+    nlopt_destroy(opt);
+}
+
 static void check_esch_initialization(void)
 {
     const double lower[] = { -1.0, -1.0 };
@@ -468,6 +500,8 @@ int main(void)
     check_ags_indexed_constraints();
     check_stogo_rosenbrock(NLOPT_GD_STOGO);
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
+    check_praxis_rotated_quadratic(0);
+    check_praxis_rotated_quadratic(1);
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);
