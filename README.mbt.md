@@ -119,6 +119,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
 | `isres` | [Runarsson and Yao](#ref-isres) | Uses stochastic ranking, mutation and differential variation; selection, random stream and constraint handling are independent. |
 | `esch` | [da Silva Santos et al.](#ref-esch) | Uses related evolutionary recombination and Cauchy coordinate replacement; mutation and selection differ from NLopt ESCH. |
+| `nlopt_gn_esch` | [da Silva Santos et al.](#ref-esch), [NLopt ESCH source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/esch/esch.c) | Separate NLopt-derived Cauchy sampling, fixed-count mutation, crossover and selection. Two seeded multi-generation traces and fixed-coordinate elimination have been checked against the pinned reference. Its random stream is per call; equal-fitness sorting may vary by platform. |
 | `directional_difference`, `solve_dense` | [Nocedal and Wright](#ref-nw) | Central finite differences and a checked Householder-QR solve are numerical building blocks, not optimization algorithms in the NLopt catalog. `EvaluationContext` is accounting infrastructure rather than a literature algorithm. |
 
 The AGS space-filling curve and interval selection are adapted from NLopt's
@@ -216,7 +217,7 @@ absolute tolerance.
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
 | `GN_ISRES` | Related: `search.isres` | Compare stochastic ranking, differential variation, mutation, constraint handling and stopping against the pinned reference. |
-| `GN_ESCH` | Related: `search.esch` | Compare sampling, crossover, mutation, selection and stopping against the pinned reference. |
+| `GN_ESCH` | Related: `search.nlopt_gn_esch` | Separate NLopt-derived core with seeded multi-generation trial checkpoints and fixed-coordinate behavior checked against the pinned reference. Equal-fitness sorting and per-call random state can differ; time limits and cancellation remain unsupported. The original `search.esch` remains unchanged. |
 | `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
@@ -313,6 +314,10 @@ coordinate replacement and elitist parent selection. It uses independent
 per-coordinate mutation and a truncated Cauchy distribution centered in the
 box, rather than NLopt's exact sampling and fixed mutation count. The pinned
 reference probe checks only the initial point and one-evaluation limit.
+The separate `search.nlopt_gn_esch` uses NLopt's Cauchy rejection sampling,
+fixed-count mutation, and MT19937 stream; two multi-generation seeded traces,
+fixed-coordinate elimination, and initial stopping are checked against the
+pinned C reference. NLopt ESCH does not use function or coordinate tolerances.
 `search.cobyla` constructs coordinate-simplex linear models of the objective
 and constraints, then solves a regularized elastic subproblem within normalized
 box-shaped trust bounds. It accepts both equality and inequality constraints,

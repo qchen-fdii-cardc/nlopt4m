@@ -60,6 +60,8 @@ pub fn nlopt_gn_direct_l_rand((ArrayView[Double]) -> Double raise, ArrayView[Dou
 
 pub fn nlopt_gn_direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> NloptDirectSolution raise
 
+pub fn nlopt_gn_esch((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double) -> NloptEschSolution raise
+
 #alias(nlopt_ln_neldermead)
 pub fn nlopt_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> NloptSimplexSolution raise
 
@@ -232,6 +234,23 @@ pub(all) enum NloptDirectTermination {
   StopValue
   FunctionTolerance
   ParameterTolerance
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptEschSolution {
+  x : Array[Double]
+  value : Double
+  generations : Int32
+  evaluations : Int32
+  termination : NloptEschTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptEschTermination {
+  StopValue
   FixedDomain
   IterationLimit
   EvaluationLimit

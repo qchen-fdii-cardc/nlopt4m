@@ -85,6 +85,8 @@ pub fn nlopt_gn_direct_l_rand_noscal((ArrayView[Double]) -> Double raise, ArrayV
 
 pub fn nlopt_gn_direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
 
+pub fn nlopt_gn_esch((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.NloptEschSolution raise
+
 pub fn nlopt_ln_neldermead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
 
 pub fn nlopt_ln_sbplx((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
@@ -187,6 +189,10 @@ pub using @search {type NloptCrsTermination}
 pub using @search {type NloptDirectSolution}
 
 pub using @search {type NloptDirectTermination}
+
+pub using @search {type NloptEschSolution}
+
+pub using @search {type NloptEschTermination}
 
 pub using @search {type NloptSimplexSolution}
 

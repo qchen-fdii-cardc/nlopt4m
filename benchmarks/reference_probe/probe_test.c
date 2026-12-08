@@ -786,6 +786,108 @@ static void check_crs2_fixed_weights(void)
     nlopt_destroy(opt);
 }
 
+static const double esch_trace[2][15][2] = {
+    {
+      {0.8, 1.8}, {0.06405332162065025, 0.3748287485850379},
+      {-0.62510285556076217, 1.4473507881344965}, {0.065759369993525274, 1.1532052575030405},
+      {0.06405332162065025, 0.3748287485850379}, {0.06405332162065025, 1.4473507881344965},
+      {-0.62510285556076217, 1.1532052575030405}, {0.2911272154545399, 1.4473507881344965},
+      {-0.62510285556076217, 1.4473507881344965}, {0.8, 1.4473507881344965},
+      {0.06405332162065025, 0.3748287485850379}, {0.06405332162065025, 0.13435392349940681},
+      {0.065759369993525274, 0.28271158573117183},
+      {0.06405332162065025, 0.52494567058267161},
+      {0.06405332162065025, 0.3748287485850379}
+    },
+    {
+      {0.8, 1.8}, {-0.79611464805919496, 0.43157880571851653},
+      {-0.88294384279662919, 0.74955309756392918}, {0.11996258537147009, 1.2876217669404144},
+      {-0.79611464805919496, 0.43157880571851653}, {0.8, 1.1357899105652969},
+      {0.8, 0.74955309756392918}, {0.8, 1.2876217669404144},
+      {-0.79611464805919496, 1.8}, {0.11996258537147009, 0.43157880571851653},
+      {0.8, 0.74955309756392918}, {0.8, 1.1357899105652969},
+      {0.064597860083106529, 0.43157880571851653},
+      {0.11996258537147009, 0.43157880571851653},
+      {0.11996258537147009, 0.43157880571851653}
+    }
+};
+
+struct esch_trace_data { int calls; int seed_index; };
+
+static double trace_esch(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct esch_trace_data *trace = data;
+    assert(n == 2 && gradient == NULL);
+    int i = trace->calls++;
+    int slot = i < 12 ? i : i == 19 ? 12 : i == 28 ? 13 : i == 33 ? 14 : -1;
+    if (slot >= 0)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(x[j] - esch_trace[trace->seed_index][slot][j]) < 1e-12);
+    return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_esch_trace(unsigned long seed)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct esch_trace_data trace = { 0, seed == 42UL ? 0 : 1 };
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ESCH, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 4) > 0);
+    assert(nlopt_set_maxeval(opt, 34) > 0);
+    assert(nlopt_set_min_objective(opt, trace_esch, &trace) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 34);
+    assert(fabs(value - (seed == 42UL ? 0.11041355410562989 : 0.22255580035891284)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double trace_esch_fixed(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return trace_esch(2, compact, gradient, data);
+}
+
+static void check_esch_fixed(void)
+{
+    const double lower[] = { -1.0, 3.0, 0.0 }, upper[] = { 1.0, 3.0, 2.0 };
+    double x[] = { 0.8, 3.0, 1.8 }, value;
+    struct esch_trace_data trace = { 0, 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ESCH, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 4) > 0);
+    assert(nlopt_set_maxeval(opt, 34) > 0);
+    assert(nlopt_set_min_objective(opt, trace_esch_fixed, &trace) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 34);
+    assert(fabs(value - 0.11041355410562989) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static void check_esch_initial(double target, nlopt_result expected)
+{
+    const double lower[] = { -1.0 }, upper[] = { 1.0 };
+    double x[] = { 0.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ESCH, 1);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 1) > 0);
+    assert(nlopt_set_stopval(opt, target) > 0);
+    assert(nlopt_set_min_objective(opt, crs_plateau, &calls) > 0);
+    assert(nlopt_optimize(opt, x, &value) == expected);
+    assert(calls == 1 && x[0] == 0.8 && value == 1.0);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1608,6 +1710,11 @@ int main(void)
     check_crs2_fixed();
     for (int i = 0; i < 8; ++i) check_crs2_tolerance(i);
     check_crs2_fixed_weights();
+    check_esch_trace(42UL);
+    check_esch_trace(19UL);
+    check_esch_fixed();
+    check_esch_initial(2.0, NLOPT_STOPVAL_REACHED);
+    check_esch_initial(1.0, NLOPT_MAXEVAL_REACHED);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

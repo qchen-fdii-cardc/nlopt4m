@@ -183,7 +183,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.esch"),
+    Some("search.nlopt_gn_esch"),
   )
   add_nlopt_family(
     algorithms,
