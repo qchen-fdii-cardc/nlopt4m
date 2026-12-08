@@ -116,7 +116,7 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_GN_ISRES" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.isres"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_gn_isres"))
         assert_true(algorithm.constraints is EqualitiesAndInequalities)
       }
       "NLOPT_LD_MMA" => {

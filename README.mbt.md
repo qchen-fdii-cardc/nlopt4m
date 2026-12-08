@@ -118,6 +118,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `mlsl_nelder_mead`, `mlsl_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl) | Clustering-based multistart with fixed choices of local solver, not NLopt's configurable subsidiary solver. |
 | `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
 | `isres` | [Runarsson and Yao](#ref-isres) | Uses stochastic ranking, mutation and differential variation; selection, random stream and constraint handling are independent. |
+| `nlopt_gn_isres` | [Runarsson and Yao](#ref-isres), [NLopt ISRES source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/isres/isres.c) | Separate NLopt-derived ranking, mutation, differential variation and best-point selection. Two seeded constrained traces, an unconstrained trace and fixed-coordinate elimination have been checked against the pinned reference. It uses a combined callback with nlopt4m's `g(x) >= 0` convention and a private random stream; per-constraint and optimization tolerances remain unsupported. |
 | `esch` | [da Silva Santos et al.](#ref-esch) | Uses related evolutionary recombination and Cauchy coordinate replacement; mutation and selection differ from NLopt ESCH. |
 | `nlopt_gn_esch` | [da Silva Santos et al.](#ref-esch), [NLopt ESCH source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/esch/esch.c) | Separate NLopt-derived Cauchy sampling, fixed-count mutation, crossover and selection. Two seeded multi-generation traces and fixed-coordinate elimination have been checked against the pinned reference. Its random stream is per call; equal-fitness sorting may vary by platform. |
 | `directional_difference`, `solve_dense` | [Nocedal and Wright](#ref-nw) | Central finite differences and a checked Householder-QR solve are numerical building blocks, not optimization algorithms in the NLopt catalog. `EvaluationContext` is accounting infrastructure rather than a literature algorithm. |
@@ -216,7 +217,7 @@ absolute tolerance.
 | `GN_MLSL`, `G_MLSL` | Related: `search.mlsl_nelder_mead` | Compare stochastic sampling and clustering with the pinned reference; add configurable subsidiary solvers. |
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
-| `GN_ISRES` | Related: `search.isres` | Compare stochastic ranking, differential variation, mutation, constraint handling and stopping against the pinned reference. |
+| `GN_ISRES` | Related: `search.nlopt_gn_isres` | Independent NLopt-derived core checked on seeded constrained and unconstrained trajectories and fixed coordinates. Per-constraint and optimization tolerances, cancellation and time limits remain unsupported; random state is per call and callbacks are combined. The original `search.isres` remains unchanged. |
 | `GN_ESCH` | Related: `search.nlopt_gn_esch` | Separate NLopt-derived core with seeded multi-generation trial checkpoints and fixed-coordinate behavior checked against the pinned reference. Equal-fitness sorting and per-call random state can differ; time limits and cancellation remain unsupported. The original `search.esch` remains unchanged. |
 | `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
@@ -309,6 +310,11 @@ point (or the least-violating point). Its random stream, normalized mutation
 scales, survivor selection and constraint handling differ from NLopt. The
 pinned reference probe checks only the initial point, both constraint callback
 types and the one-evaluation limit, not full ISRES equivalence.
+The separate `search.nlopt_gn_isres` reproduces the pinned stochastic ranking,
+Gaussian mutation, differential variation and best-point rule. Constrained
+and unconstrained trial checkpoints have been checked against NLopt-C. It
+reports the reference-selected point even when infeasible, and accepts a common
+constraint tolerance rather than separate per-constraint tolerances.
 `search.esch` combines single-point recombination, Cauchy-distributed
 coordinate replacement and elitist parent selection. It uses independent
 per-coordinate mutation and a truncated Cauchy distribution centered in the

@@ -888,6 +888,161 @@ static void check_esch_initial(double target, nlopt_result expected)
     nlopt_destroy(opt);
 }
 
+static const double isres_trace[2][18][2] = {
+    {
+      {0.8, 1.8}, {0.46398788362281018, 1.1973169683940732},
+      {-0.68796271911512696, 0.31198904067240529}, {-0.88383277566360108, 1.7323522915498704},
+      {0.20223002348641761, 1.416145155592091}, {-0.95883101140839511, 1.9398197043239886},
+      {0.66488528160084348, 0.42467822135655231}, {-0.63635006558579876, 0.36680901970686763},
+      {-0.39151551408092455, 1.0495128632644757}, {-0.13610996271576847, 0.58245828039608383},
+      {0.22370578944475894, 0.27898772130408367}, {-0.41571070292956369, 0.7327236865873834},
+      {0.98558844331706674, 0.23866663494750628}, {-0.0076806851787529773, 0.59060419806957842},
+      {0.061443957823843598, 0.85171834945812763}, {0.74920718044323709, 0.45662019238306928},
+      {0.30839405450775248, 0.2840769419674784}, {0.031154621620544762, 0.27810599353754295}
+    },
+    {
+      {0.8, 1.8}, {-0.50612405366734592, 0.27626337495263908},
+      {-0.33710687345813706, 0.16599913001378575}, {0.34395416256093325, 1.6131875963233151},
+      {0.965483829088428, 1.2713214695937052}, {-0.56815348790563935, 1.0980548641685592},
+      {0.091119916018452152, 0.46815214629400326}, {-0.77254831398584112, 0.99931853409790938},
+      {-0.69578315515642397, 1.0653721611145393}, {-0.22598646310690196, 1.3766547668443287},
+      {-0.25414568718321418, 1.8923200899267851}, {0.55471583621341392, 1.2160686061349089},
+      {-0.086361180373279806, 0.90343881702223805}, {-0.4203020940763077, 0.45453362197144442},
+      {0.96809642560194065, 1.4862412538338261}, {-0.73636256022908919, 1.4593521840675669},
+      {0.27302526772598146, 0.54155785773884624}, {0.70648300308117906, 1.4126845177806677}
+    }
+};
+
+struct isres_trace_data { int calls; int seed_index; };
+
+static double trace_isres(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct isres_trace_data *trace = data;
+    assert(n == 2 && gradient == NULL);
+    int i = trace->calls++;
+    int slot = i < 12 ? i : i == 14 ? 12 : i == 19 ? 13 : i == 27 ? 14 :
+        i == 28 ? 15 : i == 33 ? 16 : i == 41 ? 17 : -1;
+    if (slot >= 0)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(x[j] - isres_trace[trace->seed_index][slot][j]) < 1e-12);
+    return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static double trace_isres_inequality(unsigned n, const double *x, double *gradient, void *data)
+{
+    (void)data;
+    assert(n == 2 && gradient == NULL);
+    return x[0] + x[1] - 0.8;
+}
+
+static double trace_isres_equality(unsigned n, const double *x, double *gradient, void *data)
+{
+    (void)data;
+    assert(n == 2 && gradient == NULL);
+    return x[0] - x[1] - 0.1;
+}
+
+static void check_isres_trace(unsigned long seed)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct isres_trace_data trace = { 0, seed == 42UL ? 0 : 1 };
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 14) > 0);
+    assert(nlopt_set_maxeval(opt, 42) > 0);
+    assert(nlopt_set_min_objective(opt, trace_isres, &trace) > 0);
+    assert(nlopt_add_inequality_constraint(opt, trace_isres_inequality, NULL, 0.05) > 0);
+    assert(nlopt_add_equality_constraint(opt, trace_isres_equality, NULL, 0.05) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 42);
+    assert(fabs(value - (seed == 42UL ? 0.53072524166200252 : 0.080644427059362284)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double trace_isres_unconstrained(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    int i = (*calls)++;
+    const double expected[][2] = {
+        {0.8, 1.8}, {0.46398788362281018, 1.1973169683940732},
+        {-0.68796271911512696, 0.31198904067240529}, {-0.88383277566360108, 1.7323522915498704},
+        {0.20223002348641761, 1.416145155592091}, {-0.95883101140839511, 1.9398197043239886},
+        {0.66488528160084348, 0.42467822135655231}, {-0.73311031665610171, 1.0165284740712086},
+        {0.24202503132276859, 0.68052418279930837}, {-0.55884089822256322, 0.77748687164663699},
+        {0.66202478402608222, 1.0089805112356931}, {0.64574249700355302, 0.49661375361160642}
+    };
+    int slot = i < 8 ? i : i == 12 ? 8 : i == 14 ? 9 : i == 20 ? 10 : i == 24 ? 11 : -1;
+    if (slot >= 0)
+        for (int j = 0; j < 2; ++j) assert(fabs(x[j] - expected[slot][j]) < 1e-12);
+    return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_isres_unconstrained(void)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 7) > 0);
+    assert(nlopt_set_maxeval(opt, 25) > 0);
+    assert(nlopt_set_min_objective(opt, trace_isres_unconstrained, &calls) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 25);
+    assert(fabs(value - 0.0029040256245839425) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double trace_isres_fixed(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return trace_isres(2, compact, gradient, data);
+}
+
+static double isres_fixed_inequality(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return trace_isres_inequality(2, compact, gradient, data);
+}
+
+static double isres_fixed_equality(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return trace_isres_equality(2, compact, gradient, data);
+}
+
+static void check_isres_fixed(void)
+{
+    const double lower[] = { -1.0, 3.0, 0.0 }, upper[] = { 1.0, 3.0, 2.0 };
+    double x[] = { 0.8, 3.0, 1.8 }, value;
+    struct isres_trace_data trace = { 0, 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_ISRES, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 14) > 0);
+    assert(nlopt_set_maxeval(opt, 42) > 0);
+    assert(nlopt_set_min_objective(opt, trace_isres_fixed, &trace) > 0);
+    assert(nlopt_add_inequality_constraint(opt, isres_fixed_inequality, NULL, 0.05) > 0);
+    assert(nlopt_add_equality_constraint(opt, isres_fixed_equality, NULL, 0.05) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 42);
+    assert(fabs(value - 0.53072524166200252) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1715,6 +1870,10 @@ int main(void)
     check_esch_fixed();
     check_esch_initial(2.0, NLOPT_STOPVAL_REACHED);
     check_esch_initial(1.0, NLOPT_MAXEVAL_REACHED);
+    check_isres_trace(42UL);
+    check_isres_trace(19UL);
+    check_isres_unconstrained();
+    check_isres_fixed();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

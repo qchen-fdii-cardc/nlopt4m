@@ -82,3 +82,15 @@ pub fn NloptMt19937::uniform(
   let b = (self.next32() >> 6).to_double()
   lower + (upper - lower) * ((a * 67108864.0 + b) * (1.0 / 9007199254740992.0))
 }
+
+///|
+pub fn NloptMt19937::normal(self : NloptMt19937) -> Double {
+  for ;; {
+    let a = self.uniform(lower=-1.0, upper=1.0)
+    let b = self.uniform(lower=-1.0, upper=1.0)
+    let s = a * a + b * b
+    if s < 1.0 {
+      return if s == 0.0 { 0.0 } else { a * (-2.0 * @math.ln(s) / s).sqrt() }
+    }
+  }
+}
