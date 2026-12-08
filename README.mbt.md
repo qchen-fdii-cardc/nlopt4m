@@ -560,7 +560,10 @@ out-of-bounds returned point after clipped initialization.
 The in-progress `slsqp_householder_test.c` uses the ordinary fixture command
 with `PATH_TO_NLOPT/src/algs/slsqp` as the algorithm include path and `-O0`.
 It checks selected Householder construction, application, strided and aliased
-cases; the SLSQP least-squares subproblems and main solver remain missing.
+cases. `slsqp_nnls_test.c` uses the same command to compare selected NNLS
+solutions, transformed states, rank-deficient and underdetermined systems,
+and active-set deletion. Other SLSQP least-squares subproblems and the main
+solver remain missing; these fixtures do not establish full equivalence.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
