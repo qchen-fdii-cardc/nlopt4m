@@ -21,6 +21,8 @@ pub fn lagrange_values(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Ar
 
 pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation raise @common.OptimizeError
 
+pub fn repair_denominator(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Int32, ArrayView[Double], ArrayView[Double], ArrayView[Double]?, ArrayView[Double]?) -> DenominatorRepair raise @common.OptimizeError
+
 pub fn replace_model_point(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, ArrayView[Double], Double, Double) -> ModelUpdate raise @common.OptimizeError
 
 pub fn shift_base(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32) -> BaseShift raise @common.OptimizeError
@@ -54,6 +56,13 @@ pub(all) struct BoundedTrustRegionStep {
   minimum_curvature : Double
   evaluations : Int32
   mma_stop : @nlopt_mma.UnconstrainedStop
+}
+
+pub(all) struct DenominatorRepair {
+  step : Array[Double]
+  w : Array[Double]
+  vlag : Array[Double]
+  beta : Double
 }
 
 pub(all) struct GeometryStep {

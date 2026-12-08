@@ -500,9 +500,14 @@ the ordinary BOBYQA fixture command with
 `PATH_TO_NLOPT/src/algs/newuoa` as the algorithm include path.
 For the geometry fixtures, add `-fno-inline` to avoid unrelated compiler
 maybe-uninitialized warnings in the upstream complete solver.
+The `newuoa_denominator_test.c` fixture uses the same command with `-O0`
+and checks artificial denominator-repair states, including two sign
+partitions, a parallel initial direction and bounded clipping. Like the
+pinned implementation, bounded repair clips the returned step after computing
+the other outputs, which still describe the unclipped step.
 The MoonBit components report singular denominators or nonfinite arithmetic
 as errors instead of propagating nonfinite values. These components are not
-a NEWUOA solver; the remaining denominator repair and main loop are missing.
+a NEWUOA solver; the main loop and public solver remain missing.
 The initialization fixture additionally instruments a separate source copy
 to capture the state immediately before the main loop:
 
