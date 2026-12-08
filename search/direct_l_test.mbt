@@ -14,8 +14,8 @@ test "locally biased DIRECT limits tied rectangles per longest-side group" {
   )
   assert_true(original.termination is MaxIterations)
   assert_true(biased.termination is MaxIterations)
-  assert_eq(original.evaluations, 21)
-  assert_eq(biased.evaluations, 11)
+  assert_eq(original.evaluations, 9)
+  assert_eq(biased.evaluations, 7)
 }
 
 ///|
@@ -60,7 +60,7 @@ test "locally biased DIRECT trisects every tied longest side of a non-cube" {
     max_iterations=2,
   )
   assert_true(result.termination is MaxIterations)
-  assert_eq(result.evaluations, 17)
+  assert_eq(result.evaluations, 11)
   let points : Array[Array[Double]] = []
   ignore(
     @nlopt4m.direct_l(

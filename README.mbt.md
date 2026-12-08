@@ -76,6 +76,9 @@ closely related methods; they are not claims that nlopt4m reproduces a paper's
 algorithm, convergence guarantees, or NLopt's implementation. The distinctions
 summarize the current source, not a formal equivalence proof. In particular,
 all `*-style` searches are independent variants.
+For DIRECT, the potentially optimal rectangle inequalities and the
+strictly positive slope requirement were checked against Section 2,
+equations (3)-(5), of the open [DIRECTGO survey](https://arxiv.org/abs/2107.02205).
 
 | nlopt4m method | Relevant literature | Implementation-specific distinctions |
 | --- | --- | --- |

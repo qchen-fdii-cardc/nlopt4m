@@ -163,36 +163,6 @@ fn constrained_direct_scores(
 }
 
 ///|
-fn constrained_direct_selected(
-  rectangles : ArrayView[ConstrainedDirectRectangle],
-  best_score : Double,
-  epsilon : Double,
-  locally_biased : Bool,
-  has_feasible : Bool,
-) -> Array[Int32] raise OptimizeError {
-  if has_feasible {
-    let raw = rectangles.map(item => item.rectangle)
-    return direct_selected(raw[:], best_score, epsilon, locally_biased)
-  }
-  let selected = []
-  let mut largest = 0.0
-  for i, item in rectangles {
-    let rectangle = item.rectangle
-    if rectangle.splittable {
-      let size = direct_size(rectangle.half[:], locally_biased)
-      if size > largest {
-        largest = size
-        selected.clear()
-        selected.push(i)
-      } else if size == largest && size > 0.0 && !locally_biased {
-        selected.push(i)
-      }
-    }
-  }
-  selected
-}
-
-///|
 priv struct ConstrainedDirectSplit {
   dimension : Int32
   negative : ConstrainedDirectRectangle
@@ -263,13 +233,8 @@ fn constrained_direct_search(
       return run.result(iterations, MaxIterations)
     }
     let best_score = constrained_direct_scores(rectangles[:], widths[:])
-    let selected = constrained_direct_selected(
-      rectangles[:],
-      best_score,
-      epsilon,
-      locally_biased,
-      run.best_violation == 0.0,
-    )
+    let raw = rectangles.map(item => item.rectangle)
+    let selected = direct_selected(raw[:], best_score, epsilon, locally_biased)
     if selected.is_empty() {
       return run.result(iterations, Stagnated)
     }

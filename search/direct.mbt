@@ -75,7 +75,7 @@ fn direct_selected(
   let selected = Array::make(groups.length(), false)
   for i in 0..<groups.length() {
     let current = groups[i]
-    // Intersect the slopes K >= 0 for which this size is on the lower
+    // Intersect the slopes K > 0 for which this size is on the lower
     // envelope and meets the sufficient-improvement condition.
     let improvement = current.value - best + epsilon * best.abs()
     if !improvement.is_finite() {
@@ -107,7 +107,7 @@ fn direct_selected(
       }
     }
     selected[i] = match upper {
-      Some(value) => lower <= value
+      Some(value) => value > 0.0 && lower <= value
       None => true
     }
   }

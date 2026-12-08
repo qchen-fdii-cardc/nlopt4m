@@ -26,12 +26,22 @@ test "DIRECT uses the sufficient improvement criterion" {
 }
 
 ///|
-test "locally biased DIRECT groups by longest side and takes one tied rectangle" {
+test "DIRECT requires a positive slope and resolves ties by variant" {
   let rectangles : Array[DirectRectangle] = [
     { center: [0.0, 0.0], half: [1.0, 0.1], value: 0.0, splittable: true, },
     { center: [0.0, 0.0], half: [1.0, 1.0], value: 0.0, splittable: true, },
     { center: [0.0, 0.0], half: [0.25, 0.25], value: 0.0, splittable: true, },
   ]
+  assert_eq(direct_selected(rectangles[:], 0.0, 0.0, false), [1])
+  assert_eq(direct_selected(rectangles[:], 0.0, 0.0, true), [0])
+}
+
+///|
+test "DIRECT retains collinear rectangles with a positive supporting slope" {
+  let rectangles : Array[DirectRectangle] = [
+    { center: [0.0], half: [1.0], value: 0.0, splittable: true, },
+    { center: [0.0], half: [2.0], value: 1.0, splittable: true, },
+    { center: [0.0], half: [3.0], value: 2.0, splittable: true, },
+  ]
   assert_eq(direct_selected(rectangles[:], 0.0, 0.0, false), [0, 1, 2])
-  assert_eq(direct_selected(rectangles[:], 0.0, 0.0, true), [0, 2])
 }
