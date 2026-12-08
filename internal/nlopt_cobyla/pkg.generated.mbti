@@ -11,6 +11,8 @@ pub fn initial_simplex(ArrayView[Double], ArrayView[Double], ArrayView[Double], 
 
 pub fn simplex_random(@ref.Ref[UInt32], Double, Double) -> Double
 
+pub fn trust_region_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], Double) -> TrustRegionStep raise @common.OptimizeError
+
 // Errors
 
 // Types and methods
@@ -23,6 +25,11 @@ pub(all) struct InitialSimplex {
   inverse_diagonal : Array[Double]
   initial_radius : Double
   final_radius : Double
+}
+
+pub(all) struct TrustRegionStep {
+  step : Array[Double]
+  full : Bool
 }
 
 // Type aliases
