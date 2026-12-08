@@ -577,8 +577,11 @@ incompatible inequalities and the artificial restoration coordinate.
 `slsqp_ldl_test.c` checks selected positive and negative rank-one updates.
 `slsqp_bfgs_test.c` checks LDL operations for selected ordinary and
 Powell-damped BFGS updates, including a non-diagonal three-dimensional factor.
-The SLSQP main solver remains missing; these fixtures do not establish
-full equivalence.
+`slsqp_core_test.c` checks selected reverse-communication traces, an iteration
+limit and the pinned routine's relaxed convergence after an infeasible
+restoration. The internal core uses inexact line search only; a public SLSQP
+entry and NLopt stopping wrapper remain missing. These fixtures do not
+establish full equivalence or guarantee feasibility.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

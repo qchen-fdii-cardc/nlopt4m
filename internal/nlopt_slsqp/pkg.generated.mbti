@@ -82,6 +82,70 @@ pub(all) enum NnlsStop {
   IterationLimit
 }
 
+pub(all) struct SlsqpEvaluation {
+  value : Double
+  constraints : Array[Double]
+  gradient : Array[Double]?
+  jacobian : Array[Array[Double]]?
+}
+
+pub enum SlsqpPhase {
+  Start
+  Reset
+  Main
+  LineWithGradient
+  LineValues
+  Gradient
+  Done
+}
+
+pub(all) enum SlsqpRequest {
+  ValuesAndGradient
+  Values
+  Gradient
+  Converged
+  Incompatible
+  RankDeficientEquality
+  RankDeficientInequalityObjective
+  RankDeficientUnconstrainedObjective
+  SubproblemIterationLimit
+  IterationLimit
+  PositiveDirectionalDerivative
+}
+
+pub struct SlsqpState {
+  n : Int32
+  m : Int32
+  equalities : Int32
+  lower : Array[Double]
+  upper : Array[Double]
+  accuracy : Double
+  max_iterations : Int32
+  x : Array[Double]
+  mut f : Double
+  mut c : Array[Double]
+  mut g : Array[Double]
+  mut a : Array[Array[Double]]
+  mut factors : Array[Double]
+  mu : Array[Double]
+  mut multipliers : Array[Double]
+  mut step : Array[Double]
+  mut old_x : Array[Double]
+  mut old_lagrangian_gradient : Array[Double]
+  mut iteration : Int32
+  mut resets : Int32
+  mut line : Int32
+  mut alpha : Double
+  mut f0 : Double
+  mut t0 : Double
+  mut h3 : Double
+  mut phase : SlsqpPhase
+}
+pub fn SlsqpState::advance(Self, SlsqpEvaluation) -> SlsqpRequest raise @common.OptimizeError
+pub fn SlsqpState::iterations(Self) -> Int32
+pub fn SlsqpState::new(ArrayView[Double], ArrayView[Double], ArrayView[Double], Int32, Int32, Double, Int32) -> Self raise @common.OptimizeError
+pub fn SlsqpState::point(Self) -> Array[Double]
+
 // Type aliases
 
 // Traits
