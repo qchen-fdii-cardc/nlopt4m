@@ -4,13 +4,18 @@ fn compare(
   cobyla~ : Bool = false,
   isres~ : Bool = false,
   nlopt_isres~ : Bool = false,
+  nlopt_auglag~ : Bool = false,
 ) -> (Json, Bool) raise {
-  if (cobyla && (isres || nlopt_isres)) || (isres && nlopt_isres) {
+  if (cobyla && (isres || nlopt_isres || nlopt_auglag)) ||
+    (isres && (nlopt_isres || nlopt_auglag)) ||
+    (nlopt_isres && nlopt_auglag) {
     invalid("only one comparison family can be selected")
   }
   let reference = decode_reference(
     row,
-    algorithm=if cobyla {
+    algorithm=if nlopt_auglag {
+      "NLOPT_AUGLAG"
+    } else if cobyla {
       "NLOPT_LN_COBYLA"
     } else if isres || nlopt_isres {
       "NLOPT_GN_ISRES"
@@ -18,7 +23,9 @@ fn compare(
       "NLOPT_LD_SLSQP"
     },
   )
-  let (local_record, local_failed) = if nlopt_isres {
+  let (local_record, local_failed) = if nlopt_auglag {
+    nlopt_auglag_run()
+  } else if nlopt_isres {
     nlopt_isres_run()
   } else if isres {
     isres_run()
@@ -37,7 +44,9 @@ fn compare(
     {
       "schema_version": 1,
       "problem": "active_constraints",
-      "family": if cobyla {
+      "family": if nlopt_auglag {
+        "auglag-nlopt-derived"
+      } else if cobyla {
         "cobyla-related"
       } else if nlopt_isres {
         "isres-nlopt-derived"
@@ -70,16 +79,20 @@ async fn main {
       args.length() == 3 &&
       args[2] != "--cobyla" &&
       args[2] != "--isres" &&
-      args[2] != "--nlopt-isres"
+      args[2] != "--nlopt-isres" &&
+      args[2] != "--nlopt-auglag"
     ) {
     invalid(
-      "usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla|--isres|--nlopt-isres]",
+      "usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla|--isres|--nlopt-isres|--nlopt-auglag]",
     )
   }
   let cobyla = args.length() == 3 && args[2] == "--cobyla"
   let isres = args.length() == 3 && args[2] == "--isres"
   let nlopt_isres = args.length() == 3 && args[2] == "--nlopt-isres"
-  let algorithm = if cobyla {
+  let nlopt_auglag = args.length() == 3 && args[2] == "--nlopt-auglag"
+  let algorithm = if nlopt_auglag {
+    "NLOPT_AUGLAG"
+  } else if cobyla {
     "NLOPT_LN_COBYLA"
   } else if isres || nlopt_isres {
     "NLOPT_GN_ISRES"
@@ -102,7 +115,13 @@ async fn main {
     invalid("missing reference row")
     return
   }
-  let (record, failed) = compare(reference, cobyla~, isres~, nlopt_isres~)
+  let (record, failed) = compare(
+    reference,
+    cobyla~,
+    isres~,
+    nlopt_isres~,
+    nlopt_auglag~,
+  )
   println(record.stringify())
   if failed {
     fail("constrained comparison recorded a solver failure")

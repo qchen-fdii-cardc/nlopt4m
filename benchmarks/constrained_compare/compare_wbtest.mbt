@@ -182,6 +182,57 @@ test "NLopt-derived ISRES pair preserves the reference and result fields" {
 }
 
 ///|
+test "NLopt-derived AUGLAG pair checks subsidiary settings and overshoot" {
+  let row = reference_fixture()
+  guard row is Object(fields) && fields["feasible_score"] is Object(score) else {
+    fail("invalid fixture")
+  }
+  fields["algorithm"] = @json.to_json("NLOPT_AUGLAG")
+  fields["local_optimizer"] = @json.to_json("NLOPT_LN_NELDERMEAD")
+  fields["local_xtol_rel"] = @json.to_json(0.05)
+  fields["local_maxeval"] = @json.to_json(100)
+  fields["objective_gradients"] = @json.to_json(0)
+  fields["inequality_gradients"] = @json.to_json(0)
+  fields["equality_gradients"] = @json.to_json(0)
+  score["hit_evaluation"] = Json::null()
+  score["best_value"] = @json.to_json(2.3125)
+  score["best_x"] = @json.to_json([1.5, 0.25])
+  score["best_within_budget"] = @json.to_json(2.3125)
+  score["best_x_within_budget"] = @json.to_json([1.5, 0.25])
+  let (paired, failed) = compare(row, nlopt_auglag=true)
+  assert_false(failed)
+  guard paired
+    is {
+      "family": String("auglag-nlopt-derived"),
+      "reference": raw,
+      "local": {
+        "evaluations": Number(101.0, ..),
+        "reported_x": Array([Number(x, ..), Number(y, ..)]),
+        "reported_value": Number(value, ..),
+        "reported_feasible": False,
+        "best_within_budget": Number(2.3125, ..),
+        "termination": String("EvaluationLimit"),
+        "error": Null,
+        ..
+      },
+      ..
+    } else {
+    fail("expected NLopt-derived AUGLAG pair")
+  }
+  assert_true((x - 1.0015649795532227).abs() < 1.0e-12)
+  assert_true((y - 0.20926761627197266).abs() < 1.0e-12)
+  assert_true((value - 1.046925343487601).abs() < 1.0e-12)
+  assert_eq(raw, row)
+  fields["local_xtol_rel"] = @json.to_json(0.01)
+  try decode_reference(row, algorithm="NLOPT_AUGLAG") catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected subsidiary-setting mismatch")
+  }
+}
+
+///|
 test "feasibility checks both constraint signs, equality and bounds" {
   assert_true(feasible([1.0, 0.25]))
   assert_false(feasible([0.999999, 0.25]))

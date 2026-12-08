@@ -518,6 +518,23 @@ point's raw squared penalty, not the original variant's violation beyond
 tolerance. The C run has a two-second limit; the MoonBit run does not. This
 one-case correctness comparison neither certifies parity nor measures timing.
 
+For the NLopt-derived AUGLAG comparison, generate a separate reference record
+with matching Nelder–Mead settings rather than the matrix's COBYLA subsidiary:
+
+```sh
+./nlopt-probe nlopt-auglag.jsonl --auglag
+moon run benchmarks/constrained_compare --target native --release -- nlopt-auglag.jsonl --nlopt-auglag
+```
+
+Both use relative local coordinate tolerance `0.05` and a 100-call budget; the
+C subsidiary additionally has a 100-call local limit. In the pinned smoke
+case both performed 101 calls, reported approximately
+`[1.00156498, 0.20926762]` and objective `1.04692534`, and did not hit the
+feasible target. Both observed a best feasible point `[1.5, 0.25]` with value
+`2.3125` within budget; the reported optimizer point is infeasible at `1e-8`.
+The C reference retains its two-second time limit; MoonBit has none. This is
+one correctness comparison, not a timing benchmark or proof of parity.
+
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This

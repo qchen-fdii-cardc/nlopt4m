@@ -227,6 +227,75 @@ fn isres_run() -> (Json, Bool) {
 }
 
 ///|
+fn nlopt_auglag_run() -> (Json, Bool) {
+  let state : LocalMeasurements = {
+    evaluations: 0,
+    hit: None,
+    best: None,
+    best_x: None,
+  }
+  let mut best_within : Double? = None
+  let mut best_x_within : Array[Double]? = None
+  let outcome : (String, String?, Double?, Array[Double]?, Double?, Bool?) = try {
+    let result = @nlopt4m.nlopt_auglag(
+      x => {
+        let value = state.record(x)
+        if state.evaluations <= budget &&
+          feasible(x) &&
+          (best_within is None || (best_within is Some(best) && value < best)) {
+          best_within = Some(value)
+          best_x_within = Some(x.to_owned())
+        }
+        { value, equalities: [x[1] - 0.25], inequalities: [x[0] - 1.0], }
+      },
+      [1.0, 1.0],
+      [-2.0, -2.0],
+      [2.0, 2.0],
+      equality_count=1,
+      inequality_count=1,
+      constraint_tolerance=feasibility_tolerance,
+      local_step_tolerance={ absolute: 0.0, relative: 0.05, },
+      max_evaluations=budget,
+      target_value=1.0e-6,
+    )
+    if result.evaluations != state.evaluations {
+      fail("NLopt-derived AUGLAG callback count disagrees with its solution")
+    }
+    (
+      "\{Repr(result.termination)}",
+      None,
+      Some(result.penalty),
+      Some(result.x),
+      Some(result.value),
+      Some(result.feasible),
+    )
+  } catch {
+    error => ("Error", Some("\{Repr(error)}"), None, None, None, None)
+  }
+  let json : Json = {
+    "algorithm": "nlopt_auglag",
+    "local_optimizer": "nlopt_nelder_mead",
+    "local_xtol_rel": 0.05,
+    "bound_handling": "native",
+    "evaluations": @json.to_json(state.evaluations),
+    "combined_objective_constraint_calls": @json.to_json(state.evaluations),
+    "hit_evaluation": optional_json(state.hit),
+    "hit_within_budget": @json.to_json(state.hit is Some(hit) && hit <= budget),
+    "best_value": optional_json(state.best),
+    "best_x": optional_json(state.best_x),
+    "best_within_budget": optional_json(best_within),
+    "best_x_within_budget": optional_json(best_x_within),
+    "reported_penalty": optional_json(outcome.2),
+    "reported_x": optional_json(outcome.3),
+    "reported_value": optional_json(outcome.4),
+    "reported_feasible": optional_json(outcome.5),
+    "termination": @json.to_json(outcome.0),
+    "error": optional_json(outcome.1),
+  }
+  (json, outcome.1 is Some(_))
+}
+
+///|
 fn nlopt_isres_run() -> (Json, Bool) {
   let state : LocalMeasurements = {
     evaluations: 0,

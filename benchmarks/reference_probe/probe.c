@@ -151,8 +151,8 @@ static void json_string(FILE *out, const char *value)
     fputc('"', out);
 }
 
-static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor,
-                      int patch, enum probe_case scenario)
+static int probe_case_local(FILE *out, nlopt_algorithm algorithm, int major, int minor,
+                            int patch, enum probe_case scenario, int auglag_nelder_mead)
 {
     const char *name = nlopt_algorithm_to_string(algorithm);
     nlopt_opt opt = nlopt_create(algorithm, 2);
@@ -214,13 +214,15 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     }
     if (result >= 0 && uses_subsidiary(algorithm)) {
         step = "local_optimizer";
-        local = nlopt_create(NLOPT_LN_COBYLA, 2);
+        local = nlopt_create(auglag_nelder_mead ? NLOPT_LN_NELDERMEAD : NLOPT_LN_COBYLA, 2);
         if (local == NULL) {
             fprintf(stderr, "cannot create subsidiary optimizer\n");
             nlopt_destroy(opt);
             return 0;
         }
         result = nlopt_set_maxeval(local, probe_maxeval);
+        if (result >= 0 && auglag_nelder_mead)
+            result = nlopt_set_xtol_rel(local, 0.05);
         if (result >= 0)
             result = nlopt_set_local_optimizer(opt, local);
         nlopt_destroy(local);
@@ -254,7 +256,10 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
             scenario == PARTIAL_BOUNDS ? "[-2,null]" : "[-2,-2]",
             scenario == UNBOUNDED ? "null" :
             scenario == PARTIAL_BOUNDS ? "[2,null]" : "[2,2]");
-    json_string(out, uses_subsidiary(algorithm) ? "NLOPT_LN_COBYLA" : NULL);
+    json_string(out, uses_subsidiary(algorithm) ?
+                (auglag_nelder_mead ? "NLOPT_LN_NELDERMEAD" : "NLOPT_LN_COBYLA") : NULL);
+    if (auglag_nelder_mead)
+        fputs(",\"local_xtol_rel\":0.05,\"local_maxeval\":100", out);
     fputs(",\"phase\":", out);
     json_string(out, phase);
     fputs(",\"step\":", out);
@@ -332,6 +337,12 @@ static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor
     return !ferror(out);
 }
 
+static int probe_case(FILE *out, nlopt_algorithm algorithm, int major, int minor,
+                      int patch, enum probe_case scenario)
+{
+    return probe_case_local(out, algorithm, major, minor, patch, scenario, 0);
+}
+
 static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
                  int patch)
 {
@@ -340,8 +351,9 @@ static int probe(FILE *out, nlopt_algorithm algorithm, int major, int minor,
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 && !(argc == 3 && strcmp(argv[2], "--matrix") == 0)) {
-        fprintf(stderr, "usage: %s NEW_OUTPUT.jsonl [--matrix]\n", argv[0]);
+    if (argc != 2 && !(argc == 3 &&
+        (strcmp(argv[2], "--matrix") == 0 || strcmp(argv[2], "--auglag") == 0))) {
+        fprintf(stderr, "usage: %s NEW_OUTPUT.jsonl [--matrix|--auglag]\n", argv[0]);
         return 2;
     }
     FILE *out = fopen(argv[1], "wx");
@@ -351,6 +363,19 @@ int main(int argc, char **argv)
     }
     int major, minor, patch;
     nlopt_version(&major, &minor, &patch);
+    if (argc == 3 && strcmp(argv[2], "--auglag") == 0) {
+        if (!probe_case_local(out, NLOPT_AUGLAG, major, minor, patch,
+                              ACTIVE_CONSTRAINTS, 1)) {
+            fprintf(stderr, "probe failed; output may be incomplete\n");
+            fclose(out);
+            return 1;
+        }
+        if (fclose(out) != 0) {
+            perror("cannot finish probe output");
+            return 1;
+        }
+        return 0;
+    }
     for (int i = 0; i < (int)NLOPT_NUM_ALGORITHMS; ++i) {
         if (argc == 2) {
             if (!probe(out, (nlopt_algorithm)i, major, minor, patch)) {

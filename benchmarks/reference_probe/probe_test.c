@@ -2667,6 +2667,17 @@ int main(void)
 
     out = tmpfile();
     assert(out != NULL);
+    assert(probe_case_local(out, NLOPT_AUGLAG, major, minor, patch, ACTIVE_CONSTRAINTS, 1));
+    rewind(out);
+    assert(fgets(row, sizeof(row), out) != NULL);
+    assert(strstr(row, "\"algorithm\":\"NLOPT_AUGLAG\"") != NULL);
+    assert(strstr(row, "\"local_optimizer\":\"NLOPT_LN_NELDERMEAD\"") != NULL);
+    assert(strstr(row, "\"local_xtol_rel\":0.05,\"local_maxeval\":100") != NULL);
+    assert(strstr(row, "\"evaluations\":101") != NULL);
+    assert(fclose(out) == 0);
+
+    out = tmpfile();
+    assert(out != NULL);
     assert(probe_case(out, NLOPT_LN_NEWUOA, major, minor, patch, ACTIVE_BOX));
     rewind(out);
     assert(fgets(row, sizeof(row), out) != NULL);

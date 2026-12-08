@@ -64,7 +64,14 @@ fn decode_reference(
     fields.get("initial") == Some(@json.to_json([1.0, 1.0])) &&
     fields.get("lower") == Some(@json.to_json([-2.0, -2.0])) &&
     fields.get("upper") == Some(@json.to_json([2.0, 2.0])) &&
-    fields.get("local_optimizer") is Some(Null) &&
+    (if algorithm == "NLOPT_AUGLAG" {
+      fields.get("local_optimizer") ==
+      Some(@json.to_json("NLOPT_LN_NELDERMEAD")) &&
+      fields.get("local_xtol_rel") == Some(@json.to_json(0.05)) &&
+      fields.get("local_maxeval") == Some(@json.to_json(budget))
+    } else {
+      fields.get("local_optimizer") is Some(Null)
+    }) &&
     fields.get("feasible_score") is Some(Object(score_fields)) else {
     raise @benchmarks.BenchmarkError::InvalidInput(
       "unexpected reference algorithm, version, or experiment settings",
