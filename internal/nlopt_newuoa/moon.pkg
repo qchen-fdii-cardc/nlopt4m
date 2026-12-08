@@ -1,4 +1,5 @@
 import {
   "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/internal/nlopt_mma",
   "moonbitlang/core/math",
 }
