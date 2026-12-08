@@ -145,6 +145,19 @@ pub fn Simplex::state(
 }
 
 ///|
+/// Return the current pole even while the initial simplex is being sampled.
+pub fn Simplex::pole_sample(
+  self : Simplex,
+) -> (Array[Double], Array[Double]) raise @common.OptimizeError {
+  if self.evaluations == 0 {
+    raise @common.OptimizeError::InvalidInput(
+      "COBYLA pole has not been evaluated",
+    )
+  }
+  (self.pole.copy(), self.samples[self.pole.length()].copy())
+}
+
+///|
 /// Move the vertex with the best COBYLA merit value to the pole.
 pub fn Simplex::select_best(
   self : Simplex,

@@ -63,8 +63,8 @@ Matching method names do not guarantee identical iterations or results.
   record are not included; the standalone comparison prototype is described
   below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
-  complete algorithm catalog. For example, the original COBYLA, BOBYQA,
-  and MMA implementations are not reproduced; related independent variants
+  complete algorithm catalog. For example, BOBYQA and MMA
+  are not reproduced; related independent variants
   are available. Independent DIRECT-style searches are not yet
   validated for NLopt equivalence. The original SQP and augmented-Lagrangian
   solvers should not be assumed to reproduce NLopt's corresponding implementations.
@@ -114,6 +114,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
 | `nlopt_ln_praxis` | [Brent](#ref-brent), [NLopt PRAXIS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/praxis/praxis.c) | Separate NLopt-derived principal-axis search with the default axis scaling and bound transforms. Selected bounded, partially fixed, unbounded and three-dimensional trajectories and stopping cases match the pinned C reference; these do not establish full equivalence or a full chapter-by-chapter comparison. Per-coordinate tolerances and weights, time limits and cancellation are not supported. |
 | `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
+| `nlopt_ln_cobyla` | [Powell 1994](#ref-cobyla), [NLopt COBYLA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/cobyla/cobyla.c) | Separate NLopt-derived linear interpolation and two-stage trust-region solver, including NLopt's bounds, adaptive radius and deterministic randomized simplex repair. Selected constrained and unconstrained trajectories and stopping conditions match the pinned C reference; these do not prove complete equivalence. |
 | `differential_evolution` | [Storn and Price](#ref-de) | Synchronous DE/rand/1/bin with forced crossover and a project-specific finite-box repair rule. |
 | `particle_swarm` | [Kennedy and Eberhart](#ref-pso) | Global-best swarm with inertia, velocity limiting and boundary clamping; these choices are not identical to the original 1995 presentation. |
 | `crs2_lm` | [Kaelo and Ali](#ref-crs) | Related controlled random search with local mutation; its random stream, bound repair and stopping differ from NLopt. |
@@ -230,7 +231,7 @@ absolute tolerance.
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
-| `LN_COBYLA` | Related: `search.cobyla` | A separate NLopt port has begun: initial vertex exchanges, linear interpolation, simplex updates and the two-stage linear trust-region subproblem have selected pinned C checks. Geometry and repair helpers have focused tests but not yet end-to-end equivalence checks. Constraint handling and the outer solver remain missing. The existing independent method is unchanged. |
+| `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
@@ -357,8 +358,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
 
 These fixtures check only the listed problem configurations.
 
-The in-progress COBYLA initialization and trust-region fixtures also use the
-pinned source:
+The COBYLA reference fixtures also use the pinned source:
 
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror \
@@ -380,18 +380,28 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
   -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
   -lnlopt -lm -o cobyla-trace-test
 ./cobyla-trace-test
+cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
+  benchmarks/reference_probe/cobyla_stops_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o cobyla-stops-test
+./cobyla-stops-test
+cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
+  benchmarks/reference_probe/cobyla_edges_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o cobyla-edges-test
+./cobyla-edges-test
 ```
 
 The trust-region fixtures cover selected feasible, infeasible and degenerate
 linear models, not the complete optimizer. The MoonBit helper rejects nonfinite
 inputs and reports a non-full step for a zero gradient with an empty active
 set instead of relying on the reference's out-of-bounds workspace access.
-The separate trace fixture records bounded runs with unequal initial steps,
-including an equality and an inequality, for future end-to-end comparisons; no
-MoonBit COBYLA solver is yet claimed to match those traces. Tests of interpolation,
-trust-region and simplex updates reproduce the first two post-simplex trials
-of the bounded run, and an initial-simplex test checks improving vertex exchanges
-against a separate three-evaluation C run.
+The end-to-end fixtures check selected bounded and unbounded runs, including
+an equality and an inequality, different step signs and sizes, fixed axes,
+evaluation budgets, target, function and coordinate tolerances. The callback
+and constraint conventions and unsupported features of the MoonBit entry
+point are documented on `search.nlopt_ln_cobyla`; these fixtures do not prove
+complete equivalence or cover every numerical edge case.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
