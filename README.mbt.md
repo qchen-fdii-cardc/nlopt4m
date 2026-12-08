@@ -230,7 +230,7 @@ absolute tolerance.
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
-| `LN_COBYLA` | Related: `search.cobyla` | A separate NLopt port has begun: scaled initial-simplex and initial vertex exchanges, linear interpolation, deterministic simplex-repair RNG and the two-stage linear trust-region subproblem have selected pinned C checks. Simplex pole and inverse updates have invariant tests. Constraint handling and the outer solver remain missing. The existing independent method is unchanged. |
+| `LN_COBYLA` | Related: `search.cobyla` | A separate NLopt port has begun: initial vertex exchanges, linear interpolation, simplex updates and the two-stage linear trust-region subproblem have selected pinned C checks. Geometry and repair helpers have focused tests but not yet end-to-end equivalence checks. Constraint handling and the outer solver remain missing. The existing independent method is unchanged. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
@@ -388,10 +388,10 @@ inputs and reports a non-full step for a zero gradient with an empty active
 set instead of relying on the reference's out-of-bounds workspace access.
 The separate trace fixture records bounded runs with unequal initial steps,
 including an equality and an inequality, for future end-to-end comparisons; no
-MoonBit COBYLA solver is yet claimed to match those traces. One interpolation
-and trust-region test reproduces the first post-simplex trial of the bounded
-run, and an initial-simplex test checks improving vertex exchanges against a
-separate three-evaluation C run.
+MoonBit COBYLA solver is yet claimed to match those traces. Tests of interpolation,
+trust-region and simplex updates reproduce the first two post-simplex trials
+of the bounded run, and an initial-simplex test checks improving vertex exchanges
+against a separate three-evaluation C run.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

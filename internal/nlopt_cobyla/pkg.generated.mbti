@@ -45,10 +45,24 @@ pub struct Simplex {
   mut next_vertex : Int32
 }
 pub fn Simplex::Simplex(InitialSimplex) -> Self raise @common.OptimizeError
+pub fn Simplex::geometry(Self, Double) -> SimplexGeometry raise @common.OptimizeError
 pub fn Simplex::record_initial_sample(Self, ArrayView[Double]) -> Array[Double]? raise @common.OptimizeError
+pub fn Simplex::repair_step(Self, LinearModel, SimplexGeometry, Double, Double, ArrayView[Double], ArrayView[Double], @ref.Ref[UInt32]) -> SimplexRepair raise @common.OptimizeError
 pub fn Simplex::replace_vertex(Self, Int32, ArrayView[Double], ArrayView[Double]) -> Unit raise @common.OptimizeError
+pub fn Simplex::replacement_vertex(Self, ArrayView[Double], Double, Double, SimplexGeometry) -> Int32? raise @common.OptimizeError
 pub fn Simplex::select_best(Self, Double) -> Bool raise @common.OptimizeError
 pub fn Simplex::state(Self) -> (Array[Double], Array[Array[Double]], Array[Array[Double]], Array[Array[Double]]) raise @common.OptimizeError
+
+pub(all) struct SimplexGeometry {
+  sigma : Array[Double]
+  eta : Array[Double]
+  acceptable : Bool
+}
+
+pub(all) struct SimplexRepair {
+  vertex : Int32
+  displacement : Array[Double]
+}
 
 pub(all) struct TrustRegionStep {
   step : Array[Double]
