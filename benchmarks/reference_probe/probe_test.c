@@ -458,6 +458,79 @@ static void check_nlopt_simplex_fixed_weights(void)
     nlopt_destroy(opt);
 }
 
+static const double subplex_rosenbrock[][2] = {
+    {-1.2, 1.0}, {-0.7, 1.0}, {-1.2, 1.25}, {-1.7, 1.25},
+    {-0.95, 1.0625}, {-0.95, 1.3125}, {-1.0125, 1.234375},
+    {-0.7625, 1.046875}, {-1.090625, 1.19921875}, {-1.090625, 1.26171875},
+    {-0.965625, 1.19921875}, {-1.215625, 1.26171875}, {-1.153125, 1.24609375},
+    {-1.028125, 1.21484375}, {-1.121875, 1.23828125},
+    {-1.121875, 1.17578125}, {-1.0984375, 1.240234375},
+    {-1.0671875, 1.201171875}, {-1.108203125, 1.22900390625},
+    {-1.100390625, 1.18798828125}, {-1.09990234375, 1.2010498046875},
+    {-1.08232421875, 1.1712646484375}, {-1.069384765625, 1.14239501953125},
+    {-1.060107421875, 1.14056396484375}, {-1.0402099609375, 1.110321044921875},
+    {-1.0189697265625, 1.053497314453125}, {-0.98314208984375, 0.9806365966796875},
+    {-0.95396728515625, 0.9485626220703125}, {-0.8968994140625, 0.818878173828125},
+    {-0.825244140625, 0.67315673828125}
+};
+
+struct subplex_trace {
+    int calls;
+    int scenario;
+};
+
+static double trace_subplex(unsigned n, const double *x, double *gradient,
+                            void *data)
+{
+    struct subplex_trace *trace = data;
+    assert(gradient == NULL);
+    ++trace->calls;
+    if (trace->scenario == 0) {
+        assert(n == 2 && trace->calls <= 30);
+        for (unsigned i = 0; i < n; ++i)
+            assert(fabs(x[i] - subplex_rosenbrock[trace->calls - 1][i]) < 1e-12);
+        const double a = 1.0 - x[0], b = x[1] - x[0] * x[0];
+        return a * a + 100.0 * b * b;
+    }
+    assert(n == 6 && trace->calls <= 35);
+    if (trace->calls <= 14) {
+        for (unsigned i = 2; i < n; ++i) assert(x[i] == 0.0);
+    } else if (trace->calls <= 33) {
+        assert(fabs(x[0] - 0.15) < 1e-12 && fabs(x[1] - 0.3) < 1e-12);
+        assert(x[4] == 0.0 && x[5] == 0.0);
+    } else {
+        assert(fabs(x[2] - 0.4625) < 1e-12 && fabs(x[3] - 0.575) < 1e-12);
+    }
+    double value = 0.0;
+    for (unsigned i = 0; i < n; ++i) {
+        const double d = x[i] - (double)(i + 1) / 7.0;
+        value += d * d;
+    }
+    return value;
+}
+
+static void check_nlopt_subplex_trace(int scenario)
+{
+    double x[] = { -1.2, 1.0, 0.0, 0.0, 0.0, 0.0 };
+    double step[] = { 0.5, 0.25, 0.2, 0.2, 0.2, 0.2 }, value;
+    struct subplex_trace trace = { 0, scenario };
+    const unsigned n = scenario == 0 ? 2 : 6;
+    const int limit = scenario == 0 ? 30 : 35;
+    nlopt_opt opt = nlopt_create(NLOPT_LN_SBPLX, n);
+    assert(opt != NULL);
+    if (scenario == 1) {
+        for (unsigned i = 0; i < n; ++i) { x[i] = 0.0; step[i] = 0.2; }
+    }
+    assert(nlopt_set_min_objective(opt, trace_subplex, &trace) > 0);
+    assert(nlopt_set_initial_step(opt, step) > 0);
+    assert(nlopt_set_maxeval(opt, limit) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == limit);
+    assert(fabs(value - (scenario == 0 ? 3.3377116783991281 :
+                         0.69774553571428544)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 struct ags_trace {
     int first;
     int second;
@@ -745,6 +818,8 @@ int main(void)
     check_nlopt_simplex_tolerance(4);
     check_nlopt_simplex_tolerance(5);
     check_nlopt_simplex_fixed_weights();
+    check_nlopt_subplex_trace(0);
+    check_nlopt_subplex_trace(1);
     check_ags_indexed_constraints();
     check_stogo_rosenbrock(NLOPT_GD_STOGO);
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);

@@ -48,6 +48,11 @@ priv suberror NloptSimplexStop {
 }
 
 ///|
+priv suberror NloptSimplexInitialFailure {
+  NloptSimplexInitialFailure
+}
+
+///|
 priv struct NloptSimplexRun {
   objective : (ArrayView[Double]) -> Double raise
   lower : Array[Double]
@@ -128,6 +133,8 @@ fn NloptSimplexRun::run(
   self : NloptSimplexRun,
   initial_step : ArrayView[Double],
   max_iterations : Int32,
+  initial_value : Double?,
+  simplex_reduction : Double,
 ) -> Unit raise {
   let start = self.best.copy()
   if self.axes.is_empty() {
@@ -136,7 +143,10 @@ fn NloptSimplexRun::run(
     self.termination = FixedDomain
     return
   }
-  let first = self.evaluate(start)
+  let first = match initial_value {
+    Some(value) => value
+    None => self.evaluate(start)
+  }
   let vertices : Array[SimplexVertex] = [{ x: start, value: first, }]
   if max_iterations == 0 {
     self.termination = IterationLimit
@@ -175,12 +185,16 @@ fn NloptSimplexRun::run(
       raise OptimizeError::NumericalFailure("simplex initial step overflow")
     }
     if nlopt_simplex_close(point[axis], base) {
+      if simplex_reduction > 0.0 {
+        raise NloptSimplexInitialFailure
+      }
       raise OptimizeError::InvalidInput("simplex initial step is too small")
     }
     let value = self.evaluate(point)
     vertices.push({ x: point, value, })
   }
   let n = self.axes.length()
+  let mut initial_diameter = 0.0
   for ;; {
     if self.iterations >= max_iterations {
       self.termination = IterationLimit
@@ -198,7 +212,23 @@ fn NloptSimplexRun::run(
     let best = vertices[order[0]]
     let high_index = order[n]
     let worst = vertices[high_index]
-    if self.value_tolerance is Some(tolerance) {
+    if simplex_reduction > 0.0 {
+      let mut diameter = 0.0
+      for axis in self.axes {
+        diameter += (best.x[axis] - worst.x[axis]).abs()
+      }
+      if !diameter.is_finite() {
+        raise OptimizeError::NumericalFailure("simplex diameter overflow")
+      }
+      if initial_diameter == 0.0 {
+        initial_diameter = diameter
+      }
+      if diameter < simplex_reduction * initial_diameter {
+        self.termination = ParameterTolerance
+        return
+      }
+    }
+    if simplex_reduction <= 0.0 && self.value_tolerance is Some(tolerance) {
       let difference = (worst.value - best.value).abs()
       if !difference.is_finite() {
         raise OptimizeError::NumericalFailure(
@@ -226,8 +256,11 @@ fn NloptSimplexRun::run(
         raise OptimizeError::NumericalFailure("simplex centroid overflow")
       }
     }
-    if self.step_tolerance is Some(_) ||
-      self.absolute_step_tolerances is Some(_) {
+    if simplex_reduction <= 0.0 &&
+      (
+        self.step_tolerance is Some(_) ||
+        self.absolute_step_tolerances is Some(_)
+      ) {
       let relative = match self.step_tolerance {
         Some(tolerance) => tolerance.relative
         None => 0.0
@@ -314,6 +347,40 @@ fn NloptSimplexRun::run(
 }
 
 ///|
+fn nlopt_simplex_axes(
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  initial_step : ArrayView[Double],
+) -> Array[Int32] raise OptimizeError {
+  let n = initial.length()
+  if n == 0 ||
+    lower.length() != n ||
+    upper.length() != n ||
+    initial_step.length() != n {
+    raise OptimizeError::InvalidInput("simplex dimensions must match")
+  }
+  let axes = []
+  for i in 0..<n {
+    if !initial[i].is_finite() ||
+      lower[i].is_nan() ||
+      upper[i].is_nan() ||
+      lower[i] > initial[i] ||
+      initial[i] > upper[i] ||
+      !initial_step[i].is_finite() ||
+      initial_step[i] == 0.0 {
+      raise OptimizeError::InvalidInput(
+        "invalid simplex bounds or initial step",
+      )
+    }
+    if lower[i] < upper[i] {
+      axes.push(i)
+    }
+  }
+  axes
+}
+
+///|
 /// NLopt-derived bounded Nelder-Mead simplex search with per-coordinate steps.
 /// Infinite bounds and fixed coordinates are allowed. The target is reached
 /// only for a value strictly less than `target_value`, as in NLopt's simplex.
@@ -357,13 +424,8 @@ pub fn nlopt_nelder_mead(
   validate_search_limits(max_iterations, max_evaluations, target_value)
   @support.validate_tolerance(step_tolerance)
   @support.validate_tolerance(value_tolerance)
+  let axes = nlopt_simplex_axes(initial, lower, upper, initial_step)
   let n = initial.length()
-  if n == 0 ||
-    lower.length() != n ||
-    upper.length() != n ||
-    initial_step.length() != n {
-    raise OptimizeError::InvalidInput("simplex dimensions must match")
-  }
   if absolute_step_tolerances is Some(tolerances) &&
     (
       tolerances.length() != n ||
@@ -378,23 +440,6 @@ pub fn nlopt_nelder_mead(
       weights.any(value => !value.is_finite() || value < 0.0)
     ) {
     raise OptimizeError::InvalidInput("invalid simplex coordinate weights")
-  }
-  let axes = []
-  for i in 0..<n {
-    if !initial[i].is_finite() ||
-      lower[i].is_nan() ||
-      upper[i].is_nan() ||
-      lower[i] > initial[i] ||
-      initial[i] > upper[i] ||
-      !initial_step[i].is_finite() ||
-      initial_step[i] == 0.0 {
-      raise OptimizeError::InvalidInput(
-        "invalid simplex bounds or initial step",
-      )
-    }
-    if lower[i] < upper[i] {
-      axes.push(i)
-    }
   }
   let run : NloptSimplexRun = {
     objective,
@@ -416,7 +461,7 @@ pub fn nlopt_nelder_mead(
     termination: FixedDomain,
   }
   let step = initial_step.to_owned()
-  run.run(step[:], max_iterations) catch {
+  run.run(step[:], max_iterations, None, 0.0) catch {
     NloptSimplexStop => ()
     error => raise error
   }
