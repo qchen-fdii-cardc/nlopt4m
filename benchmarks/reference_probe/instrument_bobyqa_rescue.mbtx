@@ -1,0 +1,35 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_bobyqa_rescue INPUT_bobyqa.c OUTPUT_bobyqa-instrumented.c")
+  }
+  let source = @fs.read_text(args[1])
+  let marker =
+    #|    --nrem;
+    #|    if (knew != *kopt) {
+  guard source.find(marker) is Some(position) &&
+    source[position + marker.length():].to_owned().find(marker) is None else {
+    fail("expected exactly one BOBYQA rescue setup instrumentation point")
+  }
+  let inserted =
+    #|    --nrem;
+    #|    bobyqa_probe_rescue_setup(*n, *npt, *kopt, &xbase[1], &xpt[xpt_offset],
+    #|                              &xopt[1], &hq[1], &pq[1], &bmat[bmat_offset],
+    #|                              &zmat[zmat_offset], &sl[1], &su[1], &ptsaux[3],
+    #|                              &ptsid[1], &w[*ndim + 1], winc);
+    #|    return NLOPT_SUCCESS;
+    #|    if (knew != *kopt) {
+  @fs.write_text(
+    args[2],
+    source.replace(old=marker, new=inserted),
+    create_mode=CreateNew,
+  )
+}

@@ -441,6 +441,25 @@ The internal iteration is checked by `bobyqa_solver_trace.c`, using the same
 compile command, and MoonBit tests for selected quadratic and nonquadratic
 trajectories, stopping conditions, and a box-boundary optimum. This is not a
 complete public BOBYQA solver: the model rescue branch is still missing.
+The first rescue phase (origin shift and provisional interpolation geometry)
+is tested separately, including nonzero implicit curvature and an active bound.
+To reproduce its C comparisons, generate a different instrumented copy and
+compile the fixture with optimization disabled (the injected early return can
+otherwise provoke upstream uninitialized-variable warnings):
+
+```sh
+moon run benchmarks/reference_probe/instrument_bobyqa_rescue.mbtx --target native -- \
+  PATH_TO_NLOPT/src/algs/bobyqa/bobyqa.c \
+  TEMP_DIRECTORY/bobyqa-rescue-instrumented.c
+cc -std=c11 -O0 -Wall -Wextra -Werror \
+  -ITEMP_DIRECTORY -IPATH_TO_NLOPT/src/algs/bobyqa \
+  -IPATH_TO_NLOPT/src/util -IPATH_TO_NLOPT/src/api -IPATH_TO_NLOPT_BUILD \
+  benchmarks/reference_probe/bobyqa_rescue_setup_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o bobyqa-rescue-setup-test
+./bobyqa-rescue-setup-test
+```
+
 To check the Lagrange weights, both point-selection stages, quadratic-model
 updates, origin shift and least-norm safeguard, instrument a separate copy of
 the pinned C source and compile the trace fixture against it (never overwrite

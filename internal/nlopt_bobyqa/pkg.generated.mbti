@@ -21,6 +21,8 @@ pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], 
 
 pub fn replacement_candidate(LagrangeModel, LagrangeValues, ArrayView[Double], Double, exclude_best~ : Bool) -> ReplacementCandidate raise @common.OptimizeError
 
+pub fn rescue_setup(QuadraticModel, ArrayView[Double], ArrayView[Double], ArrayView[Double], Double) -> RescueSetup raise @common.OptimizeError
+
 pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> ScaledProblem raise @common.OptimizeError
 
 pub fn shift_model_base(QuadraticModel, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> ShiftedModel raise @common.OptimizeError
@@ -129,6 +131,27 @@ pub(all) struct ReplacementCandidate {
   scaled_denominator : Double
   largest_weight : Double
   unstable : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RescuePoint {
+  Original
+  Center
+  First(Int32)
+  Second(Int32)
+  Cross(Int32, Int32)
+}
+
+pub(all) struct RescueSetup {
+  model : QuadraticModel
+  base : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
+  first_steps : Array[Double]
+  second_steps : Array[Double]
+  identifiers : Array[RescuePoint]
+  distances : Array[Double]
+  distance_increment : Double
 }
 
 pub(all) struct ScaledProblem {
