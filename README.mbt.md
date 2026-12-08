@@ -237,7 +237,7 @@ absolute tolerance.
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
-| `LD_MMA` | Related: `constrained.mma` | A separate NLopt port has begun with the rational dual model, checked against pinned C values and gradients. The dual optimizer, outer method and stopping logic remain missing; the existing independent method is unchanged. |
+| `LD_MMA` | Related: `constrained.mma` | A separate NLopt port has begun with the rational dual model and default unconstrained MMA iteration, checked on selected pinned C traces. The constrained outer method remains missing; the existing independent method is unchanged. |
 | `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
@@ -416,9 +416,12 @@ cc -std=c11 -O2 -Wall -Wextra -Werror \
 ./mma-dual-test
 ```
 
-This tests only an internal model, not an NLopt-compatible MMA solver. NLopt's
-default MMA dual optimizer is itself MMA; its iteration and stopping behavior
-remain to be implemented and compared.
+The `mma_unconstrained_test.c` and `mma_recursive_test.c` fixtures additionally
+check an unconstrained trajectory and stopping conditions, and the first trial
+of one constrained problem using NLopt's recursive MMA dual optimizer. Compile
+them with the same command, substituting the fixture filename. These are
+selected checks only: the constrained outer solver and a public NLopt-compatible
+MMA entry point are not yet implemented.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

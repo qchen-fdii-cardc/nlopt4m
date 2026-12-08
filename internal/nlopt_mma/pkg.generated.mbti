@@ -2,11 +2,14 @@
 package "qchen-fdii-cardc/nlopt4m/internal/nlopt_mma"
 
 import {
+  "moonbitlang/core/debug",
   "qchen-fdii-cardc/nlopt4m/common",
 }
 
 // Values
 pub fn dual_evaluate(DualModel, ArrayView[Double]) -> DualEvaluation raise @common.OptimizeError
+
+pub fn unconstrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Array[Double]) raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double]) -> UnconstrainedResult raise
 
 // Errors
 
@@ -31,6 +34,21 @@ pub(all) struct DualModel {
   constraints : Array[Double]
   constraint_gradients : Array[Array[Double]]
   constraint_rho : Array[Double]
+}
+
+pub(all) struct UnconstrainedResult {
+  point : Array[Double]
+  value : Double
+  evaluations : Int32
+  stop : UnconstrainedStop
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UnconstrainedStop {
+  EvaluationLimit
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
 }
 
 // Type aliases
