@@ -19,6 +19,8 @@ pub fn least_squares_inequalities(ArrayView[Array[Double]], ArrayView[Double], A
 
 pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> NnlsResult raise @common.OptimizeError
 
+pub fn quadratic_subproblem(ArrayView[Double], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], Int32, ArrayView[Double], ArrayView[Double], Double?) -> LsqResult raise @common.OptimizeError
+
 // Errors
 
 // Types and methods
@@ -47,6 +49,15 @@ pub(all) enum LsiResult {
   Solution(Array[Double], Double, Array[Double])
   Incompatible
   RankDeficient
+  IterationLimit
+}
+
+pub(all) enum LsqResult {
+  Solution(Array[Double], Array[Double])
+  Incompatible
+  RankDeficientEquality
+  RankDeficientInequalityObjective
+  RankDeficientUnconstrainedObjective
   IterationLimit
 }
 
