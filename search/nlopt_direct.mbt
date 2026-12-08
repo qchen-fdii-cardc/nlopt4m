@@ -18,6 +18,7 @@ priv struct NloptDirectRun {
   widths : Array[Double]
   axes : Array[Int32]
   rectangles : Array[NloptDirectRectangle]
+  locally_biased : Bool
   max_evaluations : Int32
   target_value : Double?
   mut best : Array[Double]
@@ -33,7 +34,14 @@ priv suberror NloptDirectStop {
 }
 
 ///|
-fn nlopt_direct_diameter(width : ArrayView[Double]) -> Double {
+fn nlopt_direct_diameter(
+  width : ArrayView[Double],
+  locally_biased : Bool,
+) -> Double {
+  if locally_biased {
+    let longest = width.fold(init=0.0, (a, b) => a.max(b))
+    return Float::from_double(longest * 0.5).to_double()
+  }
   let mut squares = 0.0
   for w in width {
     squares += w * w
@@ -90,16 +98,20 @@ fn NloptDirectRun::divide(
       equal_sides += 1
     }
   }
-  if equal_sides == n {
+  if self.locally_biased || equal_sides == n {
     let values = Array::make(2 * n, 0.0)
+    let order : Array[Int32] = []
     for i in 0..<n {
+      if longest - rectangle.width[i] > longest * 0.05 {
+        continue
+      }
+      order.push(i)
       let point = rectangle.center.copy()
       point[i] -= rectangle.width[i] * (1.0 / 3.0)
       values[2 * i] = self.evaluate(point[:], true)
       point[i] = rectangle.center[i] + rectangle.width[i] * (1.0 / 3.0)
       values[2 * i + 1] = self.evaluate(point[:], true)
     }
-    let order = [ for i in 0..<n => i ]
     order.sort_by((a, b) => {
       let comparison = values[2 * a]
         .min(values[2 * a + 1])
@@ -112,7 +124,10 @@ fn NloptDirectRun::divide(
     })
     for axis in order {
       rectangle.width[axis] *= 1.0 / 3.0
-      rectangle.diameter = nlopt_direct_diameter(rectangle.width[:])
+      rectangle.diameter = nlopt_direct_diameter(
+        rectangle.width[:],
+        self.locally_biased,
+      )
       rectangle.age = self.age
       self.age += 1
       for side in 0..<2 {
@@ -130,7 +145,10 @@ fn NloptDirectRun::divide(
     }
   } else {
     rectangle.width[longest_axis] *= 1.0 / 3.0
-    rectangle.diameter = nlopt_direct_diameter(rectangle.width[:])
+    rectangle.diameter = nlopt_direct_diameter(
+      rectangle.width[:],
+      self.locally_biased,
+    )
     rectangle.age = self.age
     self.age += 1
     for side in 0..<2 {
@@ -153,6 +171,7 @@ fn NloptDirectRun::divide(
 ///|
 fn nlopt_direct_hull(
   rectangles : ArrayView[NloptDirectRectangle],
+  locally_biased : Bool,
 ) -> Array[NloptDirectRectangle] {
   let sorted = rectangles.to_owned()
   sorted.sort_by((a, b) => {
@@ -174,7 +193,8 @@ fn nlopt_direct_hull(
   let mut start = 0
   while start < sorted.length() &&
         sorted[start].diameter == smallest.diameter &&
-        sorted[start].value == smallest.value {
+        sorted[start].value == smallest.value &&
+        (!locally_biased || start == 0) {
     hull.push(sorted[start])
     start += 1
   }
@@ -198,7 +218,7 @@ fn nlopt_direct_hull(
       continue
     }
     if !hull.is_empty() && point.diameter == hull[hull.length() - 1].diameter {
-      if point.value == hull[hull.length() - 1].value {
+      if !locally_biased && point.value == hull[hull.length() - 1].value {
         hull.push(point)
       }
       continue
@@ -222,11 +242,15 @@ fn nlopt_direct_hull(
     }
     hull.push(point)
   }
-  while last < sorted.length() &&
-        sorted[last].diameter == largest.diameter &&
-        sorted[last].value == largest.value {
-    hull.push(sorted[last])
-    last += 1
+  if locally_biased {
+    hull.push(largest)
+  } else {
+    while last < sorted.length() &&
+          sorted[last].diameter == largest.diameter &&
+          sorted[last].value == largest.value {
+      hull.push(sorted[last])
+      last += 1
+    }
   }
   hull
 }
@@ -262,6 +286,54 @@ pub fn nlopt_gn_direct(
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
 ) -> SearchSolution raise {
+  nlopt_direct_impl(
+    objective, lower, upper, false, magic_epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+/// NLopt-derived scaled `NLOPT_GN_DIRECT_L`, with local-bias diameter,
+/// selection and subdivision rules. The original `direct_l` is unchanged.
+/// Stopping limitations and initial evaluation behavior match `nlopt_gn_direct`.
+///
+/// ```mbt check
+/// test {
+///   let result = @search.nlopt_gn_direct_l(
+///     x => (x[0] - 0.25) * (x[0] - 0.25),
+///     [0.0],
+///     [1.0],
+///     target_value=1.0e-5,
+///   )
+///   assert_true(result.termination is TargetReached)
+/// }
+/// ```
+pub fn nlopt_gn_direct_l(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  magic_epsilon~ : Double = 0.0,
+  max_iterations~ : Int32 = 2000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+) -> SearchSolution raise {
+  nlopt_direct_impl(
+    objective, lower, upper, true, magic_epsilon, max_iterations, max_evaluations,
+    target_value,
+  )
+}
+
+///|
+fn nlopt_direct_impl(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  locally_biased : Bool,
+  magic_epsilon : Double,
+  max_iterations : Int32,
+  max_evaluations : Int32,
+  target_value : Double?,
+) -> SearchSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
   if !magic_epsilon.is_finite() || magic_epsilon < 0.0 {
     raise OptimizeError::InvalidInput("invalid DIRECT magic epsilon")
@@ -275,6 +347,7 @@ pub fn nlopt_gn_direct(
     widths,
     axes,
     rectangles: [],
+    locally_biased,
     max_evaluations,
     target_value,
     best: lo.copy(),
@@ -292,7 +365,10 @@ pub fn nlopt_gn_direct(
       center,
       width: Array::make(axes.length(), 1.0),
       value: first,
-      diameter: nlopt_direct_diameter(Array::make(axes.length(), 1.0)),
+      diameter: nlopt_direct_diameter(
+        Array::make(axes.length(), 1.0),
+        locally_biased,
+      ),
       age: run.age,
     }
     run.age += 1
@@ -305,11 +381,12 @@ pub fn nlopt_gn_direct(
           run.termination = MaxIterations
           break
         }
-        let hull = nlopt_direct_hull(run.rectangles[:])
+        let hull = nlopt_direct_hull(run.rectangles[:], locally_biased)
         let mut divided = false
         let mut epsilon = magic_epsilon
         for ;; {
-          for i in 0..<hull.length() {
+          let mut i = 0
+          while i < hull.length() {
             let current = hull[i]
             let mut left = i - 1
             while left >= 0 && hull[left].diameter == current.diameter {
@@ -346,6 +423,7 @@ pub fn nlopt_gn_direct(
               run.divide(current)
               divided = true
             }
+            i = if locally_biased { right } else { i + 1 }
           }
           if divided {
             break
