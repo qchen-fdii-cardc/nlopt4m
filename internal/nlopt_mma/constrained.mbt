@@ -22,6 +22,7 @@ fn constrained_sample(
   evaluate : (ArrayView[Double]) -> ConstrainedSample raise,
   point : ArrayView[Double],
   m : Int32,
+  quadratic : Bool,
 ) -> ConstrainedSample raise {
   let sample = evaluate(point)
   let n = point.length()
@@ -30,17 +31,20 @@ fn constrained_sample(
     sample.gradient.any(value => !value.is_finite()) ||
     sample.constraints.length() != m ||
     sample.constraint_gradients.length() != m {
-    raise @common.OptimizeError::NumericalFailure("invalid MMA callback data")
+    raise @common.OptimizeError::NumericalFailure("invalid CCSA callback data")
   }
   for i in 0..<m {
-    if (!sample.constraints[i].is_finite() && !sample.constraints[i].is_nan()) ||
+    if (
+        !sample.constraints[i].is_finite() &&
+        (quadratic || !sample.constraints[i].is_nan())
+      ) ||
       sample.constraint_gradients[i].length() != n ||
       (
         !sample.constraints[i].is_nan() &&
         sample.constraint_gradients[i].any(value => !value.is_finite())
       ) {
       raise @common.OptimizeError::NumericalFailure(
-        "invalid MMA constraint data",
+        "invalid CCSA constraint data",
       )
     }
   }
@@ -78,6 +82,7 @@ pub fn constrained_minimize(
   ftol_absolute~ : Double = 0.0,
   xtol_relative~ : Double = 0.0,
   xtol_absolute? : ArrayView[Double],
+  quadratic~ : Bool = false,
 ) -> ConstrainedResult raise {
   let n = initial.length()
   let m = tolerances.length()
@@ -93,11 +98,13 @@ pub fn constrained_minimize(
     ftol_relative < 0.0 ||
     ftol_absolute < 0.0 ||
     xtol_relative < 0.0 {
-    raise @common.OptimizeError::InvalidInput("invalid MMA stopping parameters")
+    raise @common.OptimizeError::InvalidInput(
+      "invalid CCSA stopping parameters",
+    )
   }
   match stop_value {
     Some(value) if !value.is_finite() =>
-      raise @common.OptimizeError::InvalidInput("invalid MMA stop value")
+      raise @common.OptimizeError::InvalidInput("invalid CCSA stop value")
     _ => ()
   }
   match xtol_absolute {
@@ -105,7 +112,7 @@ pub fn constrained_minimize(
       if values.length() != n ||
         values.any(value => !value.is_finite() || value < 0.0) {
         raise @common.OptimizeError::InvalidInput(
-          "invalid MMA parameter tolerances",
+          "invalid CCSA parameter tolerances",
         )
       }
     None => ()
@@ -117,7 +124,7 @@ pub fn constrained_minimize(
       upper[j].is_nan() ||
       initial[j] < lower[j] ||
       initial[j] > upper[j] {
-      raise @common.OptimizeError::InvalidInput("invalid MMA initial bounds")
+      raise @common.OptimizeError::InvalidInput("invalid CCSA initial bounds")
     }
     sigma[j] = if lower[j].is_inf() || upper[j].is_inf() {
       1.0
@@ -126,12 +133,12 @@ pub fn constrained_minimize(
     }
     if !sigma[j].is_finite() {
       raise @common.OptimizeError::NumericalFailure(
-        "MMA initial scale overflow",
+        "CCSA initial scale overflow",
       )
     }
   }
   let mut point = initial.to_owned()
-  let mut sample = constrained_sample(evaluate, point, m)
+  let mut sample = constrained_sample(evaluate, point, m, quadratic)
   let mut current = point.copy()
   let mut previous = point.copy()
   let mut previous_previous = point.copy()
@@ -183,16 +190,24 @@ pub fn constrained_minimize(
         dual_lower,
         dual_upper,
         y => {
-          let result = dual_evaluate(model, y)
+          let result = if quadratic {
+            quadratic_dual_evaluate(model, y)
+          } else {
+            dual_evaluate(model, y)
+          }
           (result.value, result.gradient)
         },
         max_evaluations=100000,
         ftol_relative=1.0e-14,
       )
       multipliers = dual.point
-      let candidate = dual_evaluate(model, multipliers)
+      let candidate = if quadratic {
+        quadratic_dual_evaluate(model, multipliers)
+      } else {
+        dual_evaluate(model, multipliers)
+      }
       current = candidate.point
-      let trial = constrained_sample(evaluate, current, m)
+      let trial = constrained_sample(evaluate, current, m, quadratic)
       current_value = trial.objective
       evaluations += 1
       let mut feasible_current = true
@@ -240,7 +255,7 @@ pub fn constrained_minimize(
       }
       if candidate.model_weight <= 0.0 {
         raise @common.OptimizeError::NumericalFailure(
-          "MMA nonconservative model has zero weight",
+          "CCSA nonconservative model has zero weight",
         )
       }
       if current_value > candidate.objective_model {
@@ -266,7 +281,7 @@ pub fn constrained_minimize(
         }
       }
       if !rho.is_finite() || constraint_rho.any(value => !value.is_finite()) {
-        raise @common.OptimizeError::NumericalFailure("MMA rho overflow")
+        raise @common.OptimizeError::NumericalFailure("CCSA rho overflow")
       }
     }
     if mma_parameter_stopped(current, previous, xtol_relative, xtol_absolute) {
@@ -283,7 +298,17 @@ pub fn constrained_minimize(
     }
     if iteration > 1 {
       mma_update_sigma(
-        sigma, lower, upper, current, previous, previous_previous,
+        sigma,
+        lower,
+        upper,
+        current,
+        previous,
+        previous_previous,
+        if quadratic {
+          1.0e-8
+        } else {
+          0.01
+        },
       )
     }
   }

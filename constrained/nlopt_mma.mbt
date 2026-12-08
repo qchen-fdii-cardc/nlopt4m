@@ -85,11 +85,44 @@ pub fn nlopt_ld_mma(
   absolute_step_tolerances? : Array[Double],
   value_tolerance? : @common.Tolerance,
 ) -> NloptMmaSolution raise {
+  nlopt_ccsa_search(
+    objective,
+    initial,
+    lower,
+    upper,
+    inequality_count~,
+    constraint_tolerance~,
+    inequality_tolerances?,
+    max_evaluations~,
+    target_value?,
+    step_tolerance?,
+    absolute_step_tolerances?,
+    value_tolerance?,
+    quadratic=false,
+  )
+}
+
+///|
+fn nlopt_ccsa_search(
+  objective : (ArrayView[Double]) -> ConstrainedEvaluation raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  inequality_count~ : Int32,
+  constraint_tolerance~ : Double,
+  inequality_tolerances? : Array[Double],
+  max_evaluations~ : Int32,
+  target_value? : Double,
+  step_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+  value_tolerance? : @common.Tolerance,
+  quadratic~ : Bool,
+) -> NloptMmaSolution raise {
   let n = initial.length()
   if inequality_count < 0 ||
     !constraint_tolerance.is_finite() ||
     constraint_tolerance < 0.0 {
-    raise OptimizeError::InvalidInput("invalid MMA constraint options")
+    raise OptimizeError::InvalidInput("invalid CCSA constraint options")
   }
   @support.validate_tolerance(step_tolerance)
   @support.validate_tolerance(value_tolerance)
@@ -99,7 +132,7 @@ pub fn nlopt_ld_mma(
       values.any(value => !value.is_finite() || value < 0.0) ||
       (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
     ) {
-    raise OptimizeError::InvalidInput("invalid MMA coordinate tolerances")
+    raise OptimizeError::InvalidInput("invalid CCSA coordinate tolerances")
   }
   let tolerances = match inequality_tolerances {
     Some(values) => values.copy()
@@ -107,7 +140,7 @@ pub fn nlopt_ld_mma(
   }
   if tolerances.length() != inequality_count ||
     tolerances.any(value => !value.is_finite() || value < 0.0) {
-    raise OptimizeError::InvalidInput("invalid MMA constraint tolerances")
+    raise OptimizeError::InvalidInput("invalid CCSA constraint tolerances")
   }
   let ftol_relative = match value_tolerance {
     Some(tolerance) => tolerance.relative
@@ -147,6 +180,7 @@ pub fn nlopt_ld_mma(
       ftol_absolute~,
       xtol_relative~,
       xtol_absolute~,
+      quadratic~,
     )
     return {
       x: result.point,
@@ -189,6 +223,7 @@ pub fn nlopt_ld_mma(
     ftol_absolute~,
     xtol_relative~,
     xtol_absolute~,
+    quadratic~,
   )
   let mut violation = 0.0
   let mut feasible = true

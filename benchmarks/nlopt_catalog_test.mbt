@@ -126,7 +126,9 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_LD_CCSAQ" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("constrained.ccsaq"))
+        assert_true(
+          algorithm.related_solver is Some("constrained.nlopt_ld_ccsaq"),
+        )
         assert_true(algorithm.constraints is Inequalities)
       }
       "NLOPT_AUGLAG_EQ" | "NLOPT_LN_AUGLAG_EQ" => {

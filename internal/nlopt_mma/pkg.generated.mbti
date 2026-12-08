@@ -7,13 +7,13 @@ import {
 }
 
 // Values
-pub fn constrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> ConstrainedSample raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double]) -> ConstrainedResult raise
+pub fn constrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> ConstrainedSample raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double], quadratic? : Bool) -> ConstrainedResult raise
 
 pub fn dual_evaluate(DualModel, ArrayView[Double]) -> DualEvaluation raise @common.OptimizeError
 
 pub fn quadratic_dual_evaluate(DualModel, ArrayView[Double]) -> DualEvaluation raise @common.OptimizeError
 
-pub fn unconstrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Array[Double]) raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double]) -> UnconstrainedResult raise
+pub fn unconstrained_minimize(ArrayView[Double], ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Array[Double]) raise, max_evaluations~ : Int32, stop_value? : Double, ftol_relative? : Double, ftol_absolute? : Double, xtol_relative? : Double, xtol_absolute? : ArrayView[Double], quadratic? : Bool) -> UnconstrainedResult raise
 
 // Errors
 

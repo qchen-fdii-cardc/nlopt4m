@@ -28,7 +28,7 @@ fn unconstrained_sample(
     gradient.length() != point.length() ||
     gradient.any(component => !component.is_finite()) {
     raise @common.OptimizeError::NumericalFailure(
-      "invalid MMA objective or gradient",
+      "invalid CCSA objective or gradient",
     )
   }
   (value, gradient)
@@ -92,6 +92,7 @@ fn mma_update_sigma(
   current : ArrayView[Double],
   previous : ArrayView[Double],
   previous_previous : ArrayView[Double],
+  minimum_relative : Double,
 ) -> Unit raise @common.OptimizeError {
   for j in 0..<sigma.length() {
     let progress = (current[j] - previous[j]) *
@@ -106,10 +107,10 @@ fn mma_update_sigma(
     sigma[j] *= factor
     if !lower[j].is_inf() && !upper[j].is_inf() {
       let width = upper[j] - lower[j]
-      sigma[j] = sigma[j].min(10.0 * width).max(0.01 * width)
+      sigma[j] = sigma[j].min(10.0 * width).max(minimum_relative * width)
     }
     if !sigma[j].is_finite() {
-      raise @common.OptimizeError::NumericalFailure("MMA scale overflow")
+      raise @common.OptimizeError::NumericalFailure("CCSA scale overflow")
     }
   }
 }
@@ -127,6 +128,7 @@ pub fn unconstrained_minimize(
   ftol_absolute~ : Double = 0.0,
   xtol_relative~ : Double = 0.0,
   xtol_absolute? : ArrayView[Double],
+  quadratic~ : Bool = false,
 ) -> UnconstrainedResult raise {
   let n = initial.length()
   if n == 0 ||
@@ -139,11 +141,13 @@ pub fn unconstrained_minimize(
     ftol_relative < 0.0 ||
     ftol_absolute < 0.0 ||
     xtol_relative < 0.0 {
-    raise @common.OptimizeError::InvalidInput("invalid MMA stopping parameters")
+    raise @common.OptimizeError::InvalidInput(
+      "invalid CCSA stopping parameters",
+    )
   }
   match stop_value {
     Some(value) if !value.is_finite() =>
-      raise @common.OptimizeError::InvalidInput("invalid MMA stop value")
+      raise @common.OptimizeError::InvalidInput("invalid CCSA stop value")
     _ => ()
   }
   match xtol_absolute {
@@ -151,7 +155,7 @@ pub fn unconstrained_minimize(
       if tolerances.length() != n ||
         tolerances.any(value => !value.is_finite() || value < 0.0) {
         raise @common.OptimizeError::InvalidInput(
-          "invalid MMA parameter tolerances",
+          "invalid CCSA parameter tolerances",
         )
       }
     None => ()
@@ -163,7 +167,7 @@ pub fn unconstrained_minimize(
       upper[j].is_nan() ||
       initial[j] < lower[j] ||
       initial[j] > upper[j] {
-      raise @common.OptimizeError::InvalidInput("invalid MMA initial bounds")
+      raise @common.OptimizeError::InvalidInput("invalid CCSA initial bounds")
     }
     sigma[j] = if lower[j].is_inf() || upper[j].is_inf() {
       1.0
@@ -172,7 +176,7 @@ pub fn unconstrained_minimize(
     }
     if !sigma[j].is_finite() {
       raise @common.OptimizeError::NumericalFailure(
-        "MMA initial scale overflow",
+        "CCSA initial scale overflow",
       )
     }
   }
@@ -213,7 +217,11 @@ pub fn unconstrained_minimize(
         constraint_gradients: [],
         constraint_rho: [],
       }
-      let candidate = dual_evaluate(model, [])
+      let candidate = if quadratic {
+        quadratic_dual_evaluate(model, [])
+      } else {
+        dual_evaluate(model, [])
+      }
       current = candidate.point
       let (trial_value, trial_gradient) = unconstrained_sample(
         evaluate, current,
@@ -237,7 +245,7 @@ pub fn unconstrained_minimize(
       }
       if candidate.model_weight <= 0.0 {
         raise @common.OptimizeError::NumericalFailure(
-          "MMA nonconservative model has zero weight",
+          "CCSA nonconservative model has zero weight",
         )
       }
       rho = (10.0 * rho).min(
@@ -248,7 +256,7 @@ pub fn unconstrained_minimize(
         ),
       )
       if !rho.is_finite() {
-        raise @common.OptimizeError::NumericalFailure("MMA rho overflow")
+        raise @common.OptimizeError::NumericalFailure("CCSA rho overflow")
       }
     }
     if mma_parameter_stopped(current, previous, xtol_relative, xtol_absolute) {
@@ -262,7 +270,17 @@ pub fn unconstrained_minimize(
     rho = (0.1 * rho).max(1.0e-5)
     if iteration > 1 {
       mma_update_sigma(
-        sigma, lower, upper, current, previous, previous_previous,
+        sigma,
+        lower,
+        upper,
+        current,
+        previous,
+        previous_previous,
+        if quadratic {
+          1.0e-8
+        } else {
+          0.01
+        },
       )
     }
   }

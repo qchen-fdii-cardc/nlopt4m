@@ -95,6 +95,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `quadratic_minimize`, `equality_constrained_quadratic`, `equality_newton`, `sqp_with_restoration`, `augmented_lagrangian` | [Nocedal and Wright](#ref-nw) | These use the respective active-set, KKT, SQP or augmented-Lagrangian ideas with project-specific safeguards and stopping; the SQP method is not NLopt SLSQP. |
 | `nlopt_auglag`, `nlopt_ln_auglag`, `nlopt_ld_auglag`, `nlopt_auglag_eq`, `nlopt_ln_auglag_eq`, `nlopt_ld_auglag_eq` | [Birgin and Martínez](#ref-auglag), [NLopt AUGLAG source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/auglag/auglag.c) | Separate NLopt-derived outer method with finite boxes, combined callbacks, a common constraint tolerance, and explicitly selected Nelder–Mead or Subplex local search. Selected constrained and unconstrained trajectories and budget overshoot match the pinned reference. `AUGLAG_EQ` passes inequalities to the local solver, and therefore rejects them with the currently supported local solvers. Despite the `LD` names, no gradient-based local solver or NLopt's gradient-based default is implemented. Other local solvers, time limits and cancellation are not implemented. Full paper comparison remains outstanding. |
 | `ccsaq` | [Svanberg 2002](#ref-ccsa) | Convex separable quadratic models and conservative retries; uses its own bounded dual and penalty, requires finite boxes, and lacks NLopt's preconditioner. |
+| `nlopt_ld_ccsaq` | [Svanberg 2002](#ref-ccsa), [NLopt CCSAQ source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mma/ccsa_quadratic.c) | Separate non-preconditioned NLopt-derived quadratic model with default recursive MMA dual optimization. Selected constrained and unconstrained trajectories and stops match the pinned C reference; preconditioners, time limits, cancellation, weighted tolerances and optional CCSAQ parameters are not implemented. Full paper comparison remains outstanding. |
 | `mma` | [Svanberg 1987](#ref-mma), [Svanberg 2002](#ref-ccsa) | Uses rational models and moving asymptotes, but different asymptote updates, dual solver and penalty; it is not NLopt MMA. |
 | `nlopt_ld_mma` | [Svanberg 2002](#ref-ccsa), [NLopt MMA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mma/mma.c) | Separate NLopt-derived MMA with default recursive MMA dual optimization. Selected constrained and unconstrained trajectories and stops match the pinned C reference; time limits, cancellation, weighted tolerances and optional MMA parameters are not implemented. Nonfinite callbacks are rejected rather than treated as inactive constraints. A full paper comparison remains outstanding. |
 | `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
@@ -239,7 +240,7 @@ absolute tolerance.
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
 | `LD_MMA` | Related: `constrained.nlopt_ld_mma` | Separate default-parameter implementation; selected constrained and unconstrained paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
-| `LD_CCSAQ` | Related: `constrained.ccsaq` | A separate non-preconditioned quadratic dual model is under development and checked against pinned C values. The NLopt-derived solver and public entry point remain missing. |
+| `LD_CCSAQ` | Related: `constrained.nlopt_ld_ccsaq` | Separate non-preconditioned default-parameter implementation; selected paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
 | `LN_AUGLAG_EQ`, `AUGLAG_EQ` | Related: `search.nlopt_auglag_eq` | Equality-only path matches selected pinned C cases. The currently supported Nelder–Mead and Subplex local solvers reject inequalities, matching NLopt; inequality-capable subsidiary solvers remain to be added. |
@@ -424,9 +425,9 @@ inactive-NaN behavior. Compile them with the same command, substituting the
 fixture filename. The public MoonBit API intentionally rejects NaN callbacks;
 these fixtures do not establish complete equivalence.
 
-The in-progress `ccsaq_dual_test.c` fixture uses the same compile command to
-check the non-preconditioned quadratic dual model against the pinned source.
-It does not yet test a complete NLopt-derived CCSAQ solver.
+The `ccsaq_dual_test.c` and `ccsaq_solver_test.c` fixtures use the same compile
+command to check the non-preconditioned quadratic dual model and selected
+solver trajectories against the pinned source.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
@@ -480,7 +481,10 @@ an L1 infeasibility penalty, and retries when a trial violates model
 conservativeness. It requires finite box bounds, does not support equalities
 or preconditioning, and uses independent dual and stopping rules. The
 pinned `LD_CCSAQ` probe checks only the initial point, gradient callbacks,
-inequality callback and one-evaluation budget; equivalence is not established.
+inequality callback and one-evaluation budget for that independent method.
+Separately, `constrained.nlopt_ld_ccsaq` ports NLopt's default non-preconditioned
+quadratic model and recursive MMA dual iterations. It accepts infinite bounds
+and inequalities but rejects equality and nonfinite callback values.
 `constrained.mma` uses rational convex separable models with adaptive moving
 asymptotes and shares the bounded-dual, constraint and error semantics of the
 quadratic variant. Its asymptote update, penalty and dual solver differ from

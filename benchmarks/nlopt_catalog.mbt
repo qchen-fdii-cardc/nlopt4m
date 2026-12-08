@@ -346,7 +346,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Inequalities,
     false,
     Standard,
-    Some("constrained.ccsaq"),
+    Some("constrained.nlopt_ld_ccsaq"),
   )
   add_nlopt_family(
     algorithms,
