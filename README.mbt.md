@@ -68,6 +68,64 @@ Matching method names do not guarantee identical iterations or results.
   validated for NLopt equivalence. The available SQP and augmented-Lagrangian
   solvers should not be assumed to reproduce NLopt's corresponding implementations.
 
+## Algorithm literature and implementation differences
+
+The references below describe the corresponding mathematical methods or
+closely related methods; they are not claims that nlopt4m reproduces a paper's
+algorithm, convergence guarantees, or NLopt's implementation. The distinctions
+summarize the current source, not a formal equivalence proof. In particular,
+all `*-style` searches are independent variants.
+
+| nlopt4m method | Relevant literature | Implementation-specific distinctions |
+| --- | --- | --- |
+| `minimize`: steepest descent, normalized gradient, Fletcher-Reeves, BFGS, L-BFGS, DFP, SR1, convex Broyden | [Nocedal and Wright](#ref-nw) | Uses analytic gradients and configurable Armijo or strong-Wolfe search. Normalization, update safeguards, skipped updates and restarts are implementation choices. |
+| `armijo`, `strong_wolfe` | [Nocedal and Wright](#ref-nw) | Backtracking and safeguarded strong-Wolfe search have explicit evaluation limits; they are not necessarily identical to any particular textbook algorithm. |
+| `newton_cg`, `trust_region`, `trust_region_subproblem` | [Nocedal and Wright](#ref-nw) | Newton-CG requires Hessian-vector products. The dense trust-region subproblem uses a symmetric eigensolve, including the hard case. |
+| `steihaug`, `trust_region_cg` | [Steihaug](#ref-steihaug), [Nocedal and Wright](#ref-nw) | Truncated CG stops at negative curvature or the trust-region boundary; a zero gradient does not trigger a negative-curvature search. |
+| `projected_gradient`, `projected_gradient_norm` | [Nocedal and Wright](#ref-nw) | Finite boxes only; the solver defaults to feasible-direction projection, with an optional unit-step gradient mapping. It is not L-BFGS-B. |
+| `levenberg_marquardt` | [Marquardt](#ref-marquardt) | Uses scaled, damped QR steps and an adaptive acceptance test; it is not a transcription of the 1963 algorithm. |
+| `minimize_scalar` (`GoldenSection`, `Parabolic`) | [Brent](#ref-brent) | The parabolic variant safeguards interpolation with golden steps; endpoints and evaluation budgets are handled explicitly. |
+| `quadratic_minimize`, `equality_constrained_quadratic`, `equality_newton`, `sqp_with_restoration`, `augmented_lagrangian` | [Nocedal and Wright](#ref-nw) | These use the respective active-set, KKT, SQP or augmented-Lagrangian ideas with project-specific safeguards and stopping; the SQP method is not NLopt SLSQP. |
+| `ccsaq` | [Svanberg 2002](#ref-ccsa) | Convex separable quadratic models and conservative retries; uses its own bounded dual and penalty, requires finite boxes, and lacks NLopt's preconditioner. |
+| `mma` | [Svanberg 1987](#ref-mma), [Svanberg 2002](#ref-ccsa) | Uses rational models and moving asymptotes, but different asymptote updates, dual solver and penalty; it is not NLopt MMA. |
+| `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
+| `direct_l`, `direct_l_noscal`, `direct_l_rand`, `direct_l_rand_noscal` | [Gablonsky and Kelley](#ref-direct-l) | Local bias and seeded random splitting are independent variants; random splitting and unscaled variants are not claimed to reproduce the paper or NLopt. |
+| `pattern_search` | [Kolda et al.](#ref-direct-search) | Coordinate polling on a finite box; this is not a claim to implement all generalized pattern-search methods in the survey. |
+| `nelder_mead` | [Nelder and Mead](#ref-nelder-mead) | Simplex operations are projected onto finite bounds, unlike the original unconstrained method; projection can collapse a simplex. |
+| `subplex` | [Nelder and Mead](#ref-nelder-mead), [NLopt's description of Rowan's Subplex thesis](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#sbplx-based-on-subplex) | Applies bounded Nelder-Mead to adaptively grouped subspaces. This is a related independent variant; a direct URL for Rowan's thesis has not been verified here. |
+| `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
+| `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
+| `differential_evolution` | [Storn and Price](#ref-de) | Synchronous DE/rand/1/bin with forced crossover and a project-specific finite-box repair rule. |
+| `particle_swarm` | [Kennedy and Eberhart](#ref-pso) | Global-best swarm with inertia, velocity limiting and boundary clamping; these choices are not identical to the original 1995 presentation. |
+| `crs2_lm` | [Kaelo and Ali](#ref-crs) | Related controlled random search with local mutation; its random stream, bound repair and stopping differ from NLopt. |
+| `mlsl_nelder_mead`, `mlsl_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl) | Clustering-based multistart with fixed choices of local solver, not NLopt's configurable subsidiary solver. |
+| `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
+| `isres` | [Runarsson and Yao](#ref-isres) | Uses stochastic ranking, mutation and differential variation; selection, random stream and constraint handling are independent. |
+| `esch` | [da Silva Santos et al.](#ref-esch) | Uses related evolutionary recombination and Cauchy coordinate replacement; mutation and selection differ from NLopt ESCH. |
+| `directional_difference`, `solve_dense` | [Nocedal and Wright](#ref-nw) | Central finite differences and a checked Householder-QR solve are numerical building blocks, not optimization algorithms in the NLopt catalog. `EvaluationContext` is accounting infrastructure rather than a literature algorithm. |
+
+### References
+
+- <a id="ref-nw"></a>J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006. ISBN 978-0-387-30303-1. [DOI](https://doi.org/10.1007/978-0-387-40065-5).
+- <a id="ref-steihaug"></a>T. Steihaug, “The Conjugate Gradient Method and Trust Regions in Large Scale Optimization,” 1983. [DOI](https://doi.org/10.1137/0720042).
+- <a id="ref-marquardt"></a>D. W. Marquardt, “An Algorithm for Least-Squares Estimation of Nonlinear Parameters,” 1963. [DOI](https://doi.org/10.1137/0111030).
+- <a id="ref-brent"></a>R. P. Brent, *Algorithms for Minimization without Derivatives*, 1973; Dover reprint, 2013, ISBN 978-0-486-41998-5. [Author's publication page](https://maths-people.anu.edu.au/~brent/pub/pub011.html).
+- <a id="ref-ccsa"></a>K. Svanberg, “A Class of Globally Convergent Optimization Methods Based on Conservative Convex Separable Approximations,” 2002. [DOI](https://doi.org/10.1137/S1052623499362822).
+- <a id="ref-mma"></a>K. Svanberg, “The method of moving asymptotes—a new method for structural optimization,” 1987. [DOI](https://doi.org/10.1002/nme.1620240207).
+- <a id="ref-direct"></a>D. R. Jones, C. D. Perttunen and B. E. Stuckman, “Lipschitzian optimization without the Lipschitz constant,” 1993. [DOI](https://doi.org/10.1007/BF00941892).
+- <a id="ref-direct-l"></a>J. M. Gablonsky and C. T. Kelley, “A Locally-Biased form of the DIRECT Algorithm,” 2001. [DOI](https://doi.org/10.1023/A:1017930332101).
+- <a id="ref-direct-search"></a>T. G. Kolda, R. M. Lewis and V. Torczon, “Optimization by Direct Search: New Perspectives on Some Classical and Modern Methods,” 2003. [DOI](https://doi.org/10.1137/S003614450242889).
+- <a id="ref-nelder-mead"></a>J. A. Nelder and R. Mead, “A Simplex Method for Function Minimization,” 1965. [DOI](https://doi.org/10.1093/comjnl/7.4.308).
+- <a id="ref-newuoa"></a>M. J. D. Powell, “The NEWUOA software for unconstrained optimization without derivatives,” 2006. [DOI](https://doi.org/10.1007/0-387-30065-1_16).
+- <a id="ref-cobyla"></a>M. J. D. Powell, “A Direct Search Optimization Method That Models the Objective and Constraint Functions by Linear Interpolation,” 1994. [DOI](https://doi.org/10.1007/978-94-015-8330-5_4).
+- <a id="ref-de"></a>R. Storn and K. Price, “Differential Evolution – A Simple and Efficient Heuristic for global Optimization over Continuous Spaces,” 1997. [DOI](https://doi.org/10.1023/A:1008202821328).
+- <a id="ref-pso"></a>J. Kennedy and R. Eberhart, “Particle swarm optimization,” 1995. [DOI](https://doi.org/10.1109/ICNN.1995.488968).
+- <a id="ref-crs"></a>P. Kaelo and M. M. Ali, “Some Variants of the Controlled Random Search Algorithm for Global Optimization,” 2006. [DOI](https://doi.org/10.1007/s10957-006-9101-0).
+- <a id="ref-mlsl"></a>A. H. G. Rinnooy Kan and G. T. Timmer, “Stochastic global optimization methods part II: Multi level methods,” 1987. [DOI](https://doi.org/10.1007/BF02592071).
+- <a id="ref-halton"></a>J. H. Halton, “On the efficiency of certain quasi-random sequences of points in evaluating multi-dimensional integrals,” 1960. [DOI](https://doi.org/10.1007/BF01386213).
+- <a id="ref-isres"></a>T. P. Runarsson and X. Yao, “Search Biases in Constrained Evolutionary Optimization,” 2005. [DOI](https://doi.org/10.1109/TSMCC.2004.841906).
+- <a id="ref-esch"></a>C. H. da Silva Santos, M. S. Goncalves and H. E. Hernandez-Figueroa, “Designing Novel Photonic Devices by Bio-Inspired Computing,” 2010. [DOI](https://doi.org/10.1109/LPT.2010.2051222).
+
 ## Next stage: NLopt alignment and native benchmarks
 
 The goal is to cover the full NLopt algorithm catalog in pure MoonBit and
