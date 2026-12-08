@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_mma"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn dual_evaluate(DualModel, ArrayView[Double]) -> DualEvaluation raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+pub(all) struct DualEvaluation {
+  value : Double
+  gradient : Array[Double]
+  point : Array[Double]
+  objective_model : Double
+  model_weight : Double
+  constraint_models : Array[Double]
+}
+
+pub(all) struct DualModel {
+  point : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
+  sigma : Array[Double]
+  objective : Double
+  objective_gradient : Array[Double]
+  rho : Double
+  constraints : Array[Double]
+  constraint_gradients : Array[Array[Double]]
+  constraint_rho : Array[Double]
+}
+
+// Type aliases
+
+// Traits

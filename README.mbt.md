@@ -237,7 +237,7 @@ absolute tolerance.
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
-| `LD_MMA` | Related: `constrained.mma` | Compare moving-asymptote updates, dual optimization, constraint handling and stopping against the pinned reference. |
+| `LD_MMA` | Related: `constrained.mma` | A separate NLopt port has begun with the rational dual model, checked against pinned C values and gradients. The dual optimizer, outer method and stopping logic remain missing; the existing independent method is unchanged. |
 | `LD_CCSAQ` | Related: `constrained.ccsaq` | Compare conservative model updates, dual optimization, constraint handling and stopping against the pinned reference. |
 | `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
@@ -402,6 +402,23 @@ evaluation budgets, target, function and coordinate tolerances. The callback
 and constraint conventions and unsupported features of the MoonBit entry
 point are documented on `search.nlopt_ln_cobyla`; these fixtures do not prove
 complete equivalence or cover every numerical edge case.
+
+The in-progress MMA dual-model fixture exercises the pinned C implementation
+directly, including fixed coordinates and inactive NaN constraints:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror \
+  -IPATH_TO_NLOPT/src/algs/mma -IPATH_TO_NLOPT/src/util \
+  -IPATH_TO_NLOPT/src/api -IPATH_TO_NLOPT_BUILD \
+  benchmarks/reference_probe/mma_dual_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o mma-dual-test
+./mma-dual-test
+```
+
+This tests only an internal model, not an NLopt-compatible MMA solver. NLopt's
+default MMA dual optimizer is itself MMA; its iteration and stopping behavior
+remain to be implemented and compared.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
