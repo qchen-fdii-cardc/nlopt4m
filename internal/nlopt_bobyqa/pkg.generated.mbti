@@ -13,6 +13,8 @@ pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], 
 
 pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], Double, Int32, (ArrayView[Double]) -> Double raise, max_evaluations~ : Int32, stop_value? : Double) -> PreliminaryModel raise
 
+pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> ScaledProblem raise @common.OptimizeError
+
 pub fn trust_region_step(TrustRegionModel) -> TrustRegionStep raise @common.OptimizeError
 
 // Errors
@@ -49,6 +51,15 @@ pub(all) enum PreliminaryStop {
   Initialized
   StopValue
   EvaluationLimit
+}
+
+pub(all) struct ScaledProblem {
+  scales : Array[Double]
+  point : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
+  initial_radius : Double
+  final_radius : Double
 }
 
 pub(all) struct TrustRegionModel {

@@ -235,7 +235,7 @@ absolute tolerance.
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
-| `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | The separate BOBYQA initial-point adjustment, interpolation model, matrix update and trust-region subproblem are checked on selected cases against pinned C. Coordinate rescaling, geometry repair and a complete solver remain missing; the current independent method requires a finite box. NEWUOA_BOUND also remains missing. |
+| `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | The separate BOBYQA coordinate rescaling, initial-point adjustment, interpolation model, matrix update and trust-region subproblem are checked on selected cases against pinned C. Geometry repair and a complete solver remain missing; the current independent method requires a finite box. NEWUOA_BOUND also remains missing. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
@@ -435,6 +435,8 @@ initial-point adjustment, the interpolation model and selected trust-region
 subproblems directly; compile them with the same command after
 replacing the MMA include path with `PATH_TO_NLOPT/src/algs/bobyqa` and the
 fixture filename. These are not yet a BOBYQA solver.
+`bobyqa_scaling_test.c` checks the pinned rescaling utilities and the
+BOBYQA radius calculation with reversed and unequal coordinate steps.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
