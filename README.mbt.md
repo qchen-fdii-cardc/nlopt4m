@@ -112,6 +112,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `nlopt_subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | Adapted from NLopt's implementation, with progress-based subspaces, simplex-diameter reduction, and function and weighted coordinate tolerances. Rowan's thesis is not available for a direct full-text comparison. Time limits are unsupported. |
 | `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
 | `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
+| `nlopt_ln_praxis` | [Brent](#ref-brent), [NLopt PRAXIS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/praxis/praxis.c) | Separate NLopt-derived principal-axis search with the default axis scaling and bound transforms. Selected bounded, partially fixed, unbounded and three-dimensional trajectories and stopping cases match the pinned C reference; these do not establish full equivalence or a full chapter-by-chapter comparison. Per-coordinate tolerances and weights, time limits and cancellation are not supported. |
 | `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
 | `differential_evolution` | [Storn and Price](#ref-de) | Synchronous DE/rand/1/bin with forced crossover and a project-specific finite-box repair rule. |
 | `particle_swarm` | [Kennedy and Eberhart](#ref-pso) | Global-best swarm with inertia, velocity limiting and boundary clamping; these choices are not identical to the original 1995 presentation. |
@@ -228,7 +229,7 @@ absolute tolerance.
 | `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
-| `LN_PRAXIS` | Related: `search.praxis`, `search.praxis_bounded` | A separate NLopt port is in progress: its internal bounds transformation, line search, quadratic extrapolation and default principal-axis update have pinned C checks, but the outer algorithm is not yet implemented. The curve helper propagates callback errors rather than reproducing NLopt's ignored stop status in `quad_`. The existing independent method remains unchanged and is not PRAXIS equivalence. |
+| `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.cobyla` | Compare the interpolation simplex, trust-region subproblem, constraint restoration and stopping against the pinned reference. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |
@@ -342,6 +343,19 @@ cc -std=c11 -O2 -Wall -Wextra -Werror \
   -lnlopt -lm -o praxis-minfit-test
 ./praxis-minfit-test
 ```
+
+For complete-solver traces, compile the pinned reference similarly, using
+`praxis_trace3_test.c` for the three-dimensional case:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
+  benchmarks/reference_probe/praxis_trace_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o praxis-trace-test
+./praxis-trace-test
+```
+
+These fixtures check only the listed problem configurations.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

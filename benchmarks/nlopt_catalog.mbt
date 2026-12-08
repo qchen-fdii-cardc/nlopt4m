@@ -386,7 +386,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.praxis/search.praxis_bounded"),
+    Some("search.nlopt_ln_praxis"),
   )
   add_nlopt_family(
     algorithms,

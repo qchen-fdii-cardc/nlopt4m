@@ -13,6 +13,11 @@ pub(all) struct QuadState {
 }
 
 ///|
+pub(all) suberror QuadStop {
+  QuadStop
+}
+
+///|
 fn quad_weights(
   step : Double,
   previous_distance : Double,
@@ -32,7 +37,8 @@ fn quad_weights(
 
 ///|
 /// Perform the NLopt PRAXIS parabolic extrapolation. The callback evaluates
-/// and accounts for trial points; callback errors propagate to the caller.
+/// and accounts for trial points. QuadStop reproduces NLopt's ignored stop
+/// status inside quad_; other callback errors propagate.
 pub fn quad(
   state : QuadState,
   evaluate : (ArrayView[Double]) -> Double raise,
@@ -65,31 +71,38 @@ pub fn quad(
     for coordinate in state.x {
       norm += coordinate * coordinate
     }
-    let result = line_search(
-      step => {
-        let (a, b, c) = quad_weights(step, state.previous_distance, distance)
-        let point = [
-          for i in 0..<n => a * state.q0[i] + b * state.x[i] + c * state.q1[i]
-        ]
-        evaluate(point[:])
-      },
-      {
-        value: state.value,
-        curvature: 0.0,
-        step: distance,
-        step_value: state.q1_value,
-        step_value_known: true,
-        point_norm: norm.sqrt(),
-        minimum_curvature,
-        previous_step,
-        tolerance,
-        maximum_step,
-        retries: 2,
-      },
-    )
-    state.line_searches += 1
-    state.value = result.value
-    quad_weights(result.step, state.previous_distance, distance)
+    let input : LineSearchInput = {
+      value: state.value,
+      curvature: 0.0,
+      step: distance,
+      step_value: state.q1_value,
+      step_value_known: true,
+      point_norm: norm.sqrt(),
+      minimum_curvature,
+      previous_step,
+      tolerance,
+      maximum_step,
+      retries: 2,
+    }
+    let selected_step = try {
+      let result = line_search(
+        step => {
+          let (a, b, c) = quad_weights(step, state.previous_distance, distance)
+          let point = [
+            for i in 0..<n => a * state.q0[i] + b * state.x[i] + c * state.q1[i]
+          ]
+          evaluate(point[:])
+        },
+        input,
+      )
+      state.line_searches += 1
+      state.value = result.value
+      result.step
+    } catch {
+      QuadStop => distance.max(line_initial_trial_size(input))
+      error => raise error
+    }
+    quad_weights(selected_step, state.previous_distance, distance)
   } else {
     state.value = state.q1_value
     (0.0, 0.0, 1.0)

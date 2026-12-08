@@ -24,6 +24,28 @@ pub(all) struct LineSearchResult {
 }
 
 ///|
+fn line_initial_trial_size(input : LineSearchInput) -> Double {
+  let epsilon = 2.2204460492503131e-16
+  let small = epsilon * epsilon
+  let m2 = epsilon.sqrt()
+  let m4 = m2.sqrt()
+  let unknown_curvature = input.curvature < epsilon
+  let temp = if unknown_curvature {
+    input.minimum_curvature
+  } else {
+    input.curvature
+  }
+  let mut trial_size = m4 *
+    (input.value.abs() / temp + input.point_norm * input.previous_step).sqrt() +
+    m2 * input.previous_step
+  let limit = m4 * input.point_norm + input.tolerance
+  if unknown_curvature && trial_size > limit {
+    trial_size = limit
+  }
+  trial_size.max(small).min(input.maximum_step * 0.01)
+}
+
+///|
 /// NLopt PRAXIS's one-dimensional parabolic search. The callback evaluates
 /// the linear or curved path at the given step and handles stopping.
 pub fn line_search(
@@ -32,8 +54,6 @@ pub fn line_search(
 ) -> LineSearchResult raise {
   let epsilon = 2.2204460492503131e-16
   let small = epsilon * epsilon
-  let m2 = epsilon.sqrt()
-  let m4 = m2.sqrt()
   let saved_step = input.step
   let saved_value = input.step_value
   let f0 = input.value
@@ -43,15 +63,7 @@ pub fn line_search(
   let mut minimum_step = 0.0
   let mut minimum_value = f0
   let mut unknown_curvature = curvature < epsilon
-  let temp = if unknown_curvature { input.minimum_curvature } else { curvature }
-  let mut trial_size = m4 *
-    (f0.abs() / temp + input.point_norm * input.previous_step).sqrt() +
-    m2 * input.previous_step
-  let limit = m4 * input.point_norm + input.tolerance
-  if unknown_curvature && trial_size > limit {
-    trial_size = limit
-  }
-  trial_size = trial_size.max(small).min(input.maximum_step * 0.01)
+  let trial_size = line_initial_trial_size(input)
   if input.step_value_known && f1 <= minimum_value {
     minimum_step = step
     minimum_value = f1

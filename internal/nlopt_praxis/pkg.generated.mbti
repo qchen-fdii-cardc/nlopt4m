@@ -15,6 +15,9 @@ pub fn quad(QuadState, (ArrayView[Double]) -> Double raise, Double, Double, Doub
 pub fn update_axes(Array[Array[Double]], Array[Double]) -> AxisUpdate
 
 // Errors
+pub(all) suberror QuadStop {
+  QuadStop
+}
 
 // Types and methods
 pub(all) struct AxisUpdate {
