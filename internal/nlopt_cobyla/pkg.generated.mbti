@@ -9,6 +9,8 @@ import {
 // Values
 pub fn initial_simplex(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> InitialSimplex raise @common.OptimizeError
 
+pub fn linear_model(ArrayView[Array[Double]], ArrayView[Array[Double]]) -> LinearModel raise @common.OptimizeError
+
 pub fn simplex_random(@ref.Ref[UInt32], Double, Double) -> Double
 
 pub fn trust_region_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], Double) -> TrustRegionStep raise @common.OptimizeError
@@ -25,6 +27,12 @@ pub(all) struct InitialSimplex {
   inverse_diagonal : Array[Double]
   initial_radius : Double
   final_radius : Double
+}
+
+pub(all) struct LinearModel {
+  gradients : Array[Array[Double]]
+  rhs : Array[Double]
+  objective_direction : Array[Double]
 }
 
 pub(all) struct TrustRegionStep {
