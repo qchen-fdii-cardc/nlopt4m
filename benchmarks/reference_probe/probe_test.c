@@ -382,7 +382,7 @@ static double simplex_tolerance_objective(unsigned n, const double *x,
     return a * a + 100.0 * b * b;
 }
 
-static void check_nlopt_simplex_tolerance(int scenario)
+static void check_nlopt_simplex_tolerance(nlopt_algorithm algorithm, int scenario)
 {
     static const int expected_calls[] = { 46, 13, 13, 9, 54, 7 };
     static const double expected_x[][2] = {
@@ -397,9 +397,17 @@ static void check_nlopt_simplex_tolerance(int scenario)
         4.2014837741851805, 4.380230569839478,
         1.7482227526424186, 6.362500000000001
     };
+    static const int subplex_calls[] = { 107, 156, 156, 156, 156, 156 };
+    static const double subplex_x[][2] = {
+        { 0.69962540021532438, 0.49036990212752674 },
+        { 0.9513684784471359, 0.90469782161071155 }
+    };
+    static const double subplex_value[] = {
+        0.09030485982825634, 0.0023813594330184397
+    };
     double x[] = { -1.2, 1.0 }, step[] = { 0.5, 0.25 }, value;
     int calls = 0;
-    nlopt_opt opt = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
     assert(opt != NULL);
     assert(nlopt_set_min_objective(opt, simplex_tolerance_objective, &calls) > 0);
     assert(nlopt_set_initial_step(opt, step) > 0);
@@ -419,10 +427,18 @@ static void check_nlopt_simplex_tolerance(int scenario)
     }
     assert(nlopt_optimize(opt, x, &value) ==
            (scenario < 2 ? NLOPT_FTOL_REACHED : NLOPT_XTOL_REACHED));
-    assert(calls == expected_calls[scenario]);
-    assert(fabs(x[0] - expected_x[scenario][0]) < 1e-12);
-    assert(fabs(x[1] - expected_x[scenario][1]) < 1e-12);
-    assert(fabs(value - expected_value[scenario]) < 1e-12);
+    if (algorithm == NLOPT_LN_SBPLX) {
+        int index = scenario == 0 ? 0 : 1;
+        assert(calls == subplex_calls[scenario]);
+        assert(fabs(x[0] - subplex_x[index][0]) < 1e-12);
+        assert(fabs(x[1] - subplex_x[index][1]) < 1e-12);
+        assert(fabs(value - subplex_value[index]) < 1e-12);
+    } else {
+        assert(calls == expected_calls[scenario]);
+        assert(fabs(x[0] - expected_x[scenario][0]) < 1e-12);
+        assert(fabs(x[1] - expected_x[scenario][1]) < 1e-12);
+        assert(fabs(value - expected_value[scenario]) < 1e-12);
+    }
     nlopt_destroy(opt);
 }
 
@@ -811,12 +827,10 @@ int main(void)
     check_nlopt_simplex_trace(0);
     check_nlopt_simplex_trace(1);
     check_nlopt_simplex_trace(2);
-    check_nlopt_simplex_tolerance(0);
-    check_nlopt_simplex_tolerance(1);
-    check_nlopt_simplex_tolerance(2);
-    check_nlopt_simplex_tolerance(3);
-    check_nlopt_simplex_tolerance(4);
-    check_nlopt_simplex_tolerance(5);
+    for (int scenario = 0; scenario < 6; ++scenario) {
+        check_nlopt_simplex_tolerance(NLOPT_LN_NELDERMEAD, scenario);
+        check_nlopt_simplex_tolerance(NLOPT_LN_SBPLX, scenario);
+    }
     check_nlopt_simplex_fixed_weights();
     check_nlopt_subplex_trace(0);
     check_nlopt_subplex_trace(1);

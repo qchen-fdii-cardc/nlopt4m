@@ -37,7 +37,9 @@ fn nlopt_subplex_group_size(
 /// updates. The target is strict, and each objective call counts against the
 /// shared budget. Infinite bounds and fixed coordinates are allowed.
 ///
-/// Function, coordinate and time tolerance controls are not yet supported.
+/// Function and weighted coordinate tolerance controls follow NLopt's outer
+/// sweep tests. Coordinate weights use original indices even for fixed axes.
+/// Time limits are not supported.
 /// Equal-progress ties use coordinate order; NLopt's sort can resolve them
 /// differently. `max_iterations` counts completed subspace sweeps.
 ///
@@ -63,9 +65,20 @@ pub fn nlopt_subplex(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+  step_weights? : Array[Double],
 ) -> NloptSimplexSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
   let order = nlopt_simplex_axes(initial, lower, upper, initial_step)
+  nlopt_simplex_validate_tolerances(
+    initial.length(),
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
+    step_weights,
+  )
   let steps = initial_step.to_owned()
   let progress = Array::make(initial.length(), 0.0)
   let run : NloptSimplexRun = {
@@ -84,6 +97,7 @@ pub fn nlopt_subplex(
     evaluations: 0,
     iterations: 0,
     termination: FixedDomain,
+    value_spread: 0.0,
   }
   let mut sweeps = 0
   if order.is_empty() {
@@ -123,6 +137,7 @@ pub fn nlopt_subplex(
         let mut previous_norm = 0.0
         let mut groups = 0
         let mut interrupted = false
+        let mut maximum_spread = 0.0
         while start < order.length() {
           let size = nlopt_subplex_group_size(
             order[:],
@@ -154,12 +169,70 @@ pub fn nlopt_subplex(
             interrupted = true
             break
           }
+          maximum_spread = maximum_spread.max(run.value_spread)
           start += size
         }
         if interrupted {
           break
         }
         sweeps += 1
+        if value_tolerance is Some(tolerance) {
+          let old_value = run.best_value + maximum_spread
+          let difference = (old_value - run.best_value).abs()
+          if old_value.is_finite() &&
+            (
+              difference < tolerance.absolute ||
+              difference <
+              tolerance.relative *
+              (run.best_value.abs() + old_value.abs()) *
+              0.5 ||
+              (tolerance.relative > 0.0 && run.best_value == old_value)
+            ) {
+            run.termination = FunctionTolerance
+            break
+          }
+        }
+        if step_tolerance is Some(_) || absolute_step_tolerances is Some(_) {
+          let relative = match step_tolerance {
+            Some(tolerance) => tolerance.relative
+            None => 0.0
+          }
+          let common_absolute = match step_tolerance {
+            Some(tolerance) => tolerance.absolute
+            None => 0.0
+          }
+          let mut norm = 0.0
+          let mut distance = 0.0
+          let mut absolute_reached = common_absolute > 0.0 ||
+            absolute_step_tolerances is Some(_)
+          let mut steps_small = true
+          for axis in order {
+            let weight = match step_weights {
+              Some(weights) => weights[axis]
+              None => 1.0
+            }
+            let absolute = match absolute_step_tolerances {
+              Some(tolerances) => tolerances[axis]
+              None => common_absolute
+            }
+            norm += weight * run.best[axis].abs()
+            distance += weight * (run.best[axis] - previous[axis]).abs()
+            if (run.best[axis] - previous[axis]).abs() >= absolute {
+              absolute_reached = false
+            }
+            if steps[axis].abs() * 0.25 > absolute &&
+              steps[axis].abs() * 0.25 > relative * run.best[axis].abs() {
+              steps_small = false
+            }
+          }
+          if !norm.is_finite() || !distance.is_finite() {
+            raise OptimizeError::NumericalFailure("subplex tolerance overflow")
+          }
+          if (distance < relative * norm || absolute_reached) && steps_small {
+            run.termination = ParameterTolerance
+            break
+          }
+        }
         let mut step_norm = 0.0
         let mut progress_norm = 0.0
         for axis in order {

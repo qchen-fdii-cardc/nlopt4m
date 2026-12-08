@@ -69,6 +69,7 @@ priv struct NloptSimplexRun {
   mut evaluations : Int32
   mut iterations : Int32
   mut termination : NloptSimplexTermination
+  mut value_spread : Double
 }
 
 ///|
@@ -212,6 +213,7 @@ fn NloptSimplexRun::run(
     let best = vertices[order[0]]
     let high_index = order[n]
     let worst = vertices[high_index]
+    self.value_spread = worst.value - best.value
     if simplex_reduction > 0.0 {
       let mut diameter = 0.0
       for axis in self.axes {
@@ -381,6 +383,33 @@ fn nlopt_simplex_axes(
 }
 
 ///|
+fn nlopt_simplex_validate_tolerances(
+  n : Int32,
+  step_tolerance : @common.Tolerance?,
+  value_tolerance : @common.Tolerance?,
+  absolute_step_tolerances : Array[Double]?,
+  step_weights : Array[Double]?,
+) -> Unit raise OptimizeError {
+  @support.validate_tolerance(step_tolerance)
+  @support.validate_tolerance(value_tolerance)
+  if absolute_step_tolerances is Some(tolerances) &&
+    (
+      tolerances.length() != n ||
+      tolerances.any(value => !value.is_finite() || value < 0.0) ||
+      (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid simplex coordinate tolerances")
+  }
+  if step_weights is Some(weights) &&
+    (
+      weights.length() != n ||
+      weights.any(value => !value.is_finite() || value < 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid simplex coordinate weights")
+  }
+}
+
+///|
 /// NLopt-derived bounded Nelder-Mead simplex search with per-coordinate steps.
 /// Infinite bounds and fixed coordinates are allowed. The target is reached
 /// only for a value strictly less than `target_value`, as in NLopt's simplex.
@@ -422,25 +451,14 @@ pub fn nlopt_nelder_mead(
   step_weights? : Array[Double],
 ) -> NloptSimplexSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
-  @support.validate_tolerance(step_tolerance)
-  @support.validate_tolerance(value_tolerance)
   let axes = nlopt_simplex_axes(initial, lower, upper, initial_step)
-  let n = initial.length()
-  if absolute_step_tolerances is Some(tolerances) &&
-    (
-      tolerances.length() != n ||
-      tolerances.any(value => !value.is_finite() || value < 0.0) ||
-      (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
-    ) {
-    raise OptimizeError::InvalidInput("invalid simplex coordinate tolerances")
-  }
-  if step_weights is Some(weights) &&
-    (
-      weights.length() != n ||
-      weights.any(value => !value.is_finite() || value < 0.0)
-    ) {
-    raise OptimizeError::InvalidInput("invalid simplex coordinate weights")
-  }
+  nlopt_simplex_validate_tolerances(
+    initial.length(),
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances,
+    step_weights,
+  )
   let run : NloptSimplexRun = {
     objective,
     lower: lower.to_owned(),
@@ -459,6 +477,7 @@ pub fn nlopt_nelder_mead(
     evaluations: 0,
     iterations: 0,
     termination: FixedDomain,
+    value_spread: 0.0,
   }
   let step = initial_step.to_owned()
   run.run(step[:], max_iterations, None, 0.0) catch {
