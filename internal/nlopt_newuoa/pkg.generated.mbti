@@ -30,6 +30,8 @@ pub fn replace_model_point(QuadraticModel, ArrayView[Double], ArrayView[Array[Do
 
 pub fn shift_base(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32) -> BaseShift raise @common.OptimizeError
 
+pub fn solve(ArrayView[Double], Int32, Double, Double, ArrayView[Double]?, ArrayView[Double]?, (ArrayView[Double]) -> Double raise, Int32, Int32, Double?, @common.Tolerance?) -> SolverResult raise
+
 pub fn sphere_constraint(ArrayView[Double], Double) -> ModelEvaluation raise @common.OptimizeError
 
 pub fn unbounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Double) -> GeometryStep raise @common.OptimizeError
@@ -134,6 +136,24 @@ pub(all) struct QuadraticModel {
   gradient : Array[Double]
   hessian : Array[Double]
   implicit_hessian : Array[Double]
+}
+
+pub(all) struct SolverResult {
+  point : Array[Double]
+  value : Double
+  evaluations : Int32
+  iterations : Int32
+  stop : SolverStop
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SolverStop {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  EvaluationLimit
+  IterationLimit
+  Success
 }
 
 pub(all) struct TrustRegionStep {
