@@ -2,6 +2,14 @@
 // The corresponding MIT notices are reproduced in THIRD_PARTY_NOTICES.
 
 ///|
+#derive(Debug, Eq)
+pub(all) enum InitialStop {
+  Initialized
+  StopValue
+  EvaluationLimit
+}
+
+///|
 pub(all) struct InitialModel {
   base : Array[Double]
   points : Array[Array[Double]]
@@ -12,10 +20,18 @@ pub(all) struct InitialModel {
   bmat : Array[Array[Double]]
   zmat : Array[Array[Double]]
   best : Int32
+  best_point : Array[Double]
+  best_value : Double
+  evaluations : Int32
+  stop : InitialStop
 }
 
 ///|
-/// Build a complete NEWUOA initial interpolation model.
+/// Build a NEWUOA initial model, or report an early objective stop.
+/// When the target is reached, the terminating sample is returned in
+/// `best_point` and `best_value` but is not incorporated into the model,
+/// matching the upstream stop-before-update ordering. An incomplete model
+/// must not be used by the iterative solver.
 pub fn initialize(
   initial : ArrayView[Double],
   npt : Int32,
@@ -23,6 +39,8 @@ pub fn initialize(
   lower : ArrayView[Double]?,
   upper : ArrayView[Double]?,
   objective : (ArrayView[Double]) -> Double raise,
+  max_evaluations~ : Int32 = 2147483647,
+  stop_value? : Double,
 ) -> InitialModel raise {
   let n = initial.length()
   let wide_n = n.to_int64()
@@ -34,7 +52,9 @@ pub fn initialize(
     wide_n * (wide_n + 1L) / 2L > 2147483647L ||
     !radius.is_finite() ||
     radius <= 0.0 ||
-    initial.any(value => !value.is_finite()) {
+    initial.any(value => !value.is_finite()) ||
+    max_evaluations <= 0 ||
+    (stop_value is Some(target) && !target.is_finite()) {
     raise @common.OptimizeError::InvalidInput("invalid NEWUOA initial model")
   }
   match (lower, upper) {
@@ -69,7 +89,15 @@ pub fn initialize(
   let zmat = [ for _ in 0..<nptm => Array::make(npt, 0.0) ]
   let mut best = 0
   let mut fbeg = 0.0
+  let mut best_value = 0.0
+  let mut best_point = initial.to_owned()
+  let mut evaluations = 0
+  let mut stop = Initialized
   for index in 0..<npt {
+    if evaluations >= max_evaluations {
+      stop = EvaluationLimit
+      break
+    }
     let nfm = index
     let nfmm = nfm - n
     let mut ipt = 0
@@ -108,6 +136,15 @@ pub fn initialize(
       raise @common.OptimizeError::NumericalFailure(
         "invalid NEWUOA objective value",
       )
+    }
+    if evaluations == 0 || value < best_value {
+      best_value = value
+      best_point = x.copy()
+    }
+    evaluations += 1
+    if stop_value is Some(target) && value < target {
+      stop = StopValue
+      break
     }
     values[index] = value
     if index == 0 {
@@ -170,5 +207,9 @@ pub fn initialize(
     bmat,
     zmat,
     best,
+    best_point,
+    best_value,
+    evaluations,
+    stop,
   }
 }

@@ -526,6 +526,11 @@ cc -std=c11 -O2 -fno-inline -Wall -Wextra -Werror \
 The instrumentation refuses to overwrite an existing output. The bounded
 initialization clips evaluated points to the box, while retaining the
 unclipped interpolation displacements, as in the pinned implementation.
+`newuoa_initial_stop_test.c` uses the ordinary NEWUOA fixture command with
+`-O0` to check evaluation limits and strict stop-value comparisons, including
+bounded objective samples. The internal initialization result records the
+best evaluated point separately on an early stop; a partial model is not a
+valid starting model for the main iteration.
 For the in-progress `newuoa_lagrange_values_test.c`, use
 `instrument_newuoa_lagrange.mbtx` in the same way, name the output
 `newuoa-lagrange-instrumented.c`, and compile with `-O0` instead of `-O2`.

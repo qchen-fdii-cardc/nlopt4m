@@ -2,6 +2,7 @@
 package "qchen-fdii-cardc/nlopt4m/internal/nlopt_newuoa"
 
 import {
+  "moonbitlang/core/debug",
   "qchen-fdii-cardc/nlopt4m/common",
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_mma",
 }
@@ -11,7 +12,7 @@ pub fn bounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayV
 
 pub fn bounded_trust_region(QuadraticModel, Double, ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> BoundedTrustRegionStep raise
 
-pub fn initialize(ArrayView[Double], Int32, Double, ArrayView[Double]?, ArrayView[Double]?, (ArrayView[Double]) -> Double raise) -> InitialModel raise
+pub fn initialize(ArrayView[Double], Int32, Double, ArrayView[Double]?, ArrayView[Double]?, (ArrayView[Double]) -> Double raise, max_evaluations? : Int32, stop_value? : Double) -> InitialModel raise
 
 pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Int32, Int32) -> InterpolationUpdate raise @common.OptimizeError
 
@@ -82,6 +83,17 @@ pub(all) struct InitialModel {
   bmat : Array[Array[Double]]
   zmat : Array[Array[Double]]
   best : Int32
+  best_point : Array[Double]
+  best_value : Double
+  evaluations : Int32
+  stop : InitialStop
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InitialStop {
+  Initialized
+  StopValue
+  EvaluationLimit
 }
 
 pub(all) struct InterpolationUpdate {
