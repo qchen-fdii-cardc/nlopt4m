@@ -19,6 +19,8 @@ pub fn lagrange_model(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Dou
 
 pub fn lagrange_values(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, ArrayView[Double]) -> LagrangeValues raise @common.OptimizeError
 
+pub fn least_norm_update(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Int32, Bool, Double, Double, Double) -> LeastNormUpdate raise @common.OptimizeError
+
 pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation raise @common.OptimizeError
 
 pub fn repair_denominator(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Int32, ArrayView[Double], ArrayView[Double], ArrayView[Double]?, ArrayView[Double]?) -> DenominatorRepair raise @common.OptimizeError
@@ -93,6 +95,12 @@ pub(all) struct LagrangeValues {
   w : Array[Double]
   vlag : Array[Double]
   beta : Double
+}
+
+pub(all) struct LeastNormUpdate {
+  model : QuadraticModel
+  rejected_count : Int32
+  replaced : Bool
 }
 
 pub(all) struct ModelEvaluation {

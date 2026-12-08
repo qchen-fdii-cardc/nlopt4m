@@ -1,0 +1,43 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_newuoa_least_norm INPUT OUTPUT")
+  }
+  let source = @fs.read_text(args[1])
+  let before =
+    #|/* If a trust region step makes a small change to the objective function, */
+  let after =
+    #|    if (f < fsave) {
+    #|	kopt = knew;
+    #|    }
+  guard source.find(before) is Some(before_pos) &&
+    source[before_pos + before.length():].to_owned().find(before) is None &&
+    source.find(after) is Some(after_pos) &&
+    source[after_pos + after.length():].to_owned().find(after) is None else {
+    fail("expected unique NEWUOA least-norm instrumentation points")
+  }
+  let before_hook =
+    #|    newuoa_probe_setup(*n, *npt, *ndim, &idz, &kopt, &ksave, &delta,
+    #|                       &rho, &ratio, &itest, &gqsq, &fval[1], &gq[1],
+    #|                       &hq[1], &pq[1], &bmat[bmat_offset], &zmat[zmat_offset]);
+    #|/* If a trust region step makes a small change to the objective function, */
+  let after_hook =
+    #|    newuoa_probe_result(*n, *npt, itest, &gq[1], &hq[1], &pq[1]);
+    #|    return NLOPT_SUCCESS;
+    #|    if (f < fsave) {
+    #|	kopt = knew;
+    #|    }
+  @fs.write_text(
+    args[2], source.replace(old=before, new=before_hook).replace(
+      old=after, new=after_hook,
+    ), create_mode=CreateNew,
+  )
+}

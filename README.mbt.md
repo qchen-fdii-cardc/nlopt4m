@@ -538,6 +538,10 @@ state and one artificial state with a nonzero implicit Hessian coefficient.
 `newuoa_shift_test.c` uses `instrument_newuoa_shift.mbtx` and output name
 `newuoa-shift-instrumented.c` to compare artificial base-shift states with
 two sign partitions; the MoonBit test also checks quadratic-model invariance.
+`newuoa_least_norm_test.c` uses `instrument_newuoa_least_norm.mbtx` and output
+name `newuoa-least-norm-instrumented.c`, compiled with `-O0`, to check the
+three-test least-Frobenius-norm model reset with two sign partitions. These
+are artificial states, not complete solver trajectories.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
