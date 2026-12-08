@@ -71,6 +71,8 @@ pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], Array
 
 pub fn newton_cg((ArrayView[Double]) -> (Double, Array[Double]) raise, (ArrayView[Double], ArrayView[Double]) -> Array[Double] raise, ArrayView[Double], gradient_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, cg_tolerance? : Double, max_cg_iterations? : Int32, line_search? : @local.LineSearch, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @local.NewtonCgSolution raise
 
+pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.NloptCrsSolution raise
+
 pub fn nlopt_gn_direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
 
 pub fn nlopt_gn_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
@@ -177,6 +179,10 @@ pub using @local {type LocalSearchFailure}
 pub using @constrained {type MmaSolution}
 
 pub using @local {type NewtonCgSolution}
+
+pub using @search {type NloptCrsSolution}
+
+pub using @search {type NloptCrsTermination}
 
 pub using @search {type NloptDirectSolution}
 

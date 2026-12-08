@@ -14,6 +14,7 @@ pub struct NloptMt19937 {
   mut index : Int32
 }
 pub fn NloptMt19937::int(Self, limit~ : Int32) -> Int32
+pub fn NloptMt19937::uniform(Self, lower~ : Double, upper~ : Double) -> Double
 
 pub struct RustChaCha8 {
   key : Array[UInt32]

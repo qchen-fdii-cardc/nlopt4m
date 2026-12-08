@@ -71,3 +71,14 @@ pub fn NloptMt19937::int(self : NloptMt19937, limit~ : Int32) -> Int32 {
   guard limit > 0 else { abort("NLopt random limit must be positive") }
   (self.next32() % limit.reinterpret_as_uint()).reinterpret_as_int()
 }
+
+///|
+pub fn NloptMt19937::uniform(
+  self : NloptMt19937,
+  lower~ : Double,
+  upper~ : Double,
+) -> Double {
+  let a = (self.next32() >> 5).to_double()
+  let b = (self.next32() >> 6).to_double()
+  lower + (upper - lower) * ((a * 67108864.0 + b) * (1.0 / 9007199254740992.0))
+}

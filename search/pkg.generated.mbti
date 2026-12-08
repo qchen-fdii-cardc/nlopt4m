@@ -47,6 +47,8 @@ pub fn mlsl_projected_gradient((ArrayView[Double]) -> (Double, Array[Double]) ra
 
 pub fn nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> SearchSolution raise
 
+pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> NloptCrsSolution raise
+
 pub fn nlopt_gn_direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> NloptDirectSolution raise
 
 pub fn nlopt_gn_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> NloptDirectSolution raise
@@ -195,6 +197,24 @@ pub(all) struct IsresSolution {
   evaluations : Int32
   seed : UInt64
   termination : SearchTermination
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptCrsSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptCrsTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptCrsTermination {
+  StopValue
+  FunctionTolerance
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
 }
 
 #derive(@debug.Debug)

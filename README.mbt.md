@@ -114,6 +114,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `differential_evolution` | [Storn and Price](#ref-de) | Synchronous DE/rand/1/bin with forced crossover and a project-specific finite-box repair rule. |
 | `particle_swarm` | [Kennedy and Eberhart](#ref-pso) | Global-best swarm with inertia, velocity limiting and boundary clamping; these choices are not identical to the original 1995 presentation. |
 | `crs2_lm` | [Kaelo and Ali](#ref-crs) | Related controlled random search with local mutation; its random stream, bound repair and stopping differ from NLopt. |
+| `nlopt_gn_crs2_lm` | [Kaelo and Ali](#ref-crs), [NLopt CRS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/crs/crs.c) | Separate NLopt-derived population, sampling, reflection and local mutation; seeded trial checkpoints and budget overshoot match the pinned reference. The private per-call random stream differs from NLopt's thread-local global stream. Function, coordinate and time tolerances remain unsupported. |
 | `mlsl_nelder_mead`, `mlsl_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl) | Clustering-based multistart with fixed choices of local solver, not NLopt's configurable subsidiary solver. |
 | `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
 | `isres` | [Runarsson and Yao](#ref-isres) | Uses stochastic ranking, mutation and differential variation; selection, random stream and constraint handling are independent. |
@@ -210,7 +211,7 @@ absolute tolerance.
 | `GN_DIRECT_L_RAND_NOSCAL` | Related: `search.nlopt_gn_direct_l_rand_noscal` | The pinned NLopt 2.11.0 dispatch uses deterministic DIRECT-L rules despite this identifier. Anisotropic trials match the reference; time limits and cancellation remain unsupported. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.direct_constrained`, `search.direct_l_constrained` | Compare the original implementation's infeasible-rectangle handling, selection and stopping. These independent inequality-capable methods are not the original implementations. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Related: `search.stogo`, `search.stogo_rand` | Compare box reduction, BFGS dogleg steps, bound handling, random sampling and stopping. These independent variants are not NLopt equivalents; its reference requires C++ support. |
-| `GN_CRS2_LM` | Related: `search.crs2_lm` | Compare stochastic population, mutation, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
+| `GN_CRS2_LM` | Related: `search.nlopt_gn_crs2_lm` | Independent NLopt-derived core with seeded trial checkpoints, fixed coordinates, plateau and budget behavior checked against the pinned reference. Tolerances, cancellation and time limits remain unsupported; its random stream is per call. The original `search.crs2_lm` remains unchanged. |
 | `GN_MLSL`, `G_MLSL` | Related: `search.mlsl_nelder_mead` | Compare stochastic sampling and clustering with the pinned reference; add configurable subsidiary solvers. |
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
@@ -279,6 +280,10 @@ nlopt4m's randomized unscaled solver divides one near-longest side at a time.
 mutation after failed reflections. A reference probe checks the supplied
 initial point, minimum population size, and one-evaluation budget for pinned
 `GN_CRS2_LM`; the random streams and complete trajectories differ.
+The separate `search.nlopt_gn_crs2_lm` reproduces the pinned generator and
+selection rules: two seeds, plateau ties and fixed-coordinate elimination
+are checked against NLopt-C. Its evaluation limit can be exceeded, as in the
+reference, and this narrow evidence does not establish full equivalence.
 `search.mlsl_nelder_mead` adds random MLSL with a bounded Nelder-Mead
 subsidiary solver and a shared evaluation budget. It uses exact unit-ball
 volume in the clustering radius, does not exclude candidates near box

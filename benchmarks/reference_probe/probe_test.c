@@ -585,6 +585,116 @@ static void check_direct_tolerance_priority(void)
     nlopt_destroy(opt);
 }
 
+static const double crs_trace[2][16][2] = {
+    {
+      {0.8, 1.8}, {-0.25091976230527502, 1.9014286128198323},
+      {0.46398788362281018, 1.1973169683940732}, {-0.68796271911512696, 0.31198904067240529},
+      {-0.88383277566360108, 1.7323522915498704}, {0.20223002348641761, 1.416145155592091},
+      {-0.95883101140839511, 1.9398197043239886}, {1, 1.581171812801982},
+      {1, 1.0958883555742407}, {1, 1.9812162832959086},
+      {0.232460120021865, 0.96902264491337775}, {-0.91949048271607214, 0.083694717191709844},
+      {0.22095666489845367, 1.0482345636579606}, {0.34305956503419649, 0.79226178051268659},
+      {0.18253036019015487, 0.63717990392007073}, {0.0012537100747109509, 0.55725558349683835}
+    },
+    {
+      {0.8, 1.8}, {-0.80493279650109684, 1.5224994333497126},
+      {-0.50612405366734592, 0.27626337495263908}, {-0.33710687345813706, 0.16599913001378575},
+      {0.34395416256093325, 1.6131875963233151}, {0.965483829088428, 1.2713214695937052},
+      {-0.56815348790563935, 1.0980548641685592}, {1, 0.44952998037778502},
+      {0.7689533855524977, 1.3815857145325585}, {1, 0.33926573543893168},
+      {1, 0}, {1, 0.87485728682442299},
+      {-0.45607846808106345, 0.15515973066882061}, {-0.29722452551170475, 0.72121422032706572},
+      {1, 0.59034981004727982}, {0, 0}
+    }
+};
+
+struct crs_trace_data { int calls; int seed_index; };
+
+static double trace_crs2(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct crs_trace_data *trace = data;
+    assert(n == 2 && gradient == NULL);
+    int i = trace->calls++;
+    int slot = i < 12 ? i : i == 19 ? 12 : i == 29 ? 13 : i == 39 ? 14 : i == 41 ? 15 : -1;
+    if (slot >= 0)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(x[j] - crs_trace[trace->seed_index][slot][j]) < 1e-12);
+    return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_crs2_trace(unsigned long seed)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct crs_trace_data trace = { 0, seed == 42UL ? 0 : 1 };
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 7) > 0);
+    assert(nlopt_set_maxeval(opt, 40) > 0);
+    assert(nlopt_set_min_objective(opt, trace_crs2, &trace) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == (seed == 42UL ? 42 : 40));
+    assert(fabs(value - (seed == 42UL ? 0.012144281729560343 : 0.032661810770891316)) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double crs_plateau(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 1 && gradient == NULL);
+    ++*calls;
+    return x[0] < 0.0 ? 0.0 : 1.0;
+}
+
+static void check_crs2_plateau(void)
+{
+    const double lower[] = { -1.0 }, upper[] = { 1.0 };
+    double x[] = { 0.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 1);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 4) > 0);
+    assert(nlopt_set_maxeval(opt, 100) > 0);
+    assert(nlopt_set_min_objective(opt, crs_plateau, &calls) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(calls == 100);
+    assert(fabs(x[0] - -0.25091976230527502) < 1e-12);
+    assert(value == 0.0);
+    nlopt_destroy(opt);
+}
+
+static double trace_crs2_fixed(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return trace_crs2(2, compact, gradient, data);
+}
+
+static void check_crs2_fixed(void)
+{
+    const double lower[] = { -1.0, 3.0, 0.0 }, upper[] = { 1.0, 3.0, 2.0 };
+    double x[] = { 0.8, 3.0, 1.8 }, value;
+    struct crs_trace_data trace = { 0, 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 7) > 0);
+    assert(nlopt_set_maxeval(opt, 40) > 0);
+    assert(nlopt_set_min_objective(opt, trace_crs2_fixed, &trace) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_MAXEVAL_REACHED);
+    assert(trace.calls == 42);
+    assert(fabs(value - 0.012144281729560343) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1401,6 +1511,10 @@ int main(void)
     check_direct_fixed_axis_tolerance(NLOPT_GN_DIRECT_NOSCAL);
     check_direct_equal_target();
     check_direct_tolerance_priority();
+    check_crs2_trace(42UL);
+    check_crs2_trace(19UL);
+    check_crs2_plateau();
+    check_crs2_fixed();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
