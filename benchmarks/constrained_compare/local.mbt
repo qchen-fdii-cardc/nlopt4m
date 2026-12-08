@@ -171,6 +171,66 @@ fn cobyla_run() -> (Json, Bool) {
 }
 
 ///|
+fn nlopt_cobyla_run() -> (Json, Bool) {
+  let state : LocalMeasurements = {
+    evaluations: 0,
+    hit: None,
+    best: None,
+    best_x: None,
+  }
+  let outcome : (String, String?, Double?, Array[Double]?, Double?, Bool?) = try {
+    let result = @nlopt4m.nlopt_ln_cobyla(
+      x => {
+        value: state.record(x),
+        equalities: [x[1] - 0.25],
+        inequalities: [x[0] - 1.0],
+      },
+      [1.0, 1.0],
+      [-2.0, -2.0],
+      [2.0, 2.0],
+      [1.0, 1.0],
+      equality_count=1,
+      inequality_count=1,
+      constraint_tolerance=feasibility_tolerance,
+      max_evaluations=budget,
+      target_value=1.0e-6,
+    )
+    if result.evaluations != state.evaluations {
+      fail("NLopt-derived COBYLA callback count disagrees with its solution")
+    }
+    (
+      "\{Repr(result.termination)}",
+      None,
+      Some(result.violation),
+      Some(result.x),
+      Some(result.value),
+      Some(result.feasible),
+    )
+  } catch {
+    error => ("Error", Some("\{Repr(error)}"), None, None, None, None)
+  }
+  let json : Json = {
+    "algorithm": "nlopt_ln_cobyla",
+    "initial_step": [1.0, 1.0],
+    "bound_handling": "native",
+    "evaluations": @json.to_json(state.evaluations),
+    "combined_objective_constraint_calls": @json.to_json(state.evaluations),
+    "subproblem_evaluations": Json::null(),
+    "hit_evaluation": optional_json(state.hit),
+    "hit_within_budget": @json.to_json(state.hit is Some(hit) && hit <= budget),
+    "best_value": optional_json(state.best),
+    "best_x": optional_json(state.best_x),
+    "reported_violation": optional_json(outcome.2),
+    "reported_x": optional_json(outcome.3),
+    "reported_value": optional_json(outcome.4),
+    "reported_feasible": optional_json(outcome.5),
+    "termination": @json.to_json(outcome.0),
+    "error": optional_json(outcome.1),
+  }
+  (json, outcome.1 is Some(_))
+}
+
+///|
 fn isres_run() -> (Json, Bool) {
   let state : LocalMeasurements = {
     evaluations: 0,

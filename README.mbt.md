@@ -571,6 +571,18 @@ the exact constrained optimum. These are one-case observations, not evidence
 of algorithm equivalence or a timing benchmark. NLopt retains its two-second
 limit and stop value; nlopt4m uses its own step-stagnation criterion.
 
+For the separate NLopt-derived solver, use:
+
+```sh
+moon run benchmarks/constrained_compare --target native --release -- nlopt-scored-matrix.jsonl --nlopt-cobyla
+```
+
+In the pinned smoke run, both reached the feasible target at evaluation 4,
+used 100 evaluations, and returned `[1, 0.25]` with objective `1.0625`.
+The comparison uses the reference's default initial steps `[1, 1]`; its
+two-second limit is not supported on the MoonBit side. This one-case result is
+not a performance benchmark or a proof of equivalence.
+
 Use `--isres` instead of `--cobyla` to compare the stochastic-ranking family.
 In the pinned run, neither implementation found a point feasible to `1e-8`
 within 100 evaluations, and neither met the target. The output preserves null
