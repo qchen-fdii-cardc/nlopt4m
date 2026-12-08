@@ -13,6 +13,14 @@ pub(all) enum NloptMlslTermination {
 }
 
 ///|
+/// Available NLopt-derived subsidiary solvers for random MLSL.
+#derive(Debug, Eq)
+pub(all) enum NloptMlslLocal {
+  NelderMead
+  Subplex
+}
+
+///|
 /// Best sampled or locally refined point in an NLopt-derived MLSL search.
 #derive(Debug)
 pub(all) struct NloptMlslSolution {
@@ -106,9 +114,9 @@ fn nlopt_mlsl_radius(
 
 ///|
 /// NLopt 2.11.0-derived random `NLOPT_GN_MLSL` and `NLOPT_G_MLSL`.
-/// The subsidiary solver is currently restricted to NLopt-derived
-/// Nelder-Mead and must have a nonzero `local_step_tolerance`. Its initial
-/// step follows NLopt's default box heuristic. The low 32 bits of `seed`
+/// The subsidiary solver is NLopt-derived Nelder-Mead or Subplex and must have
+/// a nonzero `local_step_tolerance`. Its initial step follows NLopt's default
+/// box heuristic. The low 32 bits of `seed`
 /// initialize a private MT19937 stream. `max_iterations` limits sampling
 /// rounds and is an nlopt4m extension. A target is reached only when the
 /// objective is strictly less than `target_value`. Sobol sampling,
@@ -137,6 +145,7 @@ pub fn nlopt_gn_mlsl(
   upper : ArrayView[Double],
   seed~ : UInt64,
   local_step_tolerance~ : @common.Tolerance,
+  local_solver~ : NloptMlslLocal = NelderMead,
   population_size~ : Int32 = 0,
   max_iterations~ : Int32 = 10000,
   max_evaluations~ : Int32 = 10000,
@@ -286,21 +295,38 @@ pub fn nlopt_gn_mlsl(
         continue
       }
       let steps = nlopt_mlsl_steps(point.x[:], lo[:], hi[:])
-      let result = nlopt_nelder_mead(
-        x => {
-          evaluations += 1
-          value_only(objective, x)
-        },
-        point.x[:],
-        lo[:],
-        hi[:],
-        steps[:],
-        max_iterations=2147483647,
-        max_evaluations=max_evaluations - evaluations,
-        target_value?,
-        step_tolerance=local_step_tolerance,
-        value_tolerance?=local_value_tolerance,
-      )
+      let local_objective : (ArrayView[Double]) -> Double raise = x => {
+        evaluations += 1
+        value_only(objective, x)
+      }
+      let result = match local_solver {
+        NelderMead =>
+          nlopt_nelder_mead(
+            local_objective,
+            point.x[:],
+            lo[:],
+            hi[:],
+            steps[:],
+            max_iterations=2147483647,
+            max_evaluations=max_evaluations - evaluations,
+            target_value?,
+            step_tolerance=local_step_tolerance,
+            value_tolerance?=local_value_tolerance,
+          )
+        Subplex =>
+          nlopt_subplex(
+            local_objective,
+            point.x[:],
+            lo[:],
+            hi[:],
+            steps[:],
+            max_iterations=2147483647,
+            max_evaluations=max_evaluations - evaluations,
+            target_value?,
+            step_tolerance=local_step_tolerance,
+            value_tolerance?=local_value_tolerance,
+          )
+      }
       local_searches += 1
       point.minimized = true
       minima.push({

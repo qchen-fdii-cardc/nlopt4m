@@ -116,7 +116,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `crs2_lm` | [Kaelo and Ali](#ref-crs) | Related controlled random search with local mutation; its random stream, bound repair and stopping differ from NLopt. |
 | `nlopt_gn_crs2_lm` | [Kaelo and Ali](#ref-crs), [NLopt CRS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/crs/crs.c) | Separate NLopt-derived population, sampling, reflection and local mutation; seeded trial checkpoints, budget overshoot and function/coordinate tolerances match the pinned reference in tested cases. The private per-call random stream differs from NLopt's thread-local global stream; time limits remain unsupported. |
 | `mlsl_nelder_mead`, `mlsl_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl) | Clustering-based multistart with fixed choices of local solver, not NLopt's configurable subsidiary solver. |
-| `nlopt_gn_mlsl`, `nlopt_g_mlsl` | [Rinnooy Kan and Timmer](#ref-mlsl), [Nelder and Mead](#ref-nelder-mead), [NLopt MLSL source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mlsl/mlsl.c) | Separate NLopt-derived random sampling, clustering and boundary screening; two seeded Nelder–Mead trajectories match the pinned reference at tested checkpoints. Only the Nelder–Mead subsidiary solver is currently supported. |
+| `nlopt_gn_mlsl`, `nlopt_g_mlsl` | [Rinnooy Kan and Timmer](#ref-mlsl), [Nelder and Mead](#ref-nelder-mead), [Rowan](#ref-subplex), [NLopt MLSL source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mlsl/mlsl.c) | Separate NLopt-derived random sampling, clustering and boundary screening; selected Nelder–Mead and Subplex trajectories match the pinned reference at tested checkpoints. Only these two subsidiary solvers are currently supported. |
 | `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
 | `isres` | [Runarsson and Yao](#ref-isres) | Uses stochastic ranking, mutation and differential variation; selection, random stream and constraint handling are independent. |
 | `nlopt_gn_isres` | [Runarsson and Yao](#ref-isres), [NLopt ISRES source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/isres/isres.c) | Separate NLopt-derived ranking, mutation, differential variation and best-point selection. Seeded constrained and unconstrained traces, fixed-coordinate elimination and tolerance stops have been checked against the pinned reference. It uses a combined callback with nlopt4m's `g(x) >= 0` convention and a private random stream. |
@@ -215,7 +215,7 @@ absolute tolerance.
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.direct_constrained`, `search.direct_l_constrained` | Compare the original implementation's infeasible-rectangle handling, selection and stopping. These independent inequality-capable methods are not the original implementations. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Related: `search.stogo`, `search.stogo_rand` | Compare box reduction, BFGS dogleg steps, bound handling, random sampling and stopping. These independent variants are not NLopt equivalents; its reference requires C++ support. |
 | `GN_CRS2_LM` | Related: `search.nlopt_gn_crs2_lm` | Independent NLopt-derived core with seeded trial checkpoints, fixed coordinates, plateau, budget and tolerance behavior checked against the pinned reference. Cancellation and time limits remain unsupported; its random stream is per call. The original `search.crs2_lm` remains unchanged. |
-| `GN_MLSL`, `G_MLSL` | Related: `search.nlopt_gn_mlsl`, `search.nlopt_g_mlsl` | Independent NLopt-derived random MLSL with shared budget and Nelder–Mead subsidiary search, checked against two seeded reference traces. Other local solvers, time limits and cancellation remain unsupported; random state is per call. The original `search.mlsl_nelder_mead` remains unchanged. |
+| `GN_MLSL`, `G_MLSL` | Related: `search.nlopt_gn_mlsl`, `search.nlopt_g_mlsl` | Independent NLopt-derived random MLSL with shared budget and Nelder–Mead or Subplex subsidiary search, checked against seeded reference traces. Other local solvers, time limits and cancellation remain unsupported; random state is per call. The original `search.mlsl_nelder_mead` remains unchanged. |
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
 | `GN_ISRES` | Related: `search.nlopt_gn_isres` | Independent NLopt-derived core checked on seeded constrained and unconstrained trajectories, fixed coordinates and tolerance stops. Cancellation and time limits remain unsupported; random state is per call and callbacks are combined. The original `search.isres` remains unchanged. |
@@ -299,10 +299,10 @@ during sampling. Arbitrary subsidiary solvers and Sobol sampling are not yet
 available in those original methods. The separate `search.nlopt_gn_mlsl`
 and its `search.nlopt_g_mlsl` alias use NLopt's private seeded random stream,
 Stirling-based clustering radius, boundary screening and default local-step
-heuristic with its NLopt-derived Nelder–Mead solver. Their shared evaluation
-budget and two multi-round seeded traces are checked against NLopt-C. An
-explicit nonzero local step tolerance is required; configurable subsidiary
-solvers, Sobol sampling, time limits and cancellation remain future work.
+heuristic with a choice of NLopt-derived Nelder–Mead or Subplex. Their shared
+evaluation budget and seeded traces are checked against NLopt-C. An explicit
+nonzero local step tolerance is required; additional subsidiary solvers,
+Sobol sampling, time limits and cancellation remain future work.
 As in the pinned implementation, partially fixed coordinates still consume
 random draws and give a zero clustering radius; integer division in its
 Stirling approximation also yields a zero radius in one dimension.

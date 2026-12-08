@@ -210,3 +210,40 @@ test "NLopt MLSL reproduces one-dimensional clustering behavior" {
   assert_true((result.x[0] - 0.19836288362281018).abs() < 1.0e-12)
   assert_true((result.value - 2.6801500324631502e-6).abs() < 1.0e-12)
 }
+
+///|
+test "NLopt MLSL can use the NLopt-derived Subplex subsidiary solver" {
+  let trace : Array[Array[Double]] = []
+  let result = @search.nlopt_gn_mlsl(
+    x => {
+      trace.push(x.to_owned())
+      (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7)
+    },
+    [0.8, 1.8],
+    [-1.0, 0.0],
+    [1.0, 2.0],
+    seed=42UL,
+    local_step_tolerance={ absolute: 0.0, relative: 0.05, },
+    local_solver=Subplex,
+    max_evaluations=80,
+  )
+  let expected = [
+    (5, 0.46398788362281018, 1.1973169683940732),
+    (25, 0.15637069612281018, 0.7109888433940732),
+    (26, 0.15637069612281018, 0.5859888433940732),
+    (50, 0.20242172151343518, 0.7014063238628232),
+    (51, -0.68796271911512696, 0.31198904067240529),
+    (67, 0.24449243665412251, 0.72878689969569665),
+    (79, 0.19832676472633126, 0.6931397143844944),
+  ]
+  assert_eq(result.evaluations, 80)
+  assert_eq(result.local_searches, 2)
+  assert_true(result.termination is EvaluationLimit)
+  for (index, x, y) in expected {
+    assert_true((trace[index][0] - x).abs() < 1.0e-12)
+    assert_true((trace[index][1] - y).abs() < 1.0e-12)
+  }
+  assert_true((result.x[0] - 0.20242172151343518).abs() < 1.0e-12)
+  assert_true((result.x[1] - 0.7014063238628232).abs() < 1.0e-12)
+  assert_true((result.value - 1.179797551007301e-5).abs() < 1.0e-12)
+}

@@ -43,6 +43,7 @@ pub using @search {
   type NloptIsresSolution,
   type NloptIsresTermination,
   type NloptMlslSolution,
+  type NloptMlslLocal,
   type NloptMlslTermination,
   type NloptDirectSolution,
   type NloptDirectTermination,

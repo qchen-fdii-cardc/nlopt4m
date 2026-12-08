@@ -1342,6 +1342,43 @@ static void check_mlsl_1d(void)
     nlopt_destroy(opt);
 }
 
+static void check_mlsl_subplex(unsigned long seed)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_SBPLX, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    const int indices[] = { 5, 25, 26, 50, 51, 67, 79 };
+    const double points[][2] = {
+        {0.46398788362281018, 1.1973169683940732},
+        {0.15637069612281018, 0.7109888433940732},
+        {0.15637069612281018, 0.5859888433940732},
+        {0.20242172151343518, 0.7014063238628232},
+        {-0.68796271911512696, 0.31198904067240529},
+        {0.24449243665412251, 0.72878689969569665},
+        {0.19832676472633126, 0.6931397143844944}
+    };
+    assert(seed == 42UL && status == NLOPT_MAXEVAL_REACHED && trace.calls == 80);
+    for (unsigned i = 0; i < sizeof(indices) / sizeof(indices[0]); ++i)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(trace.points[indices[i]][j] - points[i][j]) < 1e-12);
+    assert(fabs(x[0] - 0.20242172151343518) < 1e-12);
+    assert(fabs(x[1] - 0.7014063238628232) < 1e-12);
+    assert(fabs(value - 1.179797551007301e-5) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -2183,6 +2220,7 @@ int main(void)
     check_mlsl_fixed();
     check_mlsl_population();
     check_mlsl_1d();
+    check_mlsl_subplex(42UL);
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
