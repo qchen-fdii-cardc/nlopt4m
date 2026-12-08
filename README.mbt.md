@@ -568,8 +568,12 @@ incompatible and empty-constraint least-distance problems.
 least-squares solutions, rank deficiency and incompatible constraints.
 `slsqp_hfti_test.c` checks selected full-rank, rank-deficient,
 underdetermined and threshold-dependent least-squares problems.
-Other SLSQP least-squares subproblems and the main solver remain missing;
-these fixtures do not establish full equivalence.
+`slsqp_lsei_test.c` checks selected equality and inequality combinations,
+multipliers and failure modes. In the fixed C routine when equalities fix all
+variables, the norm is left untouched and inequalities are not checked;
+the internal MoonBit result represents the missing norm explicitly.
+The SLSQP quadratic subproblem and main solver remain missing; these
+fixtures do not establish full equivalence.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
