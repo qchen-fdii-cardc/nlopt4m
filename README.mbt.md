@@ -472,6 +472,21 @@ feasible scores rather than treating an infeasible objective as a success.
 The nlopt4m record also reports its best violation beyond tolerance. Equal
 seed values do not imply matching random streams; this single run is not a
 statistical comparison.
+
+Use `--nlopt-isres` to compare the separately implemented NLopt-derived ISRES
+with the same pinned `NLOPT_GN_ISRES` record:
+
+```sh
+moon run benchmarks/constrained_compare --target native --release -- nlopt-scored-matrix.jsonl --nlopt-isres
+```
+
+In the pinned smoke case, both used 100 objective evaluations, selected
+approximately `[1.0431401945, 0.2451087903]` with objective `1.1482197844`,
+and found no feasible point at `1e-8`. The nlopt4m record reports the selected
+point's raw squared penalty, not the original variant's violation beyond
+tolerance. The C run has a two-second limit; the MoonBit run does not. This
+one-case correctness comparison neither certifies parity nor measures timing.
+
 Upstream's [COPYING file at the pinned commit](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/COPYING)
 states that its default combined build with Luksan is governed by LGPL
 version 2.1 or later; builds without Luksan have different terms. This

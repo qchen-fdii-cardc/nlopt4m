@@ -139,6 +139,49 @@ test "ISRES pair retains missing feasible hits without reporting a failure" {
 }
 
 ///|
+test "NLopt-derived ISRES pair preserves the reference and result fields" {
+  let row = reference_fixture()
+  guard row is Object(fields) && fields["feasible_score"] is Object(score) else {
+    fail("invalid fixture")
+  }
+  fields["algorithm"] = @json.to_json("NLOPT_GN_ISRES")
+  fields["objective_gradients"] = @json.to_json(0)
+  fields["inequality_gradients"] = @json.to_json(0)
+  fields["equality_gradients"] = @json.to_json(0)
+  for
+    key in [
+      "hit_evaluation", "best_value", "best_x", "best_within_budget", "best_x_within_budget",
+    ] {
+    score[key] = Json::null()
+  }
+  let (paired, failed) = compare(row, nlopt_isres=true)
+  assert_false(failed)
+  guard paired
+    is {
+      "family": String("isres-nlopt-derived"),
+      "reference": raw,
+      "local": {
+        "algorithm": String("nlopt_gn_isres"),
+        "evaluations": Number(100.0, ..),
+        "reported_penalty": Number(penalty, ..),
+        "reported_x": Array([Number(x, ..), Number(y, ..)]),
+        "reported_value": Number(value, ..),
+        "termination": String("EvaluationLimit"),
+        "error": Null,
+        ..
+      },
+      ..
+    } else {
+    fail("expected NLopt-derived ISRES pair")
+  }
+  assert_true((x - 1.0431401944675898).abs() < 1.0e-12)
+  assert_true((y - 0.24510879027798493).abs() < 1.0e-12)
+  assert_true((value - 1.1482197843854183).abs() < 1.0e-12)
+  assert_true((penalty - 0.000023923932544734702).abs() < 1.0e-12)
+  assert_eq(raw, row)
+}
+
+///|
 test "feasibility checks both constraint signs, equality and bounds" {
   assert_true(feasible([1.0, 0.25]))
   assert_false(feasible([0.999999, 0.25]))
