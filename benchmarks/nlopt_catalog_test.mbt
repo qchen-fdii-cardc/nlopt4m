@@ -71,7 +71,7 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       }
       "NLOPT_GN_MLSL" | "NLOPT_G_MLSL" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.mlsl_nelder_mead"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_gn_mlsl"))
         assert_true(algorithm.subsidiary)
       }
       "NLOPT_GN_MLSL_LDS" | "NLOPT_G_MLSL_LDS" => {

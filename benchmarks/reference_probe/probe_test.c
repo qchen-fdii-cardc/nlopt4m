@@ -1149,6 +1149,199 @@ static void check_isres_fixed_weights(void)
     nlopt_destroy(opt);
 }
 
+struct mlsl_trace {
+    int calls;
+    double points[80][2];
+};
+
+static double trace_mlsl(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct mlsl_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    assert(trace->calls < 80);
+    trace->points[trace->calls][0] = x[0];
+    trace->points[trace->calls][1] = x[1];
+    ++trace->calls;
+    return (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7);
+}
+
+static void check_mlsl_trace(unsigned long seed)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    const int indices[] = { 0, 1, 2, 5, 8, 31, 35, 79 };
+    const double points42[][2] = {
+        {0.8, 1.8}, {-0.25091976230527502, 1.9014286128198323},
+        {0.46398788362281018, 1.1973169683940732},
+        {0.46398788362281018, 1.1973169683940732},
+        {0.96398788362281018, 0.6973169683940732},
+        {0.18354659944312268, 0.7038782476909482},
+        {-0.21990679778781741, 0.54598082117670921},
+        {0.20643262848412525, 0.71091076107891538}
+    };
+    const double points19[][2] = {
+        {0.8, 1.8}, {-0.80493279650109684, 1.5224994333497126},
+        {-0.50612405366734592, 0.27626337495263908},
+        {-0.50612405366734592, 0.27626337495263908},
+        {0.2346898658316352, 0.48346090616711845},
+        {0.965483829088428, 1.2713214695937052},
+        {-0.56815348790563935, 1.0980548641685592},
+        {-0.97931220977950861, 1.9886096445158847}
+    };
+    const double (*expected)[2] = seed == 42UL ? points42 : points19;
+    const double expected_x = seed == 42UL ? 0.18354659944312268 : 0.20950472464749625;
+    const double expected_y = seed == 42UL ? 0.7038782476909482 : 0.70023171198666134;
+    const double expected_value = seed == 42UL ? 0.00031583680534208735 : 0.000090500861959010289;
+    nlopt_srand(seed);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt != NULL && local != NULL);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 80);
+    for (unsigned i = 0; i < sizeof(indices) / sizeof(indices[0]); ++i)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(trace.points[indices[i]][j] - expected[i][j]) < 1e-12);
+    assert(fabs(x[0] - expected_x) < 1e-12);
+    assert(fabs(x[1] - expected_y) < 1e-12);
+    assert(fabs(value - expected_value) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static double trace_mlsl_flat(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct mlsl_trace *trace = data;
+    assert(n == 2 && gradient == NULL && trace->calls < 80);
+    trace->points[trace->calls][0] = x[0];
+    trace->points[trace->calls][1] = x[1];
+    ++trace->calls;
+    return 1.0;
+}
+
+static void check_mlsl_flat(void)
+{
+    const double lower[] = { -1.0, -1.0 }, upper[] = { 1.0, 1.0 };
+    double x[] = { 0.0, 0.0 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 20) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl_flat, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 20 && value == 1.0);
+    assert(fabs(x[0] - -0.88383277566360108) < 1e-12);
+    assert(fabs(x[1] - 0.73235229154987036) < 1e-12);
+    for (int i = 0; i < 2; ++i) {
+        assert(trace.points[5][i] == trace.points[4][i]);
+        assert(trace.points[16][i] == trace.points[3][i]);
+    }
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static double trace_mlsl_fixed(unsigned n, const double *x, double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 2.0 && gradient == NULL);
+    double free_x[] = { x[0], x[2] };
+    return trace_mlsl(2, free_x, gradient, data);
+}
+
+static void check_mlsl_fixed(void)
+{
+    const double lower[] = { -1.0, 2.0, 0.0 }, upper[] = { 1.0, 2.0, 2.0 };
+    double x[] = { 0.8, 2.0, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 3);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 3);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl_fixed, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 80);
+    assert(x[1] == 2.0);
+    assert(fabs(x[0] - 0.19863303895071382) < 1e-12);
+    assert(fabs(x[2] - 0.69631114991661303) < 1e-12);
+    assert(fabs(value - 0.000042691427323376867) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static void check_mlsl_population(void)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 1) > 0);
+    assert(nlopt_set_maxeval(opt, 15) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 15);
+    assert(fabs(trace.points[1][0] - -0.25091976230527502) < 1e-12);
+    assert(trace.points[2][0] == 0.8 && trace.points[2][1] == 1.8);
+    assert(fabs(x[0] - 0.80000000000000027) < 1e-12);
+    assert(fabs(x[1] - 0.52500000000000102) < 1e-12);
+    assert(fabs(value - 0.45187499999999925) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static double trace_mlsl_1d(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 1 && gradient == NULL);
+    ++*calls;
+    return (x[0] - 0.2) * (x[0] - 0.2);
+}
+
+static void check_mlsl_1d(void)
+{
+    const double lower[] = { -1.0 }, upper[] = { 1.0 };
+    double x[] = { 0.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL, 1);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 1);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 35) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl_1d, &calls) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && calls == 35);
+    assert(fabs(x[0] - 0.19836288362281018) < 1e-12);
+    assert(fabs(value - 2.6801500324631502e-6) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1984,6 +2177,12 @@ int main(void)
     check_isres_constraint_tolerances(0);
     check_isres_constraint_tolerances(1);
     check_isres_fixed_weights();
+    check_mlsl_trace(42UL);
+    check_mlsl_trace(19UL);
+    check_mlsl_flat();
+    check_mlsl_fixed();
+    check_mlsl_population();
+    check_mlsl_1d();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

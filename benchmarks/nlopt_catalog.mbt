@@ -253,7 +253,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     true,
     Standard,
-    Some("search.mlsl_nelder_mead"),
+    Some("search.nlopt_gn_mlsl"),
   )
   add_nlopt_family(
     algorithms,
