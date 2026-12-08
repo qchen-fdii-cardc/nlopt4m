@@ -53,7 +53,7 @@ test "constrained DIRECT never counts an infeasible target as success" {
 }
 
 ///|
-test "constrained DIRECT subdivides a largest box before feasibility" {
+test "constrained DIRECT preserves equal-score selection before feasibility" {
   for locally_biased in [false, true] {
     let points : Array[Array[Double]] = []
     let objective : (ArrayView[Double]) -> @nlopt4m.ValueConstraints raise = x => {
@@ -78,10 +78,10 @@ test "constrained DIRECT subdivides a largest box before feasibility" {
     assert_true(result.termination is MaxEvaluations)
     assert_false(result.feasible)
     assert_eq(points.length(), 7)
-    assert_true((points[5][0] - 1.0 / 6.0).abs() < 1.0e-12)
-    assert_true((points[5][1] - 1.0 / 6.0).abs() < 1.0e-12)
-    assert_true((points[6][0] - 1.0 / 6.0).abs() < 1.0e-12)
-    assert_true((points[6][1] - 5.0 / 6.0).abs() < 1.0e-12)
+    assert_true((points[5][0] - 7.0 / 18.0).abs() < 1.0e-12)
+    assert_true((points[5][1] - 0.5).abs() < 1.0e-12)
+    assert_true((points[6][0] - 11.0 / 18.0).abs() < 1.0e-12)
+    assert_true((points[6][1] - 0.5).abs() < 1.0e-12)
   }
 }
 

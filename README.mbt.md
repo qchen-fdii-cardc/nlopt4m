@@ -79,6 +79,8 @@ all `*-style` searches are independent variants.
 For DIRECT, the potentially optimal rectangle inequalities and the
 strictly positive slope requirement were checked against Section 2,
 equations (3)-(5), of the open [DIRECTGO survey](https://arxiv.org/abs/2107.02205).
+The existing nlopt4m DIRECT variants also accept zero slope; their behavior
+is retained and differs from that definition on equal-valued rectangles.
 
 | nlopt4m method | Relevant literature | Implementation-specific distinctions |
 | --- | --- | --- |
@@ -94,7 +96,7 @@ equations (3)-(5), of the open [DIRECTGO survey](https://arxiv.org/abs/2107.0220
 | `mma` | [Svanberg 1987](#ref-mma), [Svanberg 2002](#ref-ccsa) | Uses rational models and moving asymptotes, but different asymptote updates, dual solver and penalty; it is not NLopt MMA. |
 | `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
 | `direct_l`, `direct_l_noscal`, `direct_l_rand`, `direct_l_rand_noscal` | [Gablonsky and Kelley](#ref-direct-l) | Local bias and seeded random splitting are independent variants; random splitting and unscaled variants are not claimed to reproduce the paper or NLopt. |
-| `direct_constrained`, `direct_l_constrained` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l); see [NLopt's description of original DIRECT](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#direct-and-direct-l) for the infeasibility extension | Before feasibility, selects largest rectangles; afterwards scores infeasible centers from nearby feasible centers or a fallback. The independent initialization, tie handling and stopping rules differ from the original implementation. |
+| `direct_constrained`, `direct_l_constrained` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l); see [NLopt's description of original DIRECT](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#direct-and-direct-l) for the infeasibility extension | Before feasibility, assigns equal scores; afterwards scores infeasible centers from nearby feasible centers or a fallback. The independent selection, initialization, tie handling and stopping rules differ from the original implementation. |
 | `ags` | [Sergeyev and Markin](#ref-ags); [NLopt AGS source](https://github.com/stevengj/nlopt/tree/88c424d4f458412787df96fcc95218acbca224fd/src/algs/ags) | Uses the indexed constraint scheme, space-filling curve and interval characteristics. Sequential endpoint initialization, Hölder estimation, tolerance, budget and stopping differ from NLopt; there is no local refinement. The finite curve limits resolution and the method is not guaranteed to find a global optimum. |
 | `stogo`, `stogo_rand` | [Madsen and Zertchaninov](#ref-stogo), [Zertchaninov and Madsen](#ref-stogo-report) | Uses the paper's box candidate/deferred sets, clustered stationary points, center/axis sampling and BFGS dogleg searches. Random starts supplement rather than replace deterministic starts. Projected domain bounds, numerical safeguards, maximum local iterations and stopping differ from NLopt. Lower bounds are estimates, not certificates. |
 | `pattern_search` | [Kolda et al.](#ref-direct-search) | Coordinate polling on a finite box; this is not a claim to implement all generalized pattern-search methods in the survey. |

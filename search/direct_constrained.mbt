@@ -349,8 +349,7 @@ fn constrained_direct_search(
 ///
 /// Infeasible rectangle centers receive a score based on nearby feasible
 /// centers, or the largest observed feasible value plus a scale-aware margin.
-/// Before the first feasible point, the largest rectangles are subdivided,
-/// with one rectangle selected in the locally biased variant. Only feasible
+/// Before the first feasible point, all centers receive equal scores. Only feasible
 /// points can meet `target_value`; otherwise the least-violating point is
 /// returned. This independent method does not reproduce NLopt ORIG_DIRECT.
 ///
