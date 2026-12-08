@@ -6,6 +6,7 @@ import {
   "qchen-fdii-cardc/nlopt4m/scalar",
   "qchen-fdii-cardc/nlopt4m/internal/bounds",
   "qchen-fdii-cardc/nlopt4m/internal/linalg",
+  "qchen-fdii-cardc/nlopt4m/internal/nlopt_bobyqa",
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_cobyla",
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_praxis",
   "qchen-fdii-cardc/nlopt4m/internal/rng",

@@ -21,6 +21,10 @@ pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], 
 
 pub fn replacement_candidate(LagrangeModel, LagrangeValues, ArrayView[Double], Double, exclude_best~ : Bool) -> ReplacementCandidate raise @common.OptimizeError
 
+pub fn rescue_model(QuadraticModel, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, (ArrayView[Double]) -> Double raise, Int32, Int32, Double?) -> RescueResult raise
+
+pub fn rescue_reinstate(RescueSetup) -> RescueSetup raise @common.OptimizeError
+
 pub fn rescue_setup(QuadraticModel, ArrayView[Double], ArrayView[Double], ArrayView[Double], Double) -> RescueSetup raise @common.OptimizeError
 
 pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> ScaledProblem raise @common.OptimizeError
@@ -142,6 +146,15 @@ pub(all) enum RescuePoint {
   Cross(Int32, Int32)
 }
 
+pub(all) struct RescueResult {
+  model : QuadraticModel
+  base : Array[Double]
+  lower : Array[Double]
+  upper : Array[Double]
+  evaluations : Int32
+  stop : RescueStop?
+}
+
 pub(all) struct RescueSetup {
   model : QuadraticModel
   base : Array[Double]
@@ -152,6 +165,12 @@ pub(all) struct RescueSetup {
   identifiers : Array[RescuePoint]
   distances : Array[Double]
   distance_increment : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RescueStop {
+  StopValue
+  EvaluationLimit
 }
 
 pub(all) struct ScaledProblem {

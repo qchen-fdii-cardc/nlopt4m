@@ -26,8 +26,38 @@ priv enum SolverPhase {
   TrustStep
   FindGeometry(Double)
   PrepareStep
+  RescueModel
   EvaluateStep
   ReduceRadius
+}
+
+///|
+fn recenter_model_gradient(
+  model : QuadraticModel,
+  sl : Array[Double],
+  su : Array[Double],
+  radius : Double,
+) -> QuadraticModel raise @common.OptimizeError {
+  let state = model.interpolation
+  let product = model_product(
+    {
+      points: state.points,
+      point: state.point,
+      gradient: model.gradient,
+      hessian: model.hessian,
+      implicit_hessian: model.implicit_hessian,
+      lower: sl,
+      upper: su,
+      radius,
+    },
+    state.point,
+  )
+  let gradient = model.gradient.copy()
+  for i in 0..<gradient.length() {
+    gradient[i] += product[i]
+  }
+  check_lagrange_values(gradient)
+  { ..model, gradient, }
 }
 
 ///|
@@ -96,8 +126,7 @@ fn bobyqa_function_stopped(
 }
 
 ///|
-/// Run the scaled BOBYQA iteration. Model rescue is not yet implemented;
-/// a damaged interpolation denominator terminates with `Roundoff`.
+/// Run the scaled BOBYQA iteration, including interpolation-model rescue.
 pub fn solve(
   scaled : ScaledProblem,
   interpolation_points : Int32,
@@ -192,30 +221,13 @@ pub fn solve(
     Initialized => ()
   }
   if preliminary.best != 0 {
-    let hessian_product = model_product(
-      {
-        points: model.interpolation.points,
-        point: model.interpolation.point,
-        gradient: model.gradient,
-        hessian: model.hessian,
-        implicit_hessian: model.implicit_hessian,
-        lower: sl,
-        upper: su,
-        radius: scaled.initial_radius,
-      },
-      model.interpolation.point,
-    )
-    let gradient = model.gradient.copy()
-    for i in 0..<n {
-      gradient[i] += hessian_product[i]
-    }
-    check_lagrange_values(gradient)
-    model = { ..model, gradient, }
+    model = recenter_model_gradient(model, sl, su, scaled.initial_radius)
   }
   let mut rho = scaled.initial_radius
   let mut delta = rho
   let mut ntrits = 0
   let mut nfsav = evaluations
+  let mut nresc = evaluations
   let mut diffa = 0.0
   let mut diffb = 0.0
   let mut diffc = 0.0
@@ -391,6 +403,10 @@ pub fn solve(
             check_lagrange_values([denominator])
           }
           if denominator <= 0.5 * terms.weights[knew] * terms.weights[knew] {
+            if evaluations > nresc {
+              phase = RescueModel
+              continue
+            }
             return bobyqa_pole_result(
               model,
               base,
@@ -414,6 +430,10 @@ pub fn solve(
             exclude_best=true,
           )
           if choice.unstable {
+            if evaluations > nresc {
+              phase = RescueModel
+              continue
+            }
             return bobyqa_pole_result(
               model,
               base,
@@ -436,6 +456,68 @@ pub fn solve(
           lagrange = Some(terms)
         }
         phase = EvaluateStep
+      }
+      RescueModel => {
+        let previous_count = evaluations
+        let previous_best = model.interpolation.best
+        let rescued = rescue_model(
+          model,
+          base,
+          scaled.lower,
+          scaled.upper,
+          sl,
+          su,
+          delta,
+          evaluate,
+          evaluations,
+          max_evaluations,
+          target,
+        )
+        model = rescued.model
+        base = rescued.base
+        sl = rescued.lower
+        su = rescued.upper
+        evaluations = rescued.evaluations
+        match rescued.stop {
+          Some(StopValue) =>
+            return bobyqa_pole_result(
+              model,
+              base,
+              scaled.lower,
+              scaled.upper,
+              sl,
+              su,
+              evaluations,
+              iterations,
+              StopValue,
+            )
+          Some(EvaluationLimit) =>
+            return bobyqa_pole_result(
+              model,
+              base,
+              scaled.lower,
+              scaled.upper,
+              sl,
+              su,
+              evaluations,
+              iterations,
+              EvaluationLimit,
+            )
+          None => ()
+        }
+        nresc = evaluations
+        nfsav = previous_count
+        if evaluations > previous_count {
+          nfsav = evaluations
+          if model.interpolation.best != previous_best {
+            model = recenter_model_gradient(model, sl, su, delta)
+          }
+          phase = TrustStep
+        } else if ntrits > 0 {
+          phase = TrustStep
+        } else {
+          phase = PrepareStep
+        }
       }
       EvaluateStep => {
         if evaluations >= max_evaluations {

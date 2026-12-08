@@ -80,6 +80,8 @@ pub fn nlopt_gn_mlsl((ArrayView[Double]) -> Double raise, ArrayView[Double], Arr
 #alias(nlopt_gd_mlsl_lds)
 pub fn nlopt_gn_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, local_solver? : NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> NloptMlslSolution raise
 
+pub fn nlopt_ln_bobyqa((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> NloptBobyqaSolution raise
+
 pub fn nlopt_ln_cobyla((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, equality_tolerances? : Array[Double], inequality_tolerances? : Array[Double], step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> NloptCobylaSolution raise
 
 pub fn nlopt_ln_praxis((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step~ : Double, seed~ : UInt64, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> NloptPraxisSolution raise
@@ -247,6 +249,26 @@ pub(all) enum NloptAuglagTermination {
   ParameterTolerance
   IterationLimit
   EvaluationLimit
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptBobyqaSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptBobyqaTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptBobyqaTermination {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
+  Roundoff
 }
 
 #derive(@debug.Debug)

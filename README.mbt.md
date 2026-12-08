@@ -63,9 +63,9 @@ Matching method names do not guarantee identical iterations or results.
   record are not included; the standalone comparison prototype is described
   below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
-  complete algorithm catalog. For example, BOBYQA and MMA
-  are not reproduced; related independent variants
-  are available. Independent DIRECT-style searches are not yet
+  complete algorithm catalog. Separate NLopt-derived BOBYQA and MMA solvers
+  cover selected configurations; their reference tests do not establish full
+  equivalence. Independent DIRECT-style searches are not yet
   validated for NLopt equivalence. The original SQP and augmented-Lagrangian
   solvers should not be assumed to reproduce NLopt's corresponding implementations.
   A separate, restricted NLopt-derived AUGLAG implementation is available.
@@ -113,6 +113,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | The Netlib README identifies Subplex as subspace-searching simplex optimization; nlopt4m uses bounded Nelder-Mead and adaptively grouped subspaces, but changes the partition, step update and stopping. Rowan's full thesis was not accessible for a formula-by-formula comparison. |
 | `nlopt_subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | Adapted from NLopt's implementation, with progress-based subspaces, simplex-diameter reduction, and function and weighted coordinate tolerances. Rowan's thesis is not available for a direct full-text comparison. Time limits are unsupported. |
 | `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
+| `nlopt_ln_bobyqa` | [Powell's BOBYQA report](#ref-bobyqa), [NLopt BOBYQA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/bobyqa/bobyqa.c) | Separate NLopt-derived interpolation, box trust-region, geometry and model-rescue implementation. Selected trajectories and stopping cases match pinned C; forced degenerate-model rescue cases were checked independently. The report describes these mechanisms, but a full formula-by-formula literature comparison and comprehensive equivalence testing remain outstanding. |
 | `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
 | `nlopt_ln_praxis` | [Brent](#ref-brent), [NLopt PRAXIS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/praxis/praxis.c) | Separate NLopt-derived principal-axis search with the default axis scaling and bound transforms. Selected bounded, partially fixed, unbounded and three-dimensional trajectories and stopping cases match the pinned C reference; these do not establish full equivalence or a full chapter-by-chapter comparison. Per-coordinate tolerances and weights, time limits and cancellation are not supported. |
 | `cobyla` | [Powell 1994](#ref-cobyla) | Linear interpolation is related to COBYLA, but nlopt4m rebuilds its simplex and solves a regularized elastic quadratic subproblem instead. |
@@ -172,6 +173,7 @@ full chapter comparison against this independent method remains outstanding.
 - <a id="ref-complex"></a>J. A. Richardson and J. L. Kuester, “Algorithm 454: the complex method for constrained optimization,” 1973. [DOI](https://doi.org/10.1145/355609.362324).
 - <a id="ref-subplex"></a>T. H. Rowan, *Functional Stability Analysis of Numerical Algorithms*, Ph.D. thesis, University of Texas at Austin, 1990. [OpenAlex bibliographic record](https://openalex.org/W56921542); [Netlib Subplex README](https://netlib.org/opt/subplex.tgz) identifies it as the Subplex reference.
 - <a id="ref-newuoa"></a>M. J. D. Powell, “The NEWUOA software for unconstrained optimization without derivatives,” 2006. [DOI](https://doi.org/10.1007/0-387-30065-1_16).
+- <a id="ref-bobyqa"></a>M. J. D. Powell, “The BOBYQA algorithm for bound constrained optimization without derivatives,” Report DAMTP 2009/NA06, University of Cambridge, 2009. [Report and bibliographic record](https://optimization-online.org/2010/05/2616/).
 - <a id="ref-cobyla"></a>M. J. D. Powell, “A Direct Search Optimization Method That Models the Objective and Constraint Functions by Linear Interpolation,” 1994. [DOI](https://doi.org/10.1007/978-94-015-8330-5_4).
 - <a id="ref-de"></a>R. Storn and K. Price, “Differential Evolution – A Simple and Efficient Heuristic for global Optimization over Continuous Spaces,” 1997. [DOI](https://doi.org/10.1023/A:1008202821328).
 - <a id="ref-pso"></a>J. Kennedy and R. Eberhart, “Particle swarm optimization,” 1995. [DOI](https://doi.org/10.1109/ICNN.1995.488968).
@@ -235,7 +237,8 @@ absolute tolerance.
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
-| `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | An internal BOBYQA iteration combines the rescaling, initialization, interpolation and trust-region components and matches selected pinned-C trajectories and stops. It returns roundoff instead of attempting model rescue; rescue and the public solver remain missing. The existing independent method requires a finite box. NEWUOA_BOUND also remains missing. |
+| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND; the NLopt implementation remains missing. |
+| `LN_BOBYQA` | Related: `search.nlopt_ln_bobyqa` | Separate NLopt-derived solver with model rescue, tested against selected C traces, stops, fixed dimensions, bounds and scaling. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. The original `search.quadratic_search` remains unchanged. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
@@ -439,11 +442,19 @@ with the same command after replacing the MMA include path with
 BOBYQA radius calculation with reversed and unequal coordinate steps.
 The internal iteration is checked by `bobyqa_solver_trace.c`, using the same
 compile command, and MoonBit tests for selected quadratic and nonquadratic
-trajectories, stopping conditions, and a box-boundary optimum. This is not a
-complete public BOBYQA solver: the model rescue branch is still missing.
-The first rescue phase (origin shift and provisional interpolation geometry)
-is tested separately, including nonzero implicit curvature and an active bound.
-To reproduce its C comparisons, generate a different instrumented copy and
+trajectories, stopping conditions, and a box-boundary optimum.
+`bobyqa_public_test.c` uses the ordinary public-API probe compile command and
+checks the public solver's selected stops, fixed and unbounded coordinates,
+three-dimensional case, rescaling and tolerances. Near an exact minimum,
+floating-point differences can alter the evaluation at which a strict
+improvement triggers a function-tolerance stop.
+The rescue setup (origin shift and provisional interpolation geometry) and
+original-point reinstatement are tested separately, including nonzero
+implicit curvature, an active bound, and duplicate interpolation points.
+`bobyqa_rescue_selection_test.c` and `bobyqa_rescue_complete_test.c` use the
+ordinary BOBYQA fixture compile command. The latter forces degenerate inputs
+directly into rescue, not a naturally occurring solver rescue event.
+To reproduce the setup comparisons, generate a different instrumented copy and
 compile the fixture with optimization disabled (the injected early return can
 otherwise provoke upstream uninitialized-variable warnings):
 
@@ -519,9 +530,9 @@ from axial and mixed-coordinate evaluations and uses a dense spherical
 trust-region solve followed by box clipping. Unlike BOBYQA and NEWUOA, it
 rebuilds the model rather than updating a smaller interpolation set, and
 does not solve the box-constrained subproblem directly. It can require many
-more evaluations and is not verified equivalent. The pinned probes check the
-initial point and a one-evaluation limit for `LN_BOBYQA` and
-`LN_NEWUOA_BOUND` only. `search.unbounded_quadratic_search` uses the same
+more evaluations and is not verified equivalent. The pinned probe checks the
+initial point and a one-evaluation limit for `LN_NEWUOA_BOUND` only.
+`search.unbounded_quadratic_search` uses the same
 full-model strategy without bounds and measures its step sizes in absolute
 units. A separate pinned `LN_NEWUOA` probe checks only the initial point and
 one-evaluation limit in the absence of bounds.
