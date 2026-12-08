@@ -23,6 +23,8 @@ pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation rai
 
 pub fn replace_model_point(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, ArrayView[Double], Double, Double) -> ModelUpdate raise @common.OptimizeError
 
+pub fn shift_base(QuadraticModel, ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32) -> BaseShift raise @common.OptimizeError
+
 pub fn sphere_constraint(ArrayView[Double], Double) -> ModelEvaluation raise @common.OptimizeError
 
 pub fn unbounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Double) -> GeometryStep raise @common.OptimizeError
@@ -32,6 +34,14 @@ pub fn unbounded_trust_region(QuadraticModel, Double) -> TrustRegionStep raise @
 // Errors
 
 // Types and methods
+pub(all) struct BaseShift {
+  base : Array[Double]
+  points : Array[Array[Double]]
+  gradient : Array[Double]
+  hessian : Array[Double]
+  bmat : Array[Array[Double]]
+}
+
 pub(all) struct BoundedGeometryStep {
   step : Array[Double]
   alpha : Double

@@ -530,6 +530,9 @@ The similarly instrumented `newuoa_model_update_test.c` uses
 `instrument_newuoa_model_update.mbtx` and output name
 `newuoa-model-update-instrumented.c` to check model replacement in one natural
 state and one artificial state with a nonzero implicit Hessian coefficient.
+`newuoa_shift_test.c` uses `instrument_newuoa_shift.mbtx` and output name
+`newuoa-shift-instrumented.c` to compare artificial base-shift states with
+two sign partitions; the MoonBit test also checks quadratic-model invariance.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

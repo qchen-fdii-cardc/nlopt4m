@@ -1,0 +1,48 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_newuoa_shift INPUT_newuoa.c OUTPUT_newuoa-instrumented.c")
+  }
+  let source = @fs.read_text(args[1])
+  let before =
+    #|L120:
+    #|    if (dsq <= xoptsq * .001) {
+  let after =
+    #|/* Pick the model step if KNEW is positive. A different choice of D */
+  guard source.find(before) is Some(before_pos) &&
+    source[before_pos + before.length():].to_owned().find(before) is None &&
+    source.find(after) is Some(after_pos) &&
+    source[after_pos + after.length():].to_owned().find(after) is None else {
+    fail("expected unique NEWUOA shift instrumentation points")
+  }
+  let before_hook =
+    #|L120:
+    #|    idz = newuoa_probe_mode;
+    #|    xopt[1] = 0.3; xopt[2] = -0.2; xoptsq = 0.13; dsq = 0.0;
+    #|    pq[1] = 0.2; pq[3] = -0.3;
+    #|    newuoa_probe_shift_before(*n, *npt, *ndim, idz, &xbase[1], &xopt[1],
+    #|                               &xpt[xpt_offset], &gq[1], &hq[1], &pq[1],
+    #|                               &bmat[bmat_offset], &zmat[zmat_offset]);
+    #|    if (dsq <= xoptsq * .001) {
+  let after_hook =
+    #|    newuoa_probe_shift_after(*n, *npt, *ndim, &xbase[1], &xopt[1],
+    #|                              &xpt[xpt_offset], &gq[1], &hq[1],
+    #|                              &bmat[bmat_offset]);
+    #|    return NLOPT_SUCCESS;
+    #|/* Pick the model step if KNEW is positive. A different choice of D */
+  @fs.write_text(
+    args[2],
+    source.replace(old=before, new=before_hook).replace(
+      old=after, new=after_hook,
+    ),
+    create_mode=CreateNew,
+  )
+}
