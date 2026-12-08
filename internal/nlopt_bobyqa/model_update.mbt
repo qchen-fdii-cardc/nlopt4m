@@ -60,23 +60,7 @@ pub fn update_quadratic_model(
       )
     }
   }
-  let mut prediction = 0.0
-  let mut ih = 0
-  for j in 0..<n {
-    prediction += step[j] * model.gradient[j]
-    for i in 0..<=j {
-      let mut product = step[i] * step[j]
-      if i == j {
-        product *= 0.5
-      }
-      prediction += model.hessian[ih] * product
-      ih += 1
-    }
-  }
-  for k in 0..<npt {
-    let product = lagrange.point_products[k]
-    prediction += 0.5 * model.implicit_hessian[k] * (product * product)
-  }
+  let prediction = model_prediction(model, lagrange, step)
   let difference = value - model.values[state.best] - prediction
   check_lagrange_values([prediction, difference])
   let matrices = interpolation_update(
@@ -94,7 +78,7 @@ pub fn update_quadratic_model(
   let gradient = model.gradient.copy()
   let previous_coefficient = implicit[replacement]
   implicit[replacement] = 0.0
-  ih = 0
+  let mut ih = 0
   for i in 0..<n {
     let factor = previous_coefficient * points[i][replacement]
     for j in 0..<=i {
