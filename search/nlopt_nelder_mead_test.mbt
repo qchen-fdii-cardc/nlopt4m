@@ -316,7 +316,7 @@ test "NLopt simplex relative function tolerance stops on an equal zero plateau" 
 }
 
 ///|
-test "NLopt simplex weights retain original coordinate indices" {
+test "NLopt simplex matches pinned weights with fixed coordinates" {
   let result = @nlopt4m.nlopt_nelder_mead(
     x => {
       assert_eq(x[0], 3.0)
@@ -332,5 +332,5 @@ test "NLopt simplex weights retain original coordinate indices" {
     step_weights=[0.0, 1.0, 1.0],
   )
   assert_true(result.termination is ParameterTolerance)
-  assert_eq(result.evaluations, 9)
+  assert_eq(result.evaluations, 7)
 }

@@ -232,3 +232,26 @@ test "NLopt Subplex validates coordinate tolerance settings" {
     _ => fail("expected conflicting coordinate tolerances")
   }
 }
+
+///|
+test "NLopt Subplex matches pinned weights with fixed coordinates" {
+  let result = @nlopt4m.nlopt_ln_sbplx(
+    x => {
+      assert_eq(x[0], 3.0)
+      let a = 1.0 - x[1]
+      let b = x[2] - x[1] * x[1]
+      a * a + 100.0 * b * b
+    },
+    [3.0, -1.2, 1.0],
+    [3.0, @double.neg_infinity, @double.neg_infinity],
+    [3.0, @double.infinity, @double.infinity],
+    [1.0, 0.5, 0.25],
+    step_tolerance={ absolute: 0.0, relative: 0.15, },
+    step_weights=[0.0, 1.0, 1.0],
+  )
+  assert_true(result.termination is ParameterTolerance)
+  assert_eq(result.evaluations, 156)
+  assert_true((result.x[1] - 0.9513684784471359).abs() < 1.0e-12)
+  assert_true((result.x[2] - 0.90469782161071155).abs() < 1.0e-12)
+  assert_true((result.value - 0.0023813594330184397).abs() < 1.0e-12)
+}

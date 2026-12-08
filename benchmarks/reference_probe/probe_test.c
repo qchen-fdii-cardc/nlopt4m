@@ -452,7 +452,7 @@ static double simplex_fixed_weight_objective(unsigned n, const double *x,
     return a * a + 100.0 * b * b;
 }
 
-static void check_nlopt_simplex_fixed_weights(void)
+static void check_nlopt_simplex_fixed_weights(nlopt_algorithm algorithm)
 {
     const double lower[] = { 3.0, -HUGE_VAL, -HUGE_VAL };
     const double upper[] = { 3.0, HUGE_VAL, HUGE_VAL };
@@ -460,17 +460,24 @@ static void check_nlopt_simplex_fixed_weights(void)
     const double step[] = { 1.0, 0.5, 0.25 };
     double x[] = { 3.0, -1.2, 1.0 }, value;
     int calls = 0;
-    nlopt_opt opt = nlopt_create(NLOPT_LN_NELDERMEAD, 3);
+    nlopt_opt opt = nlopt_create(algorithm, 3);
     assert(opt != NULL);
     assert(nlopt_set_lower_bounds(opt, lower) > 0);
     assert(nlopt_set_upper_bounds(opt, upper) > 0);
     assert(nlopt_set_min_objective(opt, simplex_fixed_weight_objective, &calls) > 0);
     assert(nlopt_set_initial_step(opt, step) > 0);
     assert(nlopt_set_x_weights(opt, weights) > 0);
-    assert(nlopt_set_xtol_rel(opt, 0.1) > 0);
+    assert(nlopt_set_xtol_rel(opt, algorithm == NLOPT_LN_SBPLX ? 0.15 : 0.1) > 0);
     assert(nlopt_set_maxeval(opt, 2000) > 0);
     assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
-    assert(calls == 7);
+    if (algorithm == NLOPT_LN_SBPLX) {
+        assert(calls == 156);
+        assert(fabs(x[1] - 0.9513684784471359) < 1e-12);
+        assert(fabs(x[2] - 0.90469782161071155) < 1e-12);
+        assert(fabs(value - 0.0023813594330184397) < 1e-12);
+    } else {
+        assert(calls == 7);
+    }
     nlopt_destroy(opt);
 }
 
@@ -831,7 +838,8 @@ int main(void)
         check_nlopt_simplex_tolerance(NLOPT_LN_NELDERMEAD, scenario);
         check_nlopt_simplex_tolerance(NLOPT_LN_SBPLX, scenario);
     }
-    check_nlopt_simplex_fixed_weights();
+    check_nlopt_simplex_fixed_weights(NLOPT_LN_NELDERMEAD);
+    check_nlopt_simplex_fixed_weights(NLOPT_LN_SBPLX);
     check_nlopt_subplex_trace(0);
     check_nlopt_subplex_trace(1);
     check_ags_indexed_constraints();

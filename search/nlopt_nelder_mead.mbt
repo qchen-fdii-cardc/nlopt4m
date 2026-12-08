@@ -410,6 +410,21 @@ fn nlopt_simplex_validate_tolerances(
 }
 
 ///|
+fn nlopt_simplex_weights(
+  weights : Array[Double]?,
+  axes : ArrayView[Int32],
+) -> Array[Double]? {
+  weights.map(values => {
+    let result = values.copy()
+    // NLopt 2.11.0 removes fixed axes without shrinking its weight array.
+    for i, axis in axes {
+      result[axis] = values[i]
+    }
+    result
+  })
+}
+
+///|
 /// NLopt-derived bounded Nelder-Mead simplex search with per-coordinate steps.
 /// Infinite bounds and fixed coordinates are allowed. The target is reached
 /// only for a value strictly less than `target_value`, as in NLopt's simplex.
@@ -418,7 +433,9 @@ fn nlopt_simplex_validate_tolerances(
 /// `step_tolerance` uses NLopt's weighted L1 relative test and a common
 /// absolute tolerance for each free coordinate. Alternatively,
 /// `absolute_step_tolerances` supplies a tolerance per coordinate and requires
-/// the common absolute tolerance to be zero. `step_weights` defaults to one.
+/// the common absolute tolerance to be zero. `step_weights` defaults to one;
+/// with fixed coordinates it follows NLopt 2.11.0's dimension elimination,
+/// which uses the first weights rather than removing those for fixed axes.
 /// `value_tolerance` uses NLopt's relative and absolute function tests.
 /// Time limits are not supported and `max_iterations` is specific to nlopt4m.
 /// Tolerance stops do not certify optimality.
@@ -472,7 +489,7 @@ pub fn nlopt_nelder_mead(
     absolute_step_tolerances: absolute_step_tolerances.map(values => {
       values.copy()
     }),
-    step_weights: step_weights.map(values => values.copy()),
+    step_weights: nlopt_simplex_weights(step_weights, axes[:]),
     best: initial.to_owned(),
     best_value: 0.0,
     evaluations: 0,

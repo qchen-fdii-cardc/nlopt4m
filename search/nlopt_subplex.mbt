@@ -38,8 +38,8 @@ fn nlopt_subplex_group_size(
 /// shared budget. Infinite bounds and fixed coordinates are allowed.
 ///
 /// Function and weighted coordinate tolerance controls follow NLopt's outer
-/// sweep tests. Coordinate weights use original indices even for fixed axes.
-/// Time limits are not supported.
+/// sweep tests. With fixed coordinates, weights follow NLopt 2.11.0's
+/// dimension-elimination behavior. Time limits are not supported.
 /// Equal-progress ties use coordinate order; NLopt's sort can resolve them
 /// differently. `max_iterations` counts completed subspace sweeps.
 ///
@@ -92,7 +92,7 @@ pub fn nlopt_subplex(
     step_tolerance: None,
     value_tolerance: None,
     absolute_step_tolerances: None,
-    step_weights: None,
+    step_weights: nlopt_simplex_weights(step_weights, order[:]),
     best: initial.to_owned(),
     best_value: 0.0,
     evaluations: 0,
@@ -208,7 +208,7 @@ pub fn nlopt_subplex(
             absolute_step_tolerances is Some(_)
           let mut steps_small = true
           for axis in order {
-            let weight = match step_weights {
+            let weight = match run.step_weights {
               Some(weights) => weights[axis]
               None => 1.0
             }
