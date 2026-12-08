@@ -35,6 +35,21 @@ pub(all) struct LinearModel {
   objective_direction : Array[Double]
 }
 
+pub struct Simplex {
+  point : Array[Double]
+  pole : Array[Double]
+  edges : Array[Array[Double]]
+  inverse : Array[Array[Double]]
+  samples : Array[Array[Double]]
+  mut evaluations : Int32
+  mut next_vertex : Int32
+}
+pub fn Simplex::Simplex(InitialSimplex) -> Self raise @common.OptimizeError
+pub fn Simplex::record_initial_sample(Self, ArrayView[Double]) -> Array[Double]? raise @common.OptimizeError
+pub fn Simplex::replace_vertex(Self, Int32, ArrayView[Double], ArrayView[Double]) -> Unit raise @common.OptimizeError
+pub fn Simplex::select_best(Self, Double) -> Bool raise @common.OptimizeError
+pub fn Simplex::state(Self) -> (Array[Double], Array[Array[Double]], Array[Array[Double]], Array[Array[Double]]) raise @common.OptimizeError
+
 pub(all) struct TrustRegionStep {
   step : Array[Double]
   full : Bool

@@ -60,6 +60,30 @@ static void check(int constrained, const double expected[15][2],
     nlopt_destroy(opt);
 }
 
+static void check_initial_swaps(void)
+{
+    struct trace trace = {0};
+    nlopt_opt opt = nlopt_create(NLOPT_LN_COBYLA, 2);
+    assert(opt);
+    double lower[] = {-1.0, -2.0}, upper[] = {2.0, 1.0};
+    double steps[] = {0.5, 0.25};
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_initial_step(opt, steps) > 0);
+    assert(nlopt_set_min_objective(opt, objective, &trace) > 0);
+    assert(nlopt_set_maxeval(opt, 3) > 0);
+    double x[] = {-1.0, -0.75}, value = 0;
+    nlopt_result result = nlopt_optimize(opt, x, &value);
+    const double expected[][2] = {{-1.0, -0.75}, {-0.5, -0.75}, {-0.5, -0.5}};
+    assert(result == NLOPT_MAXEVAL_REACHED && trace.calls == 3);
+    assert(fabs(value - 0.5625) < 1e-12);
+    assert(fabs(x[0] + 0.5) < 1e-12 && fabs(x[1] + 0.5) < 1e-12);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(trace.points[i][j] - expected[i][j]) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 int main(void)
 {
     const double unconstrained[15][2] = {
@@ -96,5 +120,6 @@ int main(void)
     const double x1[] = {0.35000000000000003, -0.15000000000000002};
     check(0, unconstrained, x0, 0.0029972475794587832);
     check(1, constrained, x1, 0.37749999999999995);
+    check_initial_swaps();
     return 0;
 }
