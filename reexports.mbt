@@ -53,6 +53,8 @@ pub using @search {
   pattern_search,
   nelder_mead,
   nlopt_nelder_mead,
+  type NloptSimplexSolution,
+  type NloptSimplexTermination,
   differential_evolution,
   particle_swarm,
   directional_difference,

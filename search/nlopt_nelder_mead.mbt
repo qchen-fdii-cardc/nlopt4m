@@ -20,6 +20,29 @@
 // THE SOFTWARE.
 
 ///|
+/// Why an NLopt-derived simplex search stopped.
+#derive(Debug, Eq)
+pub(all) enum NloptSimplexTermination {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
+}
+
+///|
+/// Best point evaluated by an NLopt-derived simplex search.
+#derive(Debug)
+pub(all) struct NloptSimplexSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptSimplexTermination
+}
+
+///|
 priv suberror NloptSimplexStop {
   NloptSimplexStop
 }
@@ -32,11 +55,15 @@ priv struct NloptSimplexRun {
   axes : Array[Int32]
   max_evaluations : Int32
   target_value : Double?
+  step_tolerance : @common.Tolerance?
+  value_tolerance : @common.Tolerance?
+  absolute_step_tolerances : Array[Double]?
+  step_weights : Array[Double]?
   mut best : Array[Double]
   mut best_value : Double
   mut evaluations : Int32
   mut iterations : Int32
-  mut termination : SearchTermination
+  mut termination : NloptSimplexTermination
 }
 
 ///|
@@ -51,11 +78,11 @@ fn NloptSimplexRun::evaluate(
   }
   self.evaluations += 1
   if self.target_value is Some(target) && value < target {
-    self.termination = TargetReached
+    self.termination = StopValue
     raise NloptSimplexStop
   }
   if self.evaluations >= self.max_evaluations {
-    self.termination = MaxEvaluations
+    self.termination = EvaluationLimit
     raise NloptSimplexStop
   }
   value
@@ -103,14 +130,16 @@ fn NloptSimplexRun::run(
   max_iterations : Int32,
 ) -> Unit raise {
   let start = self.best.copy()
-  let first = self.evaluate(start)
-  let vertices : Array[SimplexVertex] = [{ x: start, value: first, }]
   if self.axes.is_empty() {
-    self.termination = Stagnated
+    self.best_value = value_only(self.objective, start[:])
+    self.evaluations = 1
+    self.termination = FixedDomain
     return
   }
+  let first = self.evaluate(start)
+  let vertices : Array[SimplexVertex] = [{ x: start, value: first, }]
   if max_iterations == 0 {
-    self.termination = MaxIterations
+    self.termination = IterationLimit
     return
   }
   for axis in self.axes {
@@ -154,7 +183,7 @@ fn NloptSimplexRun::run(
   let n = self.axes.length()
   for ;; {
     if self.iterations >= max_iterations {
-      self.termination = MaxIterations
+      self.termination = IterationLimit
       return
     }
     let order = [ for i in 0..<=n => i ]
@@ -169,6 +198,21 @@ fn NloptSimplexRun::run(
     let best = vertices[order[0]]
     let high_index = order[n]
     let worst = vertices[high_index]
+    if self.value_tolerance is Some(tolerance) {
+      let difference = (worst.value - best.value).abs()
+      if !difference.is_finite() {
+        raise OptimizeError::NumericalFailure(
+          "simplex value tolerance overflow",
+        )
+      }
+      if difference < tolerance.absolute ||
+        difference <
+        tolerance.relative * (best.value.abs() * 0.5 + worst.value.abs() * 0.5) ||
+        (tolerance.relative > 0.0 && best.value == worst.value) {
+        self.termination = FunctionTolerance
+        return
+      }
+    }
     let center = start.copy()
     for axis in self.axes {
       let mut sum = 0.0
@@ -182,14 +226,57 @@ fn NloptSimplexRun::run(
         raise OptimizeError::NumericalFailure("simplex centroid overflow")
       }
     }
+    if self.step_tolerance is Some(_) ||
+      self.absolute_step_tolerances is Some(_) {
+      let relative = match self.step_tolerance {
+        Some(tolerance) => tolerance.relative
+        None => 0.0
+      }
+      let common_absolute = match self.step_tolerance {
+        Some(tolerance) => tolerance.absolute
+        None => 0.0
+      }
+      let mut norm = 0.0
+      let mut radius = 0.0
+      let mut absolute_reached = common_absolute > 0.0 ||
+        self.absolute_step_tolerances is Some(_)
+      for axis in self.axes {
+        let mut extent = 0.0
+        for vertex in vertices {
+          extent = extent.max((vertex.x[axis] - center[axis]).abs())
+        }
+        let trial = center[axis] + extent
+        let delta = (center[axis] - trial).abs()
+        let weight = match self.step_weights {
+          Some(weights) => weights[axis]
+          None => 1.0
+        }
+        let absolute = match self.absolute_step_tolerances {
+          Some(tolerances) => tolerances[axis]
+          None => common_absolute
+        }
+        norm += weight * center[axis].abs()
+        radius += weight * delta
+        if delta >= absolute {
+          absolute_reached = false
+        }
+      }
+      if !norm.is_finite() || !radius.is_finite() {
+        raise OptimizeError::NumericalFailure("simplex step tolerance overflow")
+      }
+      if radius < relative * norm || absolute_reached {
+        self.termination = ParameterTolerance
+        return
+      }
+    }
     guard self.reflect(center[:], worst.x[:], 1.0) is Some(reflected) else {
-      self.termination = Stagnated
+      self.termination = ParameterTolerance
       return
     }
     let reflected_value = self.evaluate(reflected)
     if reflected_value < best.value {
       guard self.reflect(center[:], worst.x[:], 2.0) is Some(expanded) else {
-        self.termination = Stagnated
+        self.termination = ParameterTolerance
         return
       }
       let expanded_value = self.evaluate(expanded)
@@ -203,7 +290,7 @@ fn NloptSimplexRun::run(
     } else {
       let scale = if worst.value <= reflected_value { -0.5 } else { 0.5 }
       guard self.reflect(center[:], worst.x[:], scale) is Some(contracted) else {
-        self.termination = Stagnated
+        self.termination = ParameterTolerance
         return
       }
       let contracted_value = self.evaluate(contracted)
@@ -213,7 +300,7 @@ fn NloptSimplexRun::run(
         for i in 0..<=n {
           if i != order[0] {
             guard self.reflect(best.x[:], vertices[i].x[:], -0.5) is Some(point) else {
-              self.termination = Stagnated
+              self.termination = ParameterTolerance
               return
             }
             let value = self.evaluate(point)
@@ -232,9 +319,13 @@ fn NloptSimplexRun::run(
 /// only for a value strictly less than `target_value`, as in NLopt's simplex.
 /// Objective values must be finite and callback errors propagate.
 ///
-/// This implements NLopt's simplex operations, but not its time, function or
-/// coordinate tolerance controls; `max_iterations` is specific to nlopt4m.
-/// `Stagnated` reports coincident trial points, not a convergence certificate.
+/// `step_tolerance` uses NLopt's weighted L1 relative test and a common
+/// absolute tolerance for each free coordinate. Alternatively,
+/// `absolute_step_tolerances` supplies a tolerance per coordinate and requires
+/// the common absolute tolerance to be zero. `step_weights` defaults to one.
+/// `value_tolerance` uses NLopt's relative and absolute function tests.
+/// Time limits are not supported and `max_iterations` is specific to nlopt4m.
+/// Tolerance stops do not certify optimality.
 ///
 /// ```mbt check
 /// test {
@@ -246,7 +337,7 @@ fn NloptSimplexRun::run(
 ///     [0.1],
 ///     target_value=1.0e-8,
 ///   )
-///   assert_true(result.termination is TargetReached)
+///   assert_true(result.termination is StopValue)
 /// }
 /// ```
 pub fn nlopt_nelder_mead(
@@ -258,14 +349,35 @@ pub fn nlopt_nelder_mead(
   max_iterations~ : Int32 = 2000,
   max_evaluations~ : Int32 = 10000,
   target_value? : Double,
-) -> SearchSolution raise {
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  absolute_step_tolerances? : Array[Double],
+  step_weights? : Array[Double],
+) -> NloptSimplexSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
+  @support.validate_tolerance(step_tolerance)
+  @support.validate_tolerance(value_tolerance)
   let n = initial.length()
   if n == 0 ||
     lower.length() != n ||
     upper.length() != n ||
     initial_step.length() != n {
     raise OptimizeError::InvalidInput("simplex dimensions must match")
+  }
+  if absolute_step_tolerances is Some(tolerances) &&
+    (
+      tolerances.length() != n ||
+      tolerances.any(value => !value.is_finite() || value < 0.0) ||
+      (step_tolerance is Some(tolerance) && tolerance.absolute > 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid simplex coordinate tolerances")
+  }
+  if step_weights is Some(weights) &&
+    (
+      weights.length() != n ||
+      weights.any(value => !value.is_finite() || value < 0.0)
+    ) {
+    raise OptimizeError::InvalidInput("invalid simplex coordinate weights")
   }
   let axes = []
   for i in 0..<n {
@@ -291,11 +403,17 @@ pub fn nlopt_nelder_mead(
     axes,
     max_evaluations,
     target_value,
+    step_tolerance,
+    value_tolerance,
+    absolute_step_tolerances: absolute_step_tolerances.map(values => {
+      values.copy()
+    }),
+    step_weights: step_weights.map(values => values.copy()),
     best: initial.to_owned(),
     best_value: 0.0,
     evaluations: 0,
     iterations: 0,
-    termination: Stagnated,
+    termination: FixedDomain,
   }
   let step = initial_step.to_owned()
   run.run(step[:], max_iterations) catch {

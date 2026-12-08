@@ -372,6 +372,92 @@ static void check_nlopt_simplex_trace(int scenario)
     nlopt_destroy(opt);
 }
 
+static double simplex_tolerance_objective(unsigned n, const double *x,
+                                          double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    const double a = 1.0 - x[0], b = x[1] - x[0] * x[0];
+    return a * a + 100.0 * b * b;
+}
+
+static void check_nlopt_simplex_tolerance(int scenario)
+{
+    static const int expected_calls[] = { 46, 13, 13, 9, 54, 7 };
+    static const double expected_x[][2] = {
+        { -0.42791290283203121, 0.20305442810058594 },
+        { -1.028125, 1.02734375 }, { -1.028125, 1.02734375 },
+        { -1.090625, 1.19921875 },
+        { -0.30008049011230464, 0.065962314605712891 },
+        { -0.95, 1.0625 }
+    };
+    static const double expected_value[] = {
+        2.0787154636034644, 4.2014837741851805,
+        4.2014837741851805, 4.380230569839478,
+        1.7482227526424186, 6.362500000000001
+    };
+    double x[] = { -1.2, 1.0 }, step[] = { 0.5, 0.25 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_min_objective(opt, simplex_tolerance_objective, &calls) > 0);
+    assert(nlopt_set_initial_step(opt, step) > 0);
+    assert(nlopt_set_maxeval(opt, 2000) > 0);
+    if (scenario == 0) assert(nlopt_set_ftol_abs(opt, 0.1) > 0);
+    if (scenario == 1) assert(nlopt_set_ftol_rel(opt, 0.1) > 0);
+    if (scenario == 2) assert(nlopt_set_xtol_abs1(opt, 0.1) > 0);
+    if (scenario == 3) assert(nlopt_set_xtol_rel(opt, 0.1) > 0);
+    if (scenario == 4) {
+        const double tolerances[] = { 0.05, 0.1 };
+        assert(nlopt_set_xtol_abs(opt, tolerances) > 0);
+    }
+    if (scenario == 5) {
+        const double weights[] = { 0.0, 1.0 };
+        assert(nlopt_set_x_weights(opt, weights) > 0);
+        assert(nlopt_set_xtol_rel(opt, 0.1) > 0);
+    }
+    assert(nlopt_optimize(opt, x, &value) ==
+           (scenario < 2 ? NLOPT_FTOL_REACHED : NLOPT_XTOL_REACHED));
+    assert(calls == expected_calls[scenario]);
+    assert(fabs(x[0] - expected_x[scenario][0]) < 1e-12);
+    assert(fabs(x[1] - expected_x[scenario][1]) < 1e-12);
+    assert(fabs(value - expected_value[scenario]) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double simplex_fixed_weight_objective(unsigned n, const double *x,
+                                             double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 3 && gradient == NULL && x[0] == 3.0);
+    ++*calls;
+    const double a = 1.0 - x[1], b = x[2] - x[1] * x[1];
+    return a * a + 100.0 * b * b;
+}
+
+static void check_nlopt_simplex_fixed_weights(void)
+{
+    const double lower[] = { 3.0, -HUGE_VAL, -HUGE_VAL };
+    const double upper[] = { 3.0, HUGE_VAL, HUGE_VAL };
+    const double weights[] = { 0.0, 1.0, 1.0 };
+    const double step[] = { 1.0, 0.5, 0.25 };
+    double x[] = { 3.0, -1.2, 1.0 }, value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(NLOPT_LN_NELDERMEAD, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, simplex_fixed_weight_objective, &calls) > 0);
+    assert(nlopt_set_initial_step(opt, step) > 0);
+    assert(nlopt_set_x_weights(opt, weights) > 0);
+    assert(nlopt_set_xtol_rel(opt, 0.1) > 0);
+    assert(nlopt_set_maxeval(opt, 2000) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
+    assert(calls == 7);
+    nlopt_destroy(opt);
+}
+
 struct ags_trace {
     int first;
     int second;
@@ -652,6 +738,13 @@ int main(void)
     check_nlopt_simplex_trace(0);
     check_nlopt_simplex_trace(1);
     check_nlopt_simplex_trace(2);
+    check_nlopt_simplex_tolerance(0);
+    check_nlopt_simplex_tolerance(1);
+    check_nlopt_simplex_tolerance(2);
+    check_nlopt_simplex_tolerance(3);
+    check_nlopt_simplex_tolerance(4);
+    check_nlopt_simplex_tolerance(5);
+    check_nlopt_simplex_fixed_weights();
     check_ags_indexed_constraints();
     check_stogo_rosenbrock(NLOPT_GD_STOGO);
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
