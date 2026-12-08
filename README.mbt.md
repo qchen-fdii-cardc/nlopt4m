@@ -264,10 +264,13 @@ DIRECT-l. Ties use insertion order rather than claiming NLopt's tie behavior.
 The reference probe checks the initial unscaled geometry of
 `GN_DIRECT_L_NOSCAL` and a three-dimensional non-cubic split of `GN_DIRECT_L`;
 selection and convergence remain to be compared more broadly.
-The randomized searches choose one side uniformly among those within 5% of
-the longest side, using a seed local to the call. A reference probe checks
-that scaled `GN_DIRECT_L_RAND` chooses different axes over multiple seeds;
-matching seed values do not imply matching random streams or trajectories.
+The original `search.direct_l_rand` chooses one side uniformly among those
+within 5% of the longest side, using its own per-call random stream. A
+reference probe checks that scaled `GN_DIRECT_L_RAND` chooses different axes
+over multiple seeds; matching seeds do not make the original search's random
+stream or trajectories match NLopt. The separate `search.nlopt_gn_direct_l_rand`
+uses the NLopt MT19937 stream, and two seeded trajectories have been checked
+against the pinned reference.
 On the pinned 2.11.0 build, a near-equal-width box and seed 19 produce the
 same first five evaluations for all three `GN_DIRECT*_NOSCAL` variants.
 This limited observation should not be generalized to all runs; in particular
