@@ -53,6 +53,39 @@ test "constrained DIRECT never counts an infeasible target as success" {
 }
 
 ///|
+test "constrained DIRECT subdivides a largest box before feasibility" {
+  for locally_biased in [false, true] {
+    let points : Array[Array[Double]] = []
+    let objective : (ArrayView[Double]) -> @nlopt4m.ValueConstraints raise = x => {
+      points.push(x.to_owned())
+      { value: 0.0, equalities: [], inequalities: [-1.0], }
+    }
+    let result = if locally_biased {
+      @nlopt4m.direct_l_constrained(
+        objective,
+        [0.0, 0.0],
+        [1.0, 1.0],
+        max_evaluations=7,
+      )
+    } else {
+      @nlopt4m.direct_constrained(
+        objective,
+        [0.0, 0.0],
+        [1.0, 1.0],
+        max_evaluations=7,
+      )
+    }
+    assert_true(result.termination is MaxEvaluations)
+    assert_false(result.feasible)
+    assert_eq(points.length(), 7)
+    assert_true((points[5][0] - 1.0 / 6.0).abs() < 1.0e-12)
+    assert_true((points[5][1] - 1.0 / 6.0).abs() < 1.0e-12)
+    assert_true((points[6][0] - 1.0 / 6.0).abs() < 1.0e-12)
+    assert_true((points[6][1] - 5.0 / 6.0).abs() < 1.0e-12)
+  }
+}
+
+///|
 test "constrained DIRECT honors tolerance and partial evaluation budget" {
   let calls = Ref(0)
   let result = @nlopt4m.direct_constrained(

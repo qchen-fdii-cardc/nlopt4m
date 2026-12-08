@@ -163,6 +163,36 @@ fn constrained_direct_scores(
 }
 
 ///|
+fn constrained_direct_selected(
+  rectangles : ArrayView[ConstrainedDirectRectangle],
+  best_score : Double,
+  epsilon : Double,
+  locally_biased : Bool,
+  has_feasible : Bool,
+) -> Array[Int32] raise OptimizeError {
+  if has_feasible {
+    let raw = rectangles.map(item => item.rectangle)
+    return direct_selected(raw[:], best_score, epsilon, locally_biased)
+  }
+  let selected = []
+  let mut largest = 0.0
+  for i, item in rectangles {
+    let rectangle = item.rectangle
+    if rectangle.splittable {
+      let size = direct_size(rectangle.half[:], locally_biased)
+      if size > largest {
+        largest = size
+        selected.clear()
+        selected.push(i)
+      } else if size == largest && size > 0.0 && !locally_biased {
+        selected.push(i)
+      }
+    }
+  }
+  selected
+}
+
+///|
 priv struct ConstrainedDirectSplit {
   dimension : Int32
   negative : ConstrainedDirectRectangle
@@ -233,8 +263,13 @@ fn constrained_direct_search(
       return run.result(iterations, MaxIterations)
     }
     let best_score = constrained_direct_scores(rectangles[:], widths[:])
-    let raw = rectangles.map(item => item.rectangle)
-    let selected = direct_selected(raw[:], best_score, epsilon, locally_biased)
+    let selected = constrained_direct_selected(
+      rectangles[:],
+      best_score,
+      epsilon,
+      locally_biased,
+      run.best_violation == 0.0,
+    )
     if selected.is_empty() {
       return run.result(iterations, Stagnated)
     }
@@ -349,7 +384,8 @@ fn constrained_direct_search(
 ///
 /// Infeasible rectangle centers receive a score based on nearby feasible
 /// centers, or the largest observed feasible value plus a scale-aware margin.
-/// Before the first feasible point, all centers receive equal scores. Only feasible
+/// Before the first feasible point, the largest rectangles are subdivided,
+/// with one rectangle selected in the locally biased variant. Only feasible
 /// points can meet `target_value`; otherwise the least-violating point is
 /// returned. This independent method does not reproduce NLopt ORIG_DIRECT.
 ///

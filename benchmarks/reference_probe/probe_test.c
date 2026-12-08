@@ -250,6 +250,53 @@ static void check_original_direct_inequality(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+struct infeasible_direct_trace {
+    nlopt_opt opt;
+    int calls;
+    double points[7][2];
+};
+
+static double trace_infeasible_direct(unsigned n, const double *x,
+                                      double *gradient, void *data)
+{
+    struct infeasible_direct_trace *trace = data;
+    assert(n == 2 && gradient == NULL && trace->calls < 7);
+    memcpy(trace->points[trace->calls], x, 2 * sizeof(double));
+    if (++trace->calls == 7)
+        assert(nlopt_force_stop(trace->opt) > 0);
+    return 0.0;
+}
+
+static double always_infeasible(unsigned n, const double *x, double *gradient,
+                                void *data)
+{
+    (void)n; (void)x; (void)gradient; (void)data;
+    return 1.0;
+}
+
+static void check_original_direct_infeasible_selection(nlopt_algorithm algorithm)
+{
+    const double lower[] = { 0.0, 0.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 };
+    double value;
+    struct infeasible_direct_trace trace = { 0 };
+    trace.opt = nlopt_create(algorithm, 2);
+    assert(trace.opt != NULL);
+    assert(nlopt_set_lower_bounds(trace.opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(trace.opt, upper) > 0);
+    assert(nlopt_set_min_objective(trace.opt, trace_infeasible_direct, &trace) > 0);
+    assert(nlopt_add_inequality_constraint(trace.opt, always_infeasible, NULL, 0.0) > 0);
+    assert(nlopt_set_maxeval(trace.opt, 7) > 0);
+    assert(nlopt_optimize(trace.opt, x, &value) == NLOPT_FORCED_STOP);
+    assert(trace.calls == 7);
+    for (int i = 5; i < 7; ++i) {
+        assert(fabs(fabs(trace.points[i][0] - 0.5) - 1.0 / 3.0) < 1e-12);
+        assert(fabs(fabs(trace.points[i][1] - 0.5) - 1.0 / 3.0) < 1e-12);
+    }
+    nlopt_destroy(trace.opt);
+}
+
 struct ags_trace {
     int first;
     int second;
@@ -525,6 +572,8 @@ int main(void)
     check_constrained_initialization(NLOPT_LN_COBYLA);
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT);
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT_L);
+    check_original_direct_infeasible_selection(NLOPT_GN_ORIG_DIRECT);
+    check_original_direct_infeasible_selection(NLOPT_GN_ORIG_DIRECT_L);
     check_ags_indexed_constraints();
     check_stogo_rosenbrock(NLOPT_GD_STOGO);
     check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
