@@ -8,6 +8,8 @@ pub fn inverse_bound(Double, Double, Double) -> Double
 
 pub fn line_search((Double) -> Double raise, LineSearchInput) -> LineSearchResult raise
 
+pub fn minfit(Array[Array[Double]]) -> Array[Double]
+
 // Errors
 
 // Types and methods

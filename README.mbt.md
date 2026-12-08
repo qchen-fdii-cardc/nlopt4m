@@ -228,7 +228,7 @@ absolute tolerance.
 | `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nlopt_ln_neldermead` (alias of `search.nlopt_nelder_mead`) | NLopt-derived simplex core; bounded, unbounded and plateau trial sequences, six tolerance stops and fixed-coordinate weights are checked against the pinned reference. Time limits remain unsupported; equivalence is not yet certified. The separate `search.nelder_mead` remains available. |
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
-| `LN_PRAXIS` | Related: `search.praxis`, `search.praxis_bounded` | A separate NLopt port is in progress: its internal bounds transformation and initial line-search trials have pinned C checks, but the outer algorithm, curved searches and axis update are not yet implemented. The existing independent method remains unchanged and is not PRAXIS equivalence. |
+| `LN_PRAXIS` | Related: `search.praxis`, `search.praxis_bounded` | A separate NLopt port is in progress: its internal bounds transformation, initial line-search trials and MINFIT singular-vector routine have pinned C checks, but the outer algorithm, curved searches and axis-update integration are not yet implemented. The existing independent method remains unchanged and is not PRAXIS equivalence. |
 | `LN_COBYLA` | Related: `search.cobyla` | Compare the interpolation simplex, trust-region subproblem, constraint restoration and stopping against the pinned reference. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | Compare unconstrained model updates, geometry repair, trust-region steps and stopping; the full-model search is not NEWUOA. |
 | `LN_NEWUOA_BOUND`, `LN_BOBYQA` | Related: `search.quadratic_search` | Implement and compare the distinct model-update, geometry-repair and box-constrained subproblem rules; the current method requires a finite box. |
@@ -328,6 +328,20 @@ integer division in its Stirling approximation also yields a zero radius in
 one dimension. Fully fixed boxes are still evaluated until a stopping
 condition, matching the pinned MLSL implementation.
 These checks do not establish full equivalence.
+
+The internal PRAXIS MINFIT fixtures can be checked directly against the
+pinned NLopt source and its build (replace both paths):
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror \
+  -IPATH_TO_NLOPT/src/algs/praxis -IPATH_TO_NLOPT/src/util \
+  -IPATH_TO_NLOPT/src/api -IPATH_TO_NLOPT_BUILD \
+  benchmarks/reference_probe/praxis_minfit_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o praxis-minfit-test
+./praxis-minfit-test
+```
+
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
 budget and cancellation across searches. It uses a single normalized step
