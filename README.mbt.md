@@ -113,6 +113,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | The Netlib README identifies Subplex as subspace-searching simplex optimization; nlopt4m uses bounded Nelder-Mead and adaptively grouped subspaces, but changes the partition, step update and stopping. Rowan's full thesis was not accessible for a formula-by-formula comparison. |
 | `nlopt_subplex` | [Rowan](#ref-subplex), [Nelder and Mead](#ref-nelder-mead), [Netlib Subplex distribution](https://netlib.org/opt/subplex.tgz) | Adapted from NLopt's implementation, with progress-based subspaces, simplex-diameter reduction, and function and weighted coordinate tolerances. Rowan's thesis is not available for a direct full-text comparison. Time limits are unsupported. |
 | `quadratic_search`, `unbounded_quadratic_search` | [Powell's NEWUOA paper](#ref-newuoa) | Related quadratic-model methods only: nlopt4m rebuilds a full interpolation model; it does not implement NEWUOA's model updates or BOBYQA. |
+| `nlopt_ln_newuoa`, `nlopt_ln_newuoa_bound` | [Powell's NEWUOA paper](#ref-newuoa), [NLopt NEWUOA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/newuoa/newuoa.c) | Separate NLopt-derived interpolation and trust-region iteration; the bounded variant uses NLopt's MMA-based subproblems and step clipping, not Powell's unconstrained method unchanged. Selected quadratic traces and stops have been compared to pinned C; broader equivalence and detailed paper comparison remain outstanding. |
 | `nlopt_ln_bobyqa` | [Powell's BOBYQA report](#ref-bobyqa), [NLopt BOBYQA source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/bobyqa/bobyqa.c) | Separate NLopt-derived interpolation, box trust-region, geometry and model-rescue implementation. Selected trajectories and stopping cases match pinned C; forced degenerate-model rescue cases were checked independently. The report describes these mechanisms, but a full formula-by-formula literature comparison and comprehensive equivalence testing remain outstanding. |
 | `praxis`, `praxis_bounded` | [Brent](#ref-brent) | Independent principal-axis searches use safeguarded one-dimensional parabolic minimization, displacement directions, curvature-weighted eigendirections and quadratic extrapolation. They do not transcribe PRAXIS's line searches, SVD, random perturbation or curved line minimization; bounded search clips instead of NLopt's variable transform. |
 | `nlopt_ln_praxis` | [Brent](#ref-brent), [NLopt PRAXIS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/praxis/praxis.c) | Separate NLopt-derived principal-axis search with the default axis scaling and bound transforms. Selected bounded, partially fixed, unbounded and three-dimensional trajectories and stopping cases match the pinned C reference; these do not establish full equivalence or a full chapter-by-chapter comparison. Per-coordinate tolerances and weights, time limits and cancellation are not supported. |
@@ -236,8 +237,8 @@ absolute tolerance.
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
-| `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | The independent full-model search is not NEWUOA. An internal main iteration has selected C trajectory tests; a public solver and broader equivalence validation remain missing. |
-| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND. An internal MMA-based main iteration has selected C trajectory tests; a public solver and broader equivalence validation remain missing. |
+| `LN_NEWUOA` | `search.nlopt_ln_newuoa` | Separate NLopt-derived solver with selected C trajectory and stopping tests; the original `search.unbounded_quadratic_search` is unchanged. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. |
+| `LN_NEWUOA_BOUND` | `search.nlopt_ln_newuoa_bound` | Separate NLopt-derived MMA-based bounded solver; the original `search.quadratic_search` is unchanged. Selected C trajectories and stops were compared, but full equivalence is not established. Like pinned C, clipped initialization can produce an out-of-bounds returned point whose value was evaluated at a clipped point. |
 | `LN_BOBYQA` | Related: `search.nlopt_ln_bobyqa` | Separate NLopt-derived solver with model rescue, tested against selected C traces, stops, fixed dimensions, bounds and scaling. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. The original `search.quadratic_search` remains unchanged. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
@@ -506,8 +507,8 @@ partitions, a parallel initial direction and bounded clipping. Like the
 pinned implementation, bounded repair clips the returned step after computing
 the other outputs, which still describe the unclipped step.
 The MoonBit components report singular denominators or nonfinite arithmetic
-as errors instead of propagating nonfinite values. An internal NEWUOA main
-iteration connects these components; no public NEWUOA solver is exposed yet.
+as errors instead of propagating nonfinite values. The public NEWUOA solvers
+connect these components and expose only a subset of NLopt's stopping options.
 The initialization fixture additionally instruments a separate source copy
 to capture the state immediately before the main loop:
 
@@ -553,6 +554,9 @@ to check 15-point bounded and unbounded quadratic trajectories, convergence,
 and objective and function-tolerance stops. The MoonBit bounded trajectory is
 compared with a `1e-3` coordinate tolerance due to accumulated MMA numerical
 differences; these limited cases do not establish full equivalence.
+`newuoa_public_test.c` uses the ordinary public-API fixture command and checks
+unequal steps, a fixed axis, selected stops, and the pinned bounded solver's
+out-of-bounds returned point after clipped initialization.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
