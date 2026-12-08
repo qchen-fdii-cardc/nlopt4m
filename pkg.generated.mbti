@@ -11,6 +11,8 @@ import {
 }
 
 // Values
+pub fn ags((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], curve_density? : Int32, reliability? : Double, constraint_tolerance? : Double, interval_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.AgsSolution raise
+
 pub fn armijo(Double, ArrayView[Double], ArrayView[Double], (Double) -> Double raise, initial_step? : Double, contraction? : Double, sufficient_decrease? : Double, max_evaluations? : Int32) -> @line_search.ArmijoStep raise
 
 pub fn augmented_lagrangian((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], gradient_tolerance? : Double, feasibility_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, max_inner_iterations? : Int32, initial_penalty? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @constrained.ConstrainedSolution raise
@@ -104,6 +106,8 @@ pub fn unbounded_quadratic_search((ArrayView[Double]) -> Double raise, ArrayView
 // Types and methods
 
 // Type aliases
+pub using @search {type AgsSolution}
+
 pub using @local {type Algorithm}
 
 pub using @line_search {type ArmijoStep}

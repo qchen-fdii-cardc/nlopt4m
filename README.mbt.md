@@ -63,8 +63,9 @@ Matching method names do not guarantee identical iterations or results.
   record are not included; the standalone comparison prototype is described
   below. Portable environment fields may be marked unavailable.
 - **NLopt:** this project does not expose the NLopt C API or implement its
-  complete algorithm catalog. For example, COBYLA, BOBYQA, and MMA
-  are not implemented. Independent DIRECT-style searches are not yet
+  complete algorithm catalog. For example, the original COBYLA, BOBYQA,
+  and MMA implementations are not reproduced; related independent variants
+  are available. Independent DIRECT-style searches are not yet
   validated for NLopt equivalence. The available SQP and augmented-Lagrangian
   solvers should not be assumed to reproduce NLopt's corresponding implementations.
 
@@ -91,6 +92,7 @@ all `*-style` searches are independent variants.
 | `direct`, `direct_noscal` | [Jones et al.](#ref-direct) | Potentially optimal rectangle subdivision, with the documented scaling, stopping and tie rules; original DIRECT inequality handling is absent. |
 | `direct_l`, `direct_l_noscal`, `direct_l_rand`, `direct_l_rand_noscal` | [Gablonsky and Kelley](#ref-direct-l) | Local bias and seeded random splitting are independent variants; random splitting and unscaled variants are not claimed to reproduce the paper or NLopt. |
 | `direct_constrained`, `direct_l_constrained` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l); see [NLopt's description of original DIRECT](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#direct-and-direct-l) for the infeasibility extension | Scores infeasible centers from nearby feasible centers and otherwise uses a fallback; the independent selection, initialization and stopping rules differ from the original implementation. |
+| `ags` | [Sergeyev and Markin](#ref-ags); [NLopt AGS source](https://github.com/stevengj/nlopt/tree/88c424d4f458412787df96fcc95218acbca224fd/src/algs/ags) | Uses the indexed constraint scheme, space-filling curve and interval characteristics. Sequential endpoint initialization, Hölder estimation, tolerance, budget and stopping differ from NLopt; there is no local refinement. The finite curve limits resolution and the method is not guaranteed to find a global optimum. |
 | `pattern_search` | [Kolda et al.](#ref-direct-search) | Coordinate polling on a finite box; this is not a claim to implement all generalized pattern-search methods in the survey. |
 | `nelder_mead` | [Nelder and Mead](#ref-nelder-mead) | Simplex operations are projected onto finite bounds, unlike the original unconstrained method; projection can collapse a simplex. |
 | `subplex` | [Nelder and Mead](#ref-nelder-mead), [NLopt's description of Rowan's Subplex thesis](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#sbplx-based-on-subplex) | Applies bounded Nelder-Mead to adaptively grouped subspaces. This is a related independent variant; a direct URL for Rowan's thesis has not been verified here. |
@@ -105,6 +107,16 @@ all `*-style` searches are independent variants.
 | `esch` | [da Silva Santos et al.](#ref-esch) | Uses related evolutionary recombination and Cauchy coordinate replacement; mutation and selection differ from NLopt ESCH. |
 | `directional_difference`, `solve_dense` | [Nocedal and Wright](#ref-nw) | Central finite differences and a checked Householder-QR solve are numerical building blocks, not optimization algorithms in the NLopt catalog. `EvaluationContext` is accounting infrastructure rather than a literature algorithm. |
 
+The AGS space-filling curve and interval selection are adapted from NLopt's
+MIT-licensed AGS implementation by V. Sovrasov; its copyright and license
+notice is retained in `search/ags_evolvent.mbt`. The AGS paper's bibliographic
+metadata is verified, but a full-text comparison has not yet been completed.
+The curve tests compare representative two- and three-dimensional coordinates
+against the pinned NLopt source. A separate constrained smoke test checks that
+both implementations find a feasible target while evaluating constraints in
+order; different budgets and stopping rules prevent interpreting this as
+algorithm parity or a performance comparison.
+
 ### References
 
 - <a id="ref-nw"></a>J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006. ISBN 978-0-387-30303-1. [DOI](https://doi.org/10.1007/978-0-387-40065-5).
@@ -115,6 +127,7 @@ all `*-style` searches are independent variants.
 - <a id="ref-mma"></a>K. Svanberg, “The method of moving asymptotes—a new method for structural optimization,” 1987. [DOI](https://doi.org/10.1002/nme.1620240207).
 - <a id="ref-direct"></a>D. R. Jones, C. D. Perttunen and B. E. Stuckman, “Lipschitzian optimization without the Lipschitz constant,” 1993. [DOI](https://doi.org/10.1007/BF00941892).
 - <a id="ref-direct-l"></a>J. M. Gablonsky and C. T. Kelley, “A Locally-Biased form of the DIRECT Algorithm,” 2001. [DOI](https://doi.org/10.1023/A:1017930332101).
+- <a id="ref-ags"></a>Y. D. Sergeyev and D. L. Markin, “An algorithm for solving global optimization problems with nonlinear constraints,” 1995. [DOI](https://doi.org/10.1007/BF01099650).
 - <a id="ref-direct-search"></a>T. G. Kolda, R. M. Lewis and V. Torczon, “Optimization by Direct Search: New Perspectives on Some Classical and Modern Methods,” 2003. [DOI](https://doi.org/10.1137/S003614450242889).
 - <a id="ref-nelder-mead"></a>J. A. Nelder and R. Mead, “A Simplex Method for Function Minimization,” 1965. [DOI](https://doi.org/10.1093/comjnl/7.4.308).
 - <a id="ref-newuoa"></a>M. J. D. Powell, “The NEWUOA software for unconstrained optimization without derivatives,” 2006. [DOI](https://doi.org/10.1007/0-387-30065-1_16).
@@ -160,7 +173,7 @@ are missing from nlopt4m.
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.mlsl_projected_gradient`, `search.mlsl_halton_projected_gradient` | Compare gradient-based local searches; add Sobol sampling and configurable subsidiary solvers. |
 | `GN_ISRES` | Related: `search.isres` | Compare stochastic ranking, differential variation, mutation, constraint handling and stopping against the pinned reference. |
 | `GN_ESCH` | Related: `search.esch` | Compare sampling, crossover, mutation, selection and stopping against the pinned reference. |
-| `GN_AGS` | Missing | Implement AGS; the NLopt reference requires C++ support and has dimensional limitations. |
+| `GN_AGS` | Related: `search.ags` | Compare sequential indexed space-filling search against NLopt AGS; their initialization, evaluation accounting and local refinement differ. The NLopt reference requires C++ support. |
 | `LN_NELDERMEAD` | Related: `search.nelder_mead` | Compare simplex initialization, bounds, stopping, and edge cases; the existing solver uses a finite box. |
 | `LN_SBPLX` | Related: `search.subplex` | Compare subspace partitioning, step updates, simplex stopping and bounds against NLopt; the independent method is not verified equivalent. |
 | `LN_PRAXIS` | Missing | Implement principal-axis search. |

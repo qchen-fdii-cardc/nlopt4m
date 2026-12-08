@@ -140,7 +140,12 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.alignment is Related)
         assert_true(algorithm.related_solver is Some("search.subplex"))
       }
-      "NLOPT_GN_AGS" => assert_true(algorithm.build is Cxx)
+      "NLOPT_GN_AGS" => {
+        assert_true(algorithm.build is Cxx)
+        assert_true(algorithm.constraints is Inequalities)
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.ags"))
+      }
       "NLOPT_LD_LBFGS" => assert_true(algorithm.build is Luksan)
       "NLOPT_LD_LBFGS_NOCEDAL" =>
         assert_true(algorithm.build is LegacyUnavailable)

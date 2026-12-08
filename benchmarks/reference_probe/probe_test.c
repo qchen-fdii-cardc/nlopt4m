@@ -250,6 +250,59 @@ static void check_original_direct_inequality(nlopt_algorithm algorithm)
     nlopt_destroy(opt);
 }
 
+struct ags_trace {
+    int first;
+    int second;
+    int objective;
+};
+
+static double ags_first(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct ags_trace *trace = data;
+    assert(n == 2 && gradient == NULL);
+    ++trace->first;
+    return 0.3 - x[0];
+}
+
+static double ags_second(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct ags_trace *trace = data;
+    assert(n == 2 && gradient == NULL && x[0] >= 0.3);
+    ++trace->second;
+    return 0.4 - x[1];
+}
+
+static double ags_objective(unsigned n, const double *x, double *gradient, void *data)
+{
+    struct ags_trace *trace = data;
+    assert(n == 2 && gradient == NULL && x[0] >= 0.3 && x[1] >= 0.4);
+    ++trace->objective;
+    return x[0] * x[0] + x[1] * x[1];
+}
+
+static void check_ags_indexed_constraints(void)
+{
+    const double lower[] = { 0.0, 0.0 };
+    const double upper[] = { 1.0, 1.0 };
+    double x[] = { 0.5, 0.5 };
+    double value;
+    struct ags_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_AGS, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, ags_objective, &trace) > 0);
+    assert(nlopt_add_inequality_constraint(opt, ags_first, &trace, 0.0) > 0);
+    assert(nlopt_add_inequality_constraint(opt, ags_second, &trace, 0.0) > 0);
+    assert(nlopt_set_stopval(opt, 0.28) > 0);
+    assert(nlopt_set_maxeval(opt, 1500) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(x[0] >= 0.3 && x[1] >= 0.4 && value <= 0.28);
+    assert(trace.first >= trace.second && trace.second >= trace.objective);
+    assert(trace.objective > 0);
+    nlopt_destroy(opt);
+}
+
 static void check_esch_initialization(void)
 {
     const double lower[] = { -1.0, -1.0 };
@@ -378,6 +431,7 @@ int main(void)
     check_constrained_initialization(NLOPT_LN_COBYLA);
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT);
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT_L);
+    check_ags_indexed_constraints();
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);

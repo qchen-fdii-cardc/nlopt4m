@@ -19,6 +19,7 @@ pub using @line_search {armijo, strong_wolfe, type ArmijoStep, type WolfeStep}
 
 ///|
 pub using @search {
+  ags,
   direct,
   direct_constrained,
   direct_l_constrained,
@@ -38,6 +39,7 @@ pub using @search {
   quadratic_search,
   unbounded_quadratic_search,
   type CobylaSolution,
+  type AgsSolution,
   type DirectConstrainedSolution,
   type CobylaEvent,
   type ValueConstraints,

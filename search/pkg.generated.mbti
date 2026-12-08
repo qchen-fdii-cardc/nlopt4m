@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn ags((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], curve_density? : Int32, reliability? : Double, constraint_tolerance? : Double, interval_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double) -> AgsSolution raise
+
 pub fn cobyla((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (CobylaEvent) -> SearchControl raise) -> CobylaSolution raise
 
 pub fn crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> GlobalSolution raise
@@ -63,6 +65,20 @@ pub(all) suberror EvaluationContextError {
 }
 
 // Types and methods
+#derive(@debug.Debug)
+pub(all) struct AgsSolution {
+  x : Array[Double]
+  value : Double?
+  feasible : Bool
+  first_violated : Int32?
+  violation : Double
+  iterations : Int32
+  trials : Int32
+  objective_evaluations : Int32
+  constraint_evaluations : Int32
+  termination : SearchTermination
+}
+
 #derive(@debug.Debug)
 pub(all) struct CobylaEvent {
   x : Array[Double]
