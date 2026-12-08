@@ -36,6 +36,8 @@ pub using @search {
   nlopt_gn_isres,
   nlopt_gn_mlsl,
   nlopt_g_mlsl,
+  nlopt_gn_mlsl_lds,
+  nlopt_g_mlsl_lds,
   type NloptCrsSolution,
   type NloptCrsTermination,
   type NloptEschSolution,

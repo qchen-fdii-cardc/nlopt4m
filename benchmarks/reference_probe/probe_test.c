@@ -3,9 +3,39 @@
 #undef main
 
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 
 extern int nlopt_iurand(int n);
+typedef struct nlopt_soboldata_s *nlopt_sobol;
+extern nlopt_sobol nlopt_sobol_create(unsigned dimension);
+extern void nlopt_sobol_destroy(nlopt_sobol sequence);
+extern void nlopt_sobol_next01(nlopt_sobol sequence, double *point);
+extern void nlopt_sobol_skip(nlopt_sobol sequence, unsigned n, double *point);
+
+static void check_sobol_reference(unsigned dimension, int skip)
+{
+    nlopt_sobol sequence = nlopt_sobol_create(dimension);
+    double *point = malloc(dimension * sizeof(*point));
+    assert(sequence && point);
+    if (skip)
+        nlopt_sobol_skip(sequence, 10 * dimension + 4, point);
+    uint32_t hash = 2166136261U;
+    for (int i = 0; i < 80; ++i) {
+        nlopt_sobol_next01(sequence, point);
+        for (unsigned j = 0; j < dimension; ++j) {
+            uint32_t bits = (uint32_t)(point[j] * 4294967296.0);
+            hash = (hash ^ bits) * 16777619U;
+        }
+    }
+    uint32_t expected = dimension == 1 ? 3954714117U :
+                        dimension == 2 ? 4061691461U :
+                        dimension == 13 ? 1949427973U :
+                        skip ? 745569157U : 2530769797U;
+    assert(hash == expected);
+    nlopt_sobol_destroy(sequence);
+    free(point);
+}
 
 static void check_nlopt_mt_reference(unsigned long seed)
 {
@@ -1379,6 +1409,95 @@ static void check_mlsl_subplex(unsigned long seed)
     nlopt_destroy(opt);
 }
 
+static void check_mlsl_sobol(nlopt_algorithm local_algorithm)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL_LDS, 2);
+    nlopt_opt local = nlopt_create(local_algorithm, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_maxeval(opt, 80) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    const int nelder_indices[] = { 1, 4, 5, 27, 32, 44, 79 };
+    const double nelder_points[][2] = {
+        {0.1875, 1.9375}, {-0.0625, 0.1875}, {0.6875, 0.4375},
+        {0.19300079345703125, 0.6960906982421875}, {0.9375, 1.1875},
+        {-0.4375, 0.5625}, {0.71875, 1.90625}
+    };
+    const int subplex_indices[] = { 1, 4, 5, 20, 52, 53, 79 };
+    const double subplex_points[][2] = {
+        {0.1875, 1.9375}, {-0.0625, 0.1875}, {0.6875, 0.4375},
+        {0.156494140625, 0.67333984375},
+        {0.20012474060058594, 0.69889450073242188},
+        {0.9375, 1.1875}, {0.1298828125, 0.71240234375}
+    };
+    int nelder = local_algorithm == NLOPT_LN_NELDERMEAD;
+    const int *indices = nelder ? nelder_indices : subplex_indices;
+    const double (*points)[2] = nelder ? nelder_points : subplex_points;
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 80);
+    for (unsigned i = 0; i < sizeof(nelder_indices) / sizeof(nelder_indices[0]); ++i)
+        for (int j = 0; j < 2; ++j)
+            assert(fabs(trace.points[indices[i]][j] - points[i][j]) < 1e-12);
+    assert(fabs(x[0] - (nelder ? 0.19300079345703125 : 0.20012474060058594)) < 1e-12);
+    assert(fabs(x[1] - (nelder ? 0.6960906982421875 : 0.69889450073242188)) < 1e-12);
+    assert(fabs(value - (nelder ? 0.000094836812932043375 : 0.0000036819461092815556)) < 1e-12);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static void check_mlsl_all_fixed(nlopt_algorithm algorithm)
+{
+    const double bound[] = { 0.0, 0.0 };
+    double x[] = { 0.0, 0.0 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, bound) > 0);
+    assert(nlopt_set_upper_bounds(opt, bound) > 0);
+    assert(nlopt_set_maxeval(opt, 8) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl_flat, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 8);
+    assert(nlopt_get_numevals(opt) == 8 && value == 1.0);
+    assert(x[0] == 0.0 && x[1] == 0.0);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
+static void check_mlsl_sobol_population(void)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    struct mlsl_trace trace = { 0 };
+    nlopt_opt opt = nlopt_create(NLOPT_GN_MLSL_LDS, 2);
+    nlopt_opt local = nlopt_create(NLOPT_LN_NELDERMEAD, 2);
+    assert(opt && local);
+    assert(nlopt_set_xtol_rel(local, 0.05) > 0);
+    assert(nlopt_set_local_optimizer(opt, local) > 0);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 20) > 0);
+    assert(nlopt_set_maxeval(opt, 3) > 0);
+    assert(nlopt_set_min_objective(opt, trace_mlsl, &trace) > 0);
+    int status = nlopt_optimize(opt, x, &value);
+    assert(status == NLOPT_MAXEVAL_REACHED && trace.calls == 3);
+    assert(trace.points[1][0] == 0.09375 && trace.points[1][1] == 1.53125);
+    assert(trace.points[2][0] == 0.59375 && trace.points[2][1] == 0.03125);
+    nlopt_destroy(local);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -2168,6 +2287,11 @@ static void check_direct_l_noncube(void)
 
 int main(void)
 {
+    check_sobol_reference(1, 0);
+    check_sobol_reference(2, 0);
+    check_sobol_reference(13, 1);
+    check_sobol_reference(1111, 0);
+    check_sobol_reference(1111, 1);
     check_nlopt_mt_reference(5489UL);
     check_nlopt_mt_reference(42UL);
     check_nlopt_direct_trace(0);
@@ -2221,6 +2345,11 @@ int main(void)
     check_mlsl_population();
     check_mlsl_1d();
     check_mlsl_subplex(42UL);
+    check_mlsl_sobol(NLOPT_LN_NELDERMEAD);
+    check_mlsl_sobol(NLOPT_LN_SBPLX);
+    check_mlsl_all_fixed(NLOPT_GN_MLSL);
+    check_mlsl_all_fixed(NLOPT_GN_MLSL_LDS);
+    check_mlsl_sobol_population();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();

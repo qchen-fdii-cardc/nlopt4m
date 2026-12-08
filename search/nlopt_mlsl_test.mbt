@@ -71,9 +71,10 @@ test "NLopt MLSL handles fixed domains and initial stopping" {
     [0.5],
     seed=42UL,
     local_step_tolerance=tolerance,
+    max_evaluations=8,
   )
-  assert_true(fixed.termination is FixedDomain)
-  assert_eq(fixed.evaluations, 1)
+  assert_true(fixed.termination is EvaluationLimit)
+  assert_eq(fixed.evaluations, 8)
   let budget = @search.nlopt_gn_mlsl(
     x => x[0] * x[0],
     [0.5],
@@ -246,4 +247,116 @@ test "NLopt MLSL can use the NLopt-derived Subplex subsidiary solver" {
   assert_true((result.x[0] - 0.20242172151343518).abs() < 1.0e-12)
   assert_true((result.x[1] - 0.7014063238628232).abs() < 1.0e-12)
   assert_true((result.value - 1.179797551007301e-5).abs() < 1.0e-12)
+}
+
+///|
+test "NLopt Sobol MLSL matches subsidiary solver reference traces" {
+  for local_solver in [@search.NloptMlslLocal::NelderMead, Subplex] {
+    for seed in [42UL, 19UL] {
+      let trace : Array[Array[Double]] = []
+      let result = @search.nlopt_gn_mlsl_lds(
+        x => {
+          trace.push(x.to_owned())
+          (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7)
+        },
+        [0.8, 1.8],
+        [-1.0, 0.0],
+        [1.0, 2.0],
+        seed~,
+        local_solver~,
+        local_step_tolerance={ absolute: 0.0, relative: 0.05, },
+        max_evaluations=80,
+      )
+      let expected = if local_solver is NelderMead {
+        [
+          (1, 0.1875, 1.9375),
+          (4, -0.0625, 0.1875),
+          (5, 0.6875, 0.4375),
+          (27, 0.19300079345703125, 0.6960906982421875),
+          (32, 0.9375, 1.1875),
+          (44, -0.4375, 0.5625),
+          (79, 0.71875, 1.90625),
+        ]
+      } else {
+        [
+          (1, 0.1875, 1.9375),
+          (4, -0.0625, 0.1875),
+          (5, 0.6875, 0.4375),
+          (20, 0.156494140625, 0.67333984375),
+          (52, 0.20012474060058594, 0.69889450073242188),
+          (53, 0.9375, 1.1875),
+          (79, 0.1298828125, 0.71240234375),
+        ]
+      }
+      assert_eq(result.evaluations, 80)
+      assert_true(result.termination is EvaluationLimit)
+      for (index, x, y) in expected {
+        assert_true((trace[index][0] - x).abs() < 1.0e-12)
+        assert_true((trace[index][1] - y).abs() < 1.0e-12)
+      }
+      let (x, y, value) = if local_solver is NelderMead {
+        (0.19300079345703125, 0.6960906982421875, 0.000094836812932043375)
+      } else {
+        (0.20012474060058594, 0.69889450073242188, 0.0000036819461092815556)
+      }
+      assert_true((result.x[0] - x).abs() < 1.0e-12)
+      assert_true((result.x[1] - y).abs() < 1.0e-12)
+      assert_true((result.value - value).abs() < 1.0e-12)
+    }
+  }
+}
+
+///|
+test "NLopt Sobol MLSL validates dimension and handles fixed boxes" {
+  let tolerance : @common.Tolerance = { absolute: 0.0, relative: 0.05, }
+  let fixed = @search.nlopt_gn_mlsl_lds(
+    _ => 1.0,
+    [0.0, 0.0],
+    [0.0, 0.0],
+    [0.0, 0.0],
+    local_step_tolerance=tolerance,
+    max_evaluations=8,
+  )
+  assert_true(fixed.termination is EvaluationLimit)
+  assert_eq(fixed.evaluations, 8)
+  let calls = Ref(0)
+  try
+    @search.nlopt_gn_mlsl_lds(
+      _ => {
+        calls.val += 1
+        0.0
+      },
+      Array::make(1112, 0.0),
+      Array::make(1112, -1.0),
+      Array::make(1112, 1.0),
+      local_step_tolerance=tolerance,
+      max_evaluations=1,
+    )
+  catch {
+    @nlopt4m.OptimizeError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected unsupported Sobol dimension")
+  }
+  assert_eq(calls.val, 0)
+}
+
+///|
+test "NLopt Sobol MLSL skip depends on population size" {
+  let trace : Array[Array[Double]] = []
+  let result = @search.nlopt_gn_mlsl_lds(
+    x => {
+      trace.push(x.to_owned())
+      (x[0] - 0.2) * (x[0] - 0.2) + 3.0 * (x[1] - 0.7) * (x[1] - 0.7)
+    },
+    [0.8, 1.8],
+    [-1.0, 0.0],
+    [1.0, 2.0],
+    local_step_tolerance={ absolute: 0.0, relative: 0.05, },
+    population_size=20,
+    max_evaluations=3,
+  )
+  assert_true(result.termination is EvaluationLimit)
+  assert_eq(trace[1], [0.09375, 1.53125])
+  assert_eq(trace[2], [0.59375, 0.03125])
 }

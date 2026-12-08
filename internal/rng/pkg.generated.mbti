@@ -4,6 +4,8 @@ package "qchen-fdii-cardc/nlopt4m/internal/rng"
 // Values
 pub fn nlopt_mt19937(UInt64) -> NloptMt19937
 
+pub fn nlopt_sobol(Int32) -> NloptSobol?
+
 pub fn rust_chacha8(UInt64) -> RustChaCha8
 
 // Errors
@@ -16,6 +18,14 @@ pub struct NloptMt19937 {
 pub fn NloptMt19937::int(Self, limit~ : Int32) -> Int32
 pub fn NloptMt19937::normal(Self) -> Double
 pub fn NloptMt19937::uniform(Self, lower~ : Double, upper~ : Double) -> Double
+
+pub struct NloptSobol {
+  directions : Array[Array[UInt32]]
+  state : Array[UInt32]
+  mut index : UInt32
+}
+pub fn NloptSobol::next(Self, NloptMt19937) -> Array[Double]
+pub fn NloptSobol::skip_initial(Self, UInt32) -> Unit
 
 pub struct RustChaCha8 {
   key : Array[UInt32]

@@ -119,9 +119,8 @@ fn nlopt_mlsl_radius(
 /// box heuristic. The low 32 bits of `seed`
 /// initialize a private MT19937 stream. `max_iterations` limits sampling
 /// rounds and is an nlopt4m extension. A target is reached only when the
-/// objective is strictly less than `target_value`. Sobol sampling,
-/// configurable local solvers, time limits and cancellation are not yet
-/// supported.
+/// objective is strictly less than `target_value`. Other subsidiary solvers,
+/// time limits and cancellation are not yet supported.
 ///
 /// ```mbt check
 /// test {
@@ -152,6 +151,95 @@ pub fn nlopt_gn_mlsl(
   target_value? : Double,
   local_value_tolerance? : @common.Tolerance,
 ) -> NloptMlslSolution raise {
+  nlopt_mlsl(
+    objective,
+    initial,
+    lower,
+    upper,
+    seed~,
+    local_step_tolerance~,
+    local_solver~,
+    population_size~,
+    max_iterations~,
+    max_evaluations~,
+    target_value?,
+    local_value_tolerance?,
+    sobol=false,
+  )
+}
+
+///|
+/// NLopt-derived Sobol `NLOPT_GN_MLSL_LDS` and `NLOPT_G_MLSL_LDS`.
+/// Uses up to 1111 dimensions and skips NLopt's initial power-of-two prefix.
+/// `seed` is used only if the 32-bit Sobol sequence is exhausted.
+/// The subsidiary solvers and stopping limits match `nlopt_gn_mlsl`.
+///
+/// ```mbt check
+/// test {
+///   let points : Array[Array[Double]] = []
+///   let result = @search.nlopt_gn_mlsl_lds(
+///     x => {
+///       points.push(x.to_owned())
+///       x[0] * x[0] + x[1] * x[1]
+///     },
+///     [0.8, 1.8],
+///     [-1.0, 0.0],
+///     [1.0, 2.0],
+///     local_step_tolerance={ absolute: 0.0, relative: 0.05, },
+///     max_evaluations=5,
+///   )
+///   assert_eq(points[1], [0.1875, 1.9375])
+///   assert_true(result.termination is EvaluationLimit)
+/// }
+/// ```
+#alias(nlopt_g_mlsl_lds)
+pub fn nlopt_gn_mlsl_lds(
+  objective : (ArrayView[Double]) -> Double raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  local_step_tolerance~ : @common.Tolerance,
+  seed~ : UInt64 = 0UL,
+  local_solver~ : NloptMlslLocal = NelderMead,
+  population_size~ : Int32 = 0,
+  max_iterations~ : Int32 = 10000,
+  max_evaluations~ : Int32 = 10000,
+  target_value? : Double,
+  local_value_tolerance? : @common.Tolerance,
+) -> NloptMlslSolution raise {
+  nlopt_mlsl(
+    objective,
+    initial,
+    lower,
+    upper,
+    seed~,
+    local_step_tolerance~,
+    local_solver~,
+    population_size~,
+    max_iterations~,
+    max_evaluations~,
+    target_value?,
+    local_value_tolerance?,
+    sobol=true,
+  )
+}
+
+///|
+fn nlopt_mlsl(
+  objective : (ArrayView[Double]) -> Double raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  seed~ : UInt64,
+  local_step_tolerance~ : @common.Tolerance,
+  local_solver~ : NloptMlslLocal,
+  population_size~ : Int32,
+  max_iterations~ : Int32,
+  max_evaluations~ : Int32,
+  target_value? : Double,
+  local_value_tolerance? : @common.Tolerance,
+  sobol~ : Bool,
+) -> NloptMlslSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
   @support.validate_tolerance(Some(local_step_tolerance))
   @support.validate_tolerance(local_value_tolerance)
@@ -160,17 +248,20 @@ pub fn nlopt_gn_mlsl(
   }
   let samples_per_round = if population_size == 0 { 4 } else { population_size }
   let (lo, hi, widths) = validate_box(initial, lower, upper)
-  let initial_value = value_only(objective, initial)
-  if widths.all(width => width == 0.0) {
-    return {
-      x: initial.to_owned(),
-      value: initial_value,
-      iterations: 0,
-      evaluations: 1,
-      local_searches: 0,
-      termination: FixedDomain,
+  let sequence = if sobol {
+    guard @rng.nlopt_sobol(initial.length()) is Some(sequence) else {
+      raise OptimizeError::InvalidInput(
+        "NLopt Sobol supports at most 1111 dimensions",
+      )
     }
+    let anticipated = initial.length().reinterpret_as_uint() * 10U +
+      samples_per_round.reinterpret_as_uint()
+    sequence.skip_initial(anticipated)
+    Some(sequence)
+  } else {
+    None
   }
+  let initial_value = value_only(objective, initial)
   let axes = [ for i in 0..<widths.length() => i ]
   let random = @rng.nlopt_mt19937(seed)
   let samples : Array[NloptMlslPoint] = [
@@ -201,9 +292,18 @@ pub fn nlopt_gn_mlsl(
   while !stopped && iterations < max_iterations {
     for _ in 0..<samples_per_round {
       let point = initial.to_owned()
-      // NLopt still draws for fixed coordinates in a partially fixed box.
-      for axis in axes {
-        point[axis] = random.uniform(lower=lo[axis], upper=hi[axis])
+      match sequence {
+        Some(sequence) => {
+          let unit = sequence.next(random)
+          for axis in axes {
+            point[axis] = lo[axis] + widths[axis] * unit[axis]
+          }
+        }
+        None =>
+          // NLopt still draws for fixed coordinates.
+          for axis in axes {
+            point[axis] = random.uniform(lower=lo[axis], upper=hi[axis])
+          }
       }
       let value = value_only(objective, point[:])
       evaluations += 1
