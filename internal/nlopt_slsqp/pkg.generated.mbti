@@ -21,6 +21,8 @@ pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) ->
 
 pub fn quadratic_subproblem(ArrayView[Double], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], Int32, ArrayView[Double], ArrayView[Double], Double?) -> LsqResult raise @common.OptimizeError
 
+pub fn update_bfgs(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double]) -> Array[Double] raise @common.OptimizeError
+
 pub fn update_ldl(ArrayView[Double], ArrayView[Double], Double) -> Array[Double] raise @common.OptimizeError
 
 // Errors
