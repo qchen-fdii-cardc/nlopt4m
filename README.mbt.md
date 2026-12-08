@@ -566,6 +566,8 @@ and active-set deletion. `slsqp_ldp_test.c` checks selected feasible,
 incompatible and empty-constraint least-distance problems.
 `slsqp_lsi_test.c` checks selected constrained and unconstrained
 least-squares solutions, rank deficiency and incompatible constraints.
+`slsqp_hfti_test.c` checks selected full-rank, rank-deficient,
+underdetermined and threshold-dependent least-squares problems.
 Other SLSQP least-squares subproblems and the main solver remain missing;
 these fixtures do not establish full equivalence.
 

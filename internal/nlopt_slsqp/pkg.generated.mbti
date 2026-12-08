@@ -11,6 +11,8 @@ pub fn householder(Bool, Int32, Int32, Int32, Array[Double], Int32, Int32, Doubl
 
 pub fn least_distance(ArrayView[Array[Double]], ArrayView[Double]) -> LdpResult raise @common.OptimizeError
 
+pub fn least_squares_hfti(ArrayView[Array[Double]], ArrayView[Double], Double) -> HftiResult raise @common.OptimizeError
+
 pub fn least_squares_inequalities(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double]) -> LsiResult raise @common.OptimizeError
 
 pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> NnlsResult raise @common.OptimizeError
@@ -18,6 +20,12 @@ pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) ->
 // Errors
 
 // Types and methods
+pub(all) struct HftiResult {
+  solution : Array[Double]
+  rank : Int32
+  residual_norm : Double
+}
+
 pub(all) enum LdpResult {
   Solution(Array[Double], Double, Array[Double])
   Incompatible
