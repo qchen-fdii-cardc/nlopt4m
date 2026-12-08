@@ -695,6 +695,97 @@ static void check_crs2_fixed(void)
     nlopt_destroy(opt);
 }
 
+static double crs_tolerance_objective(unsigned n, const double *x, double *gradient, void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient == NULL);
+    ++*calls;
+    return (x[0] - 0.2) * (x[0] - 0.2) +
+           3.0 * (x[1] - 0.7) * (x[1] - 0.7) + 1.0;
+}
+
+static void check_crs2_tolerance(int scenario)
+{
+    const double lower[] = { -1.0, 0.0 }, upper[] = { 1.0, 2.0 };
+    double x[] = { 0.8, 1.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 2);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 7) > 0);
+    assert(nlopt_set_maxeval(opt, scenario == 7 ? 19 : 1000) > 0);
+    assert(nlopt_set_min_objective(opt, crs_tolerance_objective, &calls) > 0);
+    if (scenario == 0) assert(nlopt_set_ftol_abs(opt, 0.1) > 0);
+    if (scenario == 1) assert(nlopt_set_ftol_rel(opt, 0.1) > 0);
+    if (scenario == 2) assert(nlopt_set_xtol_abs1(opt, 0.1) > 0);
+    if (scenario == 3) assert(nlopt_set_xtol_rel(opt, 0.1) > 0);
+    if (scenario == 4) {
+        const double tolerances[] = { 0.2, 0.05 };
+        assert(nlopt_set_xtol_abs(opt, tolerances) > 0);
+    }
+    if (scenario == 5) {
+        const double weights[] = { 0.1, 10.0 };
+        assert(nlopt_set_x_weights(opt, weights) > 0);
+        assert(nlopt_set_xtol_rel(opt, 0.2) > 0);
+    }
+    if (scenario == 6) {
+        assert(nlopt_set_ftol_abs(opt, 1.0) > 0);
+        assert(nlopt_set_xtol_abs1(opt, 0.5) > 0);
+    }
+    if (scenario == 7) assert(nlopt_set_ftol_abs(opt, 0.1) > 0);
+    static const int expected_calls[] = { 19, 19, 40, 40, 40, 26, 11, 19 };
+    const int function_case = scenario < 2 || scenario >= 6;
+    const double expected_x = scenario == 6 ? 0.232460120021865 :
+        function_case ? 0.5556711142101457 :
+        scenario == 5 ? 0.37267928412671847 : 0.18253036019015487;
+    const double expected_y = scenario == 6 ? 0.96902264491337775 :
+        function_case ? 0.63481691016572261 :
+        scenario == 5 ? 0.7112390054066714 : 0.63717990392007073;
+    const double expected_value = scenario == 6 ? 1.2181732098204019 :
+        function_case ? 1.139248447084517 :
+        scenario == 5 ? 1.0301970808941094 : 1.0121442817295603;
+    assert(nlopt_optimize(opt, x, &value) ==
+           (scenario == 7 ? NLOPT_MAXEVAL_REACHED :
+            function_case ? NLOPT_FTOL_REACHED : NLOPT_XTOL_REACHED));
+    assert(calls == expected_calls[scenario]);
+    assert(fabs(x[0] - expected_x) < 1e-12);
+    assert(fabs(x[1] - expected_y) < 1e-12);
+    assert(fabs(value - expected_value) < 1e-12);
+    nlopt_destroy(opt);
+}
+
+static double crs_fixed_tolerance_objective(unsigned n, const double *x,
+                                            double *gradient, void *data)
+{
+    assert(n == 3 && x[1] == 3.0);
+    const double compact[] = { x[0], x[2] };
+    return crs_tolerance_objective(2, compact, gradient, data);
+}
+
+static void check_crs2_fixed_weights(void)
+{
+    const double lower[] = { -1.0, 3.0, 0.0 }, upper[] = { 1.0, 3.0, 2.0 };
+    const double weights[] = { 0.1, 10.0, 0.2 };
+    double x[] = { 0.8, 3.0, 1.8 }, value;
+    int calls = 0;
+    nlopt_srand(42UL);
+    nlopt_opt opt = nlopt_create(NLOPT_GN_CRS2_LM, 3);
+    assert(opt != NULL);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_population(opt, 7) > 0);
+    assert(nlopt_set_maxeval(opt, 1000) > 0);
+    assert(nlopt_set_xtol_rel(opt, 0.2) > 0);
+    assert(nlopt_set_x_weights(opt, weights) > 0);
+    assert(nlopt_set_min_objective(opt, crs_fixed_tolerance_objective, &calls) > 0);
+    assert(nlopt_optimize(opt, x, &value) == NLOPT_XTOL_REACHED);
+    assert(calls == 26);
+    assert(fabs(value - 1.0301970808941094) < 1e-12);
+    nlopt_destroy(opt);
+}
+
 static void check_unscaled_direct(nlopt_algorithm algorithm)
 {
     const double lower[] = { -9.0, -1.0 };
@@ -1515,6 +1606,8 @@ int main(void)
     check_crs2_trace(19UL);
     check_crs2_plateau();
     check_crs2_fixed();
+    for (int i = 0; i < 8; ++i) check_crs2_tolerance(i);
+    check_crs2_fixed_weights();
     check_unscaled_direct(NLOPT_GN_DIRECT_NOSCAL);
     check_unscaled_direct(NLOPT_GN_DIRECT_L_NOSCAL);
     check_direct_l_noncube();
