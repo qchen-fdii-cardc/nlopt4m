@@ -13,7 +13,11 @@ pub fn alternative_move(AlternativeModel) -> AlternativeMove raise @common.Optim
 
 pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Double, Int32) -> InterpolationUpdate raise @common.OptimizeError
 
+pub fn lagrange_values(LagrangeModel, ArrayView[Double]) -> LagrangeValues raise @common.OptimizeError
+
 pub fn preliminary_model(AdjustedInitial, ArrayView[Double], ArrayView[Double], Double, Int32, (ArrayView[Double]) -> Double raise, max_evaluations~ : Int32, stop_value? : Double) -> PreliminaryModel raise
+
+pub fn replacement_candidate(LagrangeModel, LagrangeValues, ArrayView[Double], Double, exclude_best~ : Bool) -> ReplacementCandidate raise @common.OptimizeError
 
 pub fn scale_problem(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double, ArrayView[Double]) -> ScaledProblem raise @common.OptimizeError
 
@@ -53,6 +57,21 @@ pub(all) struct InterpolationUpdate {
   vlag : Array[Double]
 }
 
+pub(all) struct LagrangeModel {
+  points : Array[Array[Double]]
+  point : Array[Double]
+  bmat : Array[Array[Double]]
+  zmat : Array[Array[Double]]
+  best : Int32
+}
+
+pub(all) struct LagrangeValues {
+  weights : Array[Double]
+  point_products : Array[Double]
+  beta : Double
+  squared_length : Double
+}
+
 pub(all) struct PreliminaryModel {
   base : Array[Double]
   points : Array[Array[Double]]
@@ -72,6 +91,14 @@ pub(all) enum PreliminaryStop {
   Initialized
   StopValue
   EvaluationLimit
+}
+
+pub(all) struct ReplacementCandidate {
+  index : Int32?
+  denominator : Double?
+  scaled_denominator : Double
+  largest_weight : Double
+  unstable : Bool
 }
 
 pub(all) struct ScaledProblem {

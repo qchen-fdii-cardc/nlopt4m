@@ -1,0 +1,48 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_bobyqa INPUT_bobyqa.c OUTPUT_bobyqa-instrumented.c")
+  }
+  let source = @fs.read_text(args[1])
+  let marker = "    vlag[kopt] += one;"
+  guard source.find(marker) is Some(position) &&
+    source[position + marker.length():].to_owned().find(marker) is None else {
+    fail("expected exactly one BOBYQA Lagrange instrumentation point")
+  }
+  let inserted =
+    #|    vlag[kopt] += one;
+    #|    bobyqa_probe_lagrange(*n, *npt, kopt, &xpt[xpt_offset], &xopt[1],
+    #|                          &bmat[bmat_offset], &zmat[zmat_offset], &d__[1],
+    #|                          &vlag[1], &w[*npt + 1], beta, dsq);
+  let replacement_marker = "	if (scaden <= half * biglsq) {"
+  guard source.find(replacement_marker) is Some(_) else {
+    fail("missing BOBYQA replacement-selection instrumentation point")
+  }
+  let replacement_inserted =
+    #|	bobyqa_probe_replacement(*n, *npt, kopt, knew, beta,
+    #|                                 knew > 0 ? denom : 0.0, scaden, biglsq,
+    #|                                 delta, &xopt[1], &vlag[1]);
+    #|	if (scaden <= half * biglsq) {
+  let improved_marker = "	    if (scaden <= half * biglsq) {"
+  guard source.find(improved_marker) is Some(_) else {
+    fail("missing BOBYQA improved-trial instrumentation point")
+  }
+  let improved_inserted =
+    #|            bobyqa_probe_improved(*n, *npt, kopt, knew, beta,
+    #|                                   knew > 0 ? denom : 0.0, scaden, biglsq,
+    #|                                   delta, &xnew[1], &vlag[1]);
+    #|	    if (scaden <= half * biglsq) {
+  let instrumented = source
+    .replace(old=marker, new=inserted)
+    .replace(old=replacement_marker, new=replacement_inserted)
+    .replace(old=improved_marker, new=improved_inserted)
+  @fs.write_text(args[2], instrumented, create_mode=CreateNew)
+}
