@@ -237,7 +237,7 @@ absolute tolerance.
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
 | `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | The independent full-model search is not NEWUOA. Model callbacks, interpolation-matrix updates, and unbounded trust-region and geometry steps are checked against selected C cases; its full solver remains missing. |
-| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND. Model callbacks, interpolation-matrix updates and MMA-based bounded trust-region steps are checked against selected C cases; the full solver remains missing. |
+| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND. Model callbacks, interpolation-matrix updates and MMA-based bounded trust-region and geometry steps are checked against selected C cases; the full solver remains missing. |
 | `LN_BOBYQA` | Related: `search.nlopt_ln_bobyqa` | Separate NLopt-derived solver with model rescue, tested against selected C traces, stops, fixed dimensions, bounds and scaling. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. The original `search.quadratic_search` remains unchanged. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
@@ -492,16 +492,17 @@ cc -std=c11 -O2 -Wall -Wextra -Werror \
 
 The in-progress `newuoa_models_test.c`, `newuoa_update_test.c`,
 `newuoa_trust_region_test.c`, `newuoa_bounded_trust_test.c`, and
-`newuoa_geometry_test.c` check the pinned quadratic, Lagrange and
-spherical-constraint callbacks, selected interpolation-update sign branches,
-bounded and unbounded trust-region steps and unbounded geometry steps. Use
+`newuoa_geometry_test.c`, and `newuoa_bounded_geometry_test.c` check the
+pinned quadratic, Lagrange and spherical-constraint callbacks, selected
+interpolation-update sign branches,
+bounded and unbounded trust-region and geometry steps. Use
 the ordinary BOBYQA fixture command with
 `PATH_TO_NLOPT/src/algs/newuoa` as the algorithm include path.
-For the geometry fixture, add `-fno-inline` to avoid unrelated compiler
+For the geometry fixtures, add `-fno-inline` to avoid unrelated compiler
 maybe-uninitialized warnings in the upstream complete solver.
 The MoonBit components report singular denominators or nonfinite arithmetic
 as errors instead of propagating nonfinite values. These components are not
-a NEWUOA solver; its bounded geometry subproblem is not yet implemented.
+a NEWUOA solver; the remaining denominator repair and main loop are missing.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

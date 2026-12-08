@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn bounded_geometry_step(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Array[Double]], Int32, Int32, Double, ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> BoundedGeometryStep raise
+
 pub fn bounded_trust_region(QuadraticModel, Double, ArrayView[Double], ArrayView[Double], ArrayView[Double]) -> BoundedTrustRegionStep raise
 
 pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Int32, Int32) -> InterpolationUpdate raise @common.OptimizeError
@@ -24,6 +26,13 @@ pub fn unbounded_trust_region(QuadraticModel, Double) -> TrustRegionStep raise @
 // Errors
 
 // Types and methods
+pub(all) struct BoundedGeometryStep {
+  step : Array[Double]
+  alpha : Double
+  evaluations : Int32
+  mma_stop : @nlopt_mma.UnconstrainedStop
+}
+
 pub(all) struct BoundedTrustRegionStep {
   step : Array[Double]
   minimum_curvature : Double

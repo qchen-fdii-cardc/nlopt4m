@@ -8,8 +8,17 @@ pub(all) struct GeometryStep {
 }
 
 ///|
-/// Maximize the modulus of a NEWUOA Lagrange function on a trust sphere.
-pub fn unbounded_geometry_step(
+priv struct GeometryInitial {
+  d : Array[Double]
+  gc : Array[Double]
+  gd : Array[Double]
+  s : Array[Double]
+  hcol : Array[Double]
+  alpha : Double
+}
+
+///|
+fn geometry_initial(
   points : ArrayView[Array[Double]],
   center : ArrayView[Double],
   bmat : ArrayView[Array[Double]],
@@ -17,7 +26,7 @@ pub fn unbounded_geometry_step(
   idz : Int32,
   replacement : Int32,
   radius : Double,
-) -> GeometryStep raise @common.OptimizeError {
+) -> GeometryInitial raise @common.OptimizeError {
   let n = center.length()
   let npt = if points.is_empty() { 0 } else { points[0].length() }
   let nptm = npt - n - 1
@@ -118,11 +127,35 @@ pub fn unbounded_geometry_step(
   check_finite(gc)
   check_finite(gd)
   check_finite(s)
+  { d, gc, gd, s, hcol, alpha, }
+}
+
+///|
+/// Maximize the modulus of a NEWUOA Lagrange function on a trust sphere.
+pub fn unbounded_geometry_step(
+  points : ArrayView[Array[Double]],
+  center : ArrayView[Double],
+  bmat : ArrayView[Array[Double]],
+  zmat : ArrayView[Array[Double]],
+  idz : Int32,
+  replacement : Int32,
+  radius : Double,
+) -> GeometryStep raise @common.OptimizeError {
+  let initial = geometry_initial(
+    points, center, bmat, zmat, idz, replacement, radius,
+  )
+  let n = center.length()
+  let npt = initial.hcol.length()
+  let d = initial.d
+  let gc = initial.gc
+  let gd = initial.gd
+  let s = initial.s
+  let hcol = initial.hcol
   let mut iterc = 0
   for ;; {
     iterc += 1
-    dd = 0.0
-    sp = 0.0
+    let mut dd = 0.0
+    let mut sp = 0.0
     let mut ss = 0.0
     for i in 0..<n {
       dd += d[i] * d[i]
@@ -214,5 +247,5 @@ pub fn unbounded_geometry_step(
       break
     }
   }
-  { step: d, alpha, }
+  { step: d, alpha: initial.alpha, }
 }

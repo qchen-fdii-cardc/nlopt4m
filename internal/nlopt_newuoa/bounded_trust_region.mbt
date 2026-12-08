@@ -23,29 +23,13 @@ pub fn bounded_trust_region(
   }
   let n = model.center.length()
   validate_quadratic(model, model.center)
-  if base.length() != n || lower.length() != n || upper.length() != n {
-    raise @common.OptimizeError::InvalidInput(
-      "invalid NEWUOA bounds dimensions",
-    )
-  }
-  let low = Array::make(n, 0.0)
-  let high = Array::make(n, 0.0)
-  for j in 0..<n {
-    if !base[j].is_finite() ||
-      lower[j].is_nan() ||
-      upper[j].is_nan() ||
-      lower[j] > upper[j] {
-      raise @common.OptimizeError::InvalidInput("invalid NEWUOA bounds")
-    }
-    let relative_lower = lower[j] - base[j] - model.center[j]
-    let relative_upper = upper[j] - base[j] - model.center[j]
-    if (lower[j].is_finite() && !relative_lower.is_finite()) ||
-      (upper[j].is_finite() && !relative_upper.is_finite()) {
-      raise @common.OptimizeError::NumericalFailure("NEWUOA bound overflow")
-    }
-    low[j] = (-radius).max(relative_lower).min(0.0)
-    high[j] = radius.min(relative_upper).max(0.0)
-  }
+  let (low, high) = bounded_step_limits(
+    model.center,
+    radius,
+    base,
+    lower,
+    upper,
+  )
   let result = @nlopt_mma.constrained_minimize(
     Array::make(n, 0.0),
     low,
@@ -89,4 +73,39 @@ pub fn bounded_trust_region(
     evaluations: result.evaluations,
     mma_stop: result.stop,
   }
+}
+
+///|
+fn bounded_step_limits(
+  center : ArrayView[Double],
+  radius : Double,
+  base : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+) -> (Array[Double], Array[Double]) raise @common.OptimizeError {
+  let n = center.length()
+  if base.length() != n || lower.length() != n || upper.length() != n {
+    raise @common.OptimizeError::InvalidInput(
+      "invalid NEWUOA bounds dimensions",
+    )
+  }
+  let low = Array::make(n, 0.0)
+  let high = Array::make(n, 0.0)
+  for j in 0..<n {
+    if !base[j].is_finite() ||
+      lower[j].is_nan() ||
+      upper[j].is_nan() ||
+      lower[j] > upper[j] {
+      raise @common.OptimizeError::InvalidInput("invalid NEWUOA bounds")
+    }
+    let relative_lower = lower[j] - base[j] - center[j]
+    let relative_upper = upper[j] - base[j] - center[j]
+    if (lower[j].is_finite() && !relative_lower.is_finite()) ||
+      (upper[j].is_finite() && !relative_upper.is_finite()) {
+      raise @common.OptimizeError::NumericalFailure("NEWUOA bound overflow")
+    }
+    low[j] = (-radius).max(relative_lower).min(0.0)
+    high[j] = radius.min(relative_upper).max(0.0)
+  }
+  (low, high)
 }
