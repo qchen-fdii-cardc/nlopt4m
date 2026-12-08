@@ -40,7 +40,8 @@ async fn main {
     #|        bmat[*npt + 2 + bmat_dim1] = -0.2;
     #|        bmat[*npt + 1 + 2 * bmat_dim1] = -0.2;
     #|        bmat[*npt + 2 + 2 * bmat_dim1] = 0.6;
-    #|        dsq = d__[1] * d__[1] + d__[2] * d__[2];
+    #|        dsq = newuoa_probe_mode == 2 ? 0.36 :
+    #|              d__[1] * d__[1] + d__[2] * d__[2];
     #|        xoptsq = xopt[1] * xopt[1] + xopt[2] * xopt[2];
     #|    }
     #|/* Calculate VLAG and BETA for the current choice of D. The first NPT */

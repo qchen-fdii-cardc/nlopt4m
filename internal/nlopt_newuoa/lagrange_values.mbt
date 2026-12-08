@@ -10,6 +10,8 @@ pub(all) struct LagrangeValues {
 
 ///|
 /// Compute the interpolation-update vector and denominator coefficient.
+/// Geometry steps use the requested squared radius, even if a bounded
+/// subproblem produces a shorter step.
 pub fn lagrange_values(
   points : ArrayView[Array[Double]],
   center : ArrayView[Double],
@@ -18,13 +20,15 @@ pub fn lagrange_values(
   idz : Int32,
   best : Int32,
   step : ArrayView[Double],
+  squared_length? : Double,
 ) -> LagrangeValues raise @common.OptimizeError {
   let npt = validate_interpolation_geometry(points, center, bmat, zmat, idz)
   let n = center.length()
   if best < 0 ||
     best >= npt ||
     step.length() != n ||
-    step.any(value => !value.is_finite()) {
+    step.any(value => !value.is_finite()) ||
+    (squared_length is Some(length) && (!length.is_finite() || length < 0.0)) {
     raise @common.OptimizeError::InvalidInput("invalid NEWUOA Lagrange values")
   }
   let w = Array::make(npt, 0.0)
@@ -75,6 +79,9 @@ pub fn lagrange_values(
     dx += step[j] * center[j]
     dsq += step[j] * step[j]
     xoptsq += center[j] * center[j]
+  }
+  if squared_length is Some(length) {
+    dsq = length
   }
   beta = dx * dx + dsq * (xoptsq + dx + dx + 0.5 * dsq) + beta - bsum
   vlag[best] += 1.0

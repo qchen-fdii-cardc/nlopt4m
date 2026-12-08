@@ -20,4 +20,21 @@ test "NEWUOA Lagrange values reject invalid indices and overflow" {
   } noraise {
     _ => fail("expected arithmetic overflow")
   }
+  try
+    @nlopt_newuoa.lagrange_values(
+      points,
+      center,
+      bmat,
+      zmat,
+      1,
+      0,
+      [0.0],
+      squared_length=-1.0,
+    )
+  catch {
+    @common.OptimizeError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected invalid squared length")
+  }
 }

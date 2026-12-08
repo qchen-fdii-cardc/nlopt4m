@@ -535,7 +535,8 @@ For the in-progress `newuoa_lagrange_values_test.c`, use
 `instrument_newuoa_lagrange.mbtx` in the same way, name the output
 `newuoa-lagrange-instrumented.c`, and compile with `-O0` instead of `-O2`.
 It checks the update vector and coefficient in one natural solver state and
-one artificial sign-partition and nonzero-BMAT state.
+artificial sign-partition and nonzero-BMAT states, including the geometry-step
+case where the stored squared radius differs from the step's squared length.
 The similarly instrumented `newuoa_model_update_test.c` uses
 `instrument_newuoa_model_update.mbtx` and output name
 `newuoa-model-update-instrumented.c` to check model replacement in one natural
