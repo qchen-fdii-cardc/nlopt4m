@@ -376,7 +376,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.unbounded_quadratic_search"),
+    Some("search.nlopt_ln_newuoa"),
   )
   add_nlopt_family(
     algorithms,
@@ -390,13 +390,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_LN_NEWUOA_BOUND", "NLOPT_LN_BOBYQA"],
+    ["NLOPT_LN_NEWUOA_BOUND"],
     ValueOnly,
     UnconstrainedOrBox,
     NoNonlinearConstraints,
     false,
     Standard,
-    Some("search.quadratic_search"),
+    Some("search.nlopt_ln_newuoa_bound"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_LN_BOBYQA"],
+    ValueOnly,
+    UnconstrainedOrBox,
+    NoNonlinearConstraints,
+    false,
+    Standard,
+    Some("search.nlopt_ln_bobyqa"),
   )
   add_nlopt_family(
     algorithms,

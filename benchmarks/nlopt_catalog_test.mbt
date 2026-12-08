@@ -154,13 +154,17 @@ test "NLopt catalog distinguishes constraints and build requirements" {
       "NLOPT_LN_NEWUOA" => {
         assert_true(algorithm.bounds is UnconstrainedOnly)
         assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.nlopt_ln_newuoa"))
+      }
+      "NLOPT_LN_NEWUOA_BOUND" => {
+        assert_true(algorithm.alignment is Related)
         assert_true(
-          algorithm.related_solver is Some("search.unbounded_quadratic_search"),
+          algorithm.related_solver is Some("search.nlopt_ln_newuoa_bound"),
         )
       }
-      "NLOPT_LN_NEWUOA_BOUND" | "NLOPT_LN_BOBYQA" => {
+      "NLOPT_LN_BOBYQA" => {
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.quadratic_search"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_ln_bobyqa"))
       }
       "NLOPT_LN_SBPLX" => {
         assert_true(algorithm.alignment is Related)
