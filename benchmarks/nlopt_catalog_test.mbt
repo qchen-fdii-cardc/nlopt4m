@@ -146,6 +146,18 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.alignment is Related)
         assert_true(algorithm.related_solver is Some("search.ags"))
       }
+      "NLOPT_GD_STOGO" => {
+        assert_true(algorithm.build is Cxx)
+        assert_true(algorithm.derivative is Gradient)
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.stogo"))
+      }
+      "NLOPT_GD_STOGO_RAND" => {
+        assert_true(algorithm.build is Cxx)
+        assert_true(algorithm.derivative is Gradient)
+        assert_true(algorithm.alignment is Related)
+        assert_true(algorithm.related_solver is Some("search.stogo_rand"))
+      }
       "NLOPT_LD_LBFGS" => assert_true(algorithm.build is Luksan)
       "NLOPT_LD_LBFGS_NOCEDAL" =>
         assert_true(algorithm.build is LegacyUnavailable)

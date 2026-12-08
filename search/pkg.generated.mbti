@@ -53,6 +53,10 @@ pub fn pattern_search((ArrayView[Double]) -> Double raise, ArrayView[Double], Ar
 
 pub fn quadratic_search((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> SearchSolution raise
 
+pub fn stogo((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, cluster_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, local_max_iterations? : Int32, target_value? : Double) -> SearchSolution raise
+
+pub fn stogo_rand((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, random_points? : Int32, gradient_tolerance? : Double, cluster_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, local_max_iterations? : Int32, target_value? : Double) -> SearchSolution raise
+
 pub fn subplex((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> SearchSolution raise
 
 pub fn unbounded_quadratic_search((ArrayView[Double]) -> Double raise, ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (SearchEvent) -> SearchControl raise) -> SearchSolution raise

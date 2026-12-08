@@ -89,6 +89,10 @@ pub fn sqp_with_restoration((ArrayView[Double]) -> @constrained.ConstrainedEvalu
 
 pub fn steihaug(ArrayView[Double], Double, (ArrayView[Double]) -> Array[Double] raise, relative_tolerance? : Double, max_iterations? : Int32) -> @local.SteihaugStep raise
 
+pub fn stogo((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], gradient_tolerance? : Double, cluster_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, local_max_iterations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
+pub fn stogo_rand((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], seed? : UInt64, random_points? : Int32, gradient_tolerance? : Double, cluster_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, local_max_iterations? : Int32, target_value? : Double) -> @search.SearchSolution raise
+
 pub fn strong_wolfe(Double, ArrayView[Double], ArrayView[Double], (Double) -> (Double, Array[Double]) raise, sufficient_decrease? : Double, curvature? : Double, initial_step? : Double, maximum_step? : Double, max_evaluations? : Int32) -> @line_search.WolfeStep raise
 
 pub fn subplex((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step? : Double, step_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, observer? : (@search.SearchEvent) -> @search.SearchControl raise) -> @search.SearchSolution raise

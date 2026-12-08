@@ -207,13 +207,23 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
   )
   add_nlopt_family(
     algorithms,
-    ["NLOPT_GD_STOGO", "NLOPT_GD_STOGO_RAND"],
+    ["NLOPT_GD_STOGO"],
     Gradient,
     FiniteBox,
     NoNonlinearConstraints,
     false,
     Cxx,
-    None,
+    Some("search.stogo"),
+  )
+  add_nlopt_family(
+    algorithms,
+    ["NLOPT_GD_STOGO_RAND"],
+    Gradient,
+    FiniteBox,
+    NoNonlinearConstraints,
+    false,
+    Cxx,
+    Some("search.stogo_rand"),
   )
   add_nlopt_family(
     algorithms,

@@ -4,6 +4,7 @@ import {
   "qchen-fdii-cardc/nlopt4m/constrained",
   "qchen-fdii-cardc/nlopt4m/local",
   "qchen-fdii-cardc/nlopt4m/internal/bounds",
+  "qchen-fdii-cardc/nlopt4m/internal/linalg",
   "qchen-fdii-cardc/nlopt4m/internal/rng",
   "qchen-fdii-cardc/nlopt4m/internal/support",
   "moonbitlang/core/random",

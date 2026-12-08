@@ -93,6 +93,7 @@ all `*-style` searches are independent variants.
 | `direct_l`, `direct_l_noscal`, `direct_l_rand`, `direct_l_rand_noscal` | [Gablonsky and Kelley](#ref-direct-l) | Local bias and seeded random splitting are independent variants; random splitting and unscaled variants are not claimed to reproduce the paper or NLopt. |
 | `direct_constrained`, `direct_l_constrained` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l); see [NLopt's description of original DIRECT](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#direct-and-direct-l) for the infeasibility extension | Scores infeasible centers from nearby feasible centers and otherwise uses a fallback; the independent selection, initialization and stopping rules differ from the original implementation. |
 | `ags` | [Sergeyev and Markin](#ref-ags); [NLopt AGS source](https://github.com/stevengj/nlopt/tree/88c424d4f458412787df96fcc95218acbca224fd/src/algs/ags) | Uses the indexed constraint scheme, space-filling curve and interval characteristics. Sequential endpoint initialization, Hölder estimation, tolerance, budget and stopping differ from NLopt; there is no local refinement. The finite curve limits resolution and the method is not guaranteed to find a global optimum. |
+| `stogo`, `stogo_rand` | [Madsen and Zertchaninov](#ref-stogo), [Zertchaninov and Madsen](#ref-stogo-report) | Uses the paper's box candidate/deferred sets, clustered stationary points, center/axis sampling and BFGS dogleg searches. Random starts supplement rather than replace deterministic starts. Projected domain bounds, numerical safeguards, maximum local iterations and stopping differ from NLopt. Lower bounds are estimates, not certificates. |
 | `pattern_search` | [Kolda et al.](#ref-direct-search) | Coordinate polling on a finite box; this is not a claim to implement all generalized pattern-search methods in the survey. |
 | `nelder_mead` | [Nelder and Mead](#ref-nelder-mead) | Simplex operations are projected onto finite bounds, unlike the original unconstrained method; projection can collapse a simplex. |
 | `subplex` | [Nelder and Mead](#ref-nelder-mead), [NLopt's description of Rowan's Subplex thesis](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#sbplx-based-on-subplex) | Applies bounded Nelder-Mead to adaptively grouped subspaces. This is a related independent variant; a direct URL for Rowan's thesis has not been verified here. |
@@ -116,6 +117,12 @@ against the pinned NLopt source. A separate constrained smoke test checks that
 both implementations find a feasible target while evaluating constraints in
 order; different budgets and stopping rules prevent interpreting this as
 algorithm parity or a performance comparison.
+The StoGO dogleg and BFGS implementation is adapted from the MIT-licensed
+NLopt StoGO source by S. Zertchaninov and K. Madsen; its notice is retained in
+`search/stogo_local.mbt`. Its structure was checked against the preprint and
+the accompanying technical report, not proved equivalent. Deterministic
+StoGO in nlopt4m and both fixed-version NLopt variants reach the same
+Rosenbrock target in smoke tests; these tests are not a benchmark.
 
 ### References
 
@@ -128,6 +135,8 @@ algorithm parity or a performance comparison.
 - <a id="ref-direct"></a>D. R. Jones, C. D. Perttunen and B. E. Stuckman, “Lipschitzian optimization without the Lipschitz constant,” 1993. [DOI](https://doi.org/10.1007/BF00941892).
 - <a id="ref-direct-l"></a>J. M. Gablonsky and C. T. Kelley, “A Locally-Biased form of the DIRECT Algorithm,” 2001. [DOI](https://doi.org/10.1023/A:1017930332101).
 - <a id="ref-ags"></a>Y. D. Sergeyev and D. L. Markin, “An algorithm for solving global optimization problems with nonlinear constraints,” 1995. [DOI](https://doi.org/10.1007/BF01099650).
+- <a id="ref-stogo"></a>K. Madsen and S. Zertchaninov, “Global Optimization using Branch-and-Bound,” unpublished preprint, 1998. [PDF in pinned NLopt source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/stogo/paper.pdf).
+- <a id="ref-stogo-report"></a>S. Zertchaninov and K. Madsen, “A C++ Programme for Global Optimization,” IMM-REP-1998-04, Technical University of Denmark, 1998. [PDF in pinned NLopt source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/stogo/techreport.pdf).
 - <a id="ref-direct-search"></a>T. G. Kolda, R. M. Lewis and V. Torczon, “Optimization by Direct Search: New Perspectives on Some Classical and Modern Methods,” 2003. [DOI](https://doi.org/10.1137/S003614450242889).
 - <a id="ref-nelder-mead"></a>J. A. Nelder and R. Mead, “A Simplex Method for Function Minimization,” 1965. [DOI](https://doi.org/10.1093/comjnl/7.4.308).
 - <a id="ref-newuoa"></a>M. J. D. Powell, “The NEWUOA software for unconstrained optimization without derivatives,” 2006. [DOI](https://doi.org/10.1007/0-387-30065-1_16).
@@ -166,7 +175,7 @@ are missing from nlopt4m.
 | `GN_DIRECT_L`, `GN_DIRECT_L_NOSCAL` | Related: `search.direct_l`, `search.direct_l_noscal` | Compare locally biased selection, ties, stopping, and edge cases against the pinned reference; these are not yet verified equivalent. |
 | `GN_DIRECT_L_RAND`, `GN_DIRECT_L_RAND_NOSCAL` | Related: `search.direct_l_rand`, `search.direct_l_rand_noscal` | Compare stochastic subdivision, random streams, selection and stopping against the pinned reference; these are not yet verified equivalent. |
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.direct_constrained`, `search.direct_l_constrained` | Compare the original implementation's infeasible-rectangle handling, selection and stopping. These independent inequality-capable methods are not the original implementations. |
-| `GD_STOGO`, `GD_STOGO_RAND` | Missing | Implement deterministic and randomized StoGO. NLopt's reference implementations require C++ support. |
+| `GD_STOGO`, `GD_STOGO_RAND` | Related: `search.stogo`, `search.stogo_rand` | Compare box reduction, BFGS dogleg steps, bound handling, random sampling and stopping. These independent variants are not NLopt equivalents; its reference requires C++ support. |
 | `GN_CRS2_LM` | Related: `search.crs2_lm` | Compare stochastic population, mutation, stopping, and edge cases against the pinned reference; it is not yet verified equivalent. |
 | `GN_MLSL`, `G_MLSL` | Related: `search.mlsl_nelder_mead` | Compare stochastic sampling and clustering with the pinned reference; add configurable subsidiary solvers. |
 | `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.mlsl_halton_nelder_mead` | Add Sobol sampling and configurable subsidiary solvers; the current deterministic Halton sequence differs from NLopt. |

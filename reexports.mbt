@@ -20,6 +20,8 @@ pub using @line_search {armijo, strong_wolfe, type ArmijoStep, type WolfeStep}
 ///|
 pub using @search {
   ags,
+  stogo,
+  stogo_rand,
   direct,
   direct_constrained,
   direct_l_constrained,

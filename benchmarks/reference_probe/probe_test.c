@@ -303,6 +303,40 @@ static void check_ags_indexed_constraints(void)
     nlopt_destroy(opt);
 }
 
+static double stogo_rosenbrock(unsigned n, const double *x, double *gradient,
+                               void *data)
+{
+    int *calls = data;
+    assert(n == 2 && gradient != NULL);
+    assert(x[0] >= -2.0 && x[0] <= 2.0 && x[1] >= -2.0 && x[1] <= 2.0);
+    ++*calls;
+    const double a = 1.0 - x[0];
+    const double b = x[1] - x[0] * x[0];
+    gradient[0] = -2.0 * a - 400.0 * x[0] * b;
+    gradient[1] = 200.0 * b;
+    return a * a + 100.0 * b * b;
+}
+
+static void check_stogo_rosenbrock(nlopt_algorithm algorithm)
+{
+    const double lower[] = { -2.0, -2.0 };
+    const double upper[] = { 2.0, 2.0 };
+    double x[] = { 0.0, 0.0 };
+    double value;
+    int calls = 0;
+    nlopt_opt opt = nlopt_create(algorithm, 2);
+    assert(opt != NULL);
+    nlopt_srand(42);
+    assert(nlopt_set_lower_bounds(opt, lower) > 0);
+    assert(nlopt_set_upper_bounds(opt, upper) > 0);
+    assert(nlopt_set_min_objective(opt, stogo_rosenbrock, &calls) > 0);
+    assert(nlopt_set_stopval(opt, 1e-6) > 0);
+    assert(nlopt_set_maxeval(opt, 2000) > 0);
+    assert(nlopt_optimize(opt, x, &value) > 0);
+    assert(value <= 1e-6 && calls > 0);
+    nlopt_destroy(opt);
+}
+
 static void check_esch_initialization(void)
 {
     const double lower[] = { -1.0, -1.0 };
@@ -432,6 +466,8 @@ int main(void)
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT);
     check_original_direct_inequality(NLOPT_GN_ORIG_DIRECT_L);
     check_ags_indexed_constraints();
+    check_stogo_rosenbrock(NLOPT_GD_STOGO);
+    check_stogo_rosenbrock(NLOPT_GD_STOGO_RAND);
     check_esch_initialization();
     check_ccsa_initialization(NLOPT_LD_CCSAQ);
     check_ccsa_initialization(NLOPT_LD_MMA);
