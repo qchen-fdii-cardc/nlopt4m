@@ -521,6 +521,11 @@ cc -std=c11 -O2 -fno-inline -Wall -Wextra -Werror \
 The instrumentation refuses to overwrite an existing output. The bounded
 initialization clips evaluated points to the box, while retaining the
 unclipped interpolation displacements, as in the pinned implementation.
+For the in-progress `newuoa_lagrange_values_test.c`, use
+`instrument_newuoa_lagrange.mbtx` in the same way, name the output
+`newuoa-lagrange-instrumented.c`, and compile with `-O0` instead of `-O2`.
+It checks the update vector and coefficient in one natural solver state and
+one artificial sign-partition and nonzero-BMAT state.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

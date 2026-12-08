@@ -18,29 +18,24 @@ priv struct GeometryInitial {
 }
 
 ///|
-fn geometry_initial(
+fn validate_interpolation_geometry(
   points : ArrayView[Array[Double]],
   center : ArrayView[Double],
   bmat : ArrayView[Array[Double]],
   zmat : ArrayView[Array[Double]],
   idz : Int32,
-  replacement : Int32,
-  radius : Double,
-) -> GeometryInitial raise @common.OptimizeError {
+) -> Int32 raise @common.OptimizeError {
   let n = center.length()
   let npt = if points.is_empty() { 0 } else { points[0].length() }
   let nptm = npt - n - 1
   if n == 0 ||
     nptm <= 0 ||
+    npt.to_int64() + n.to_int64() > 2147483647L ||
     points.length() != n ||
     bmat.length() != n ||
     zmat.length() != nptm ||
-    replacement < 0 ||
-    replacement >= npt ||
     idz < 1 ||
     idz > nptm + 1 ||
-    !radius.is_finite() ||
-    radius <= 0.0 ||
     center.any(value => !value.is_finite()) {
     raise @common.OptimizeError::InvalidInput("invalid NEWUOA geometry input")
   }
@@ -60,6 +55,28 @@ fn geometry_initial(
     if column.length() != npt || column.any(value => !value.is_finite()) {
       raise @common.OptimizeError::InvalidInput("invalid NEWUOA geometry ZMAT")
     }
+  }
+  npt
+}
+
+///|
+fn geometry_initial(
+  points : ArrayView[Array[Double]],
+  center : ArrayView[Double],
+  bmat : ArrayView[Array[Double]],
+  zmat : ArrayView[Array[Double]],
+  idz : Int32,
+  replacement : Int32,
+  radius : Double,
+) -> GeometryInitial raise @common.OptimizeError {
+  let npt = validate_interpolation_geometry(points, center, bmat, zmat, idz)
+  let n = center.length()
+  let nptm = npt - n - 1
+  if replacement < 0 ||
+    replacement >= npt ||
+    !radius.is_finite() ||
+    radius <= 0.0 {
+    raise @common.OptimizeError::InvalidInput("invalid NEWUOA geometry input")
   }
   let hcol = Array::make(npt, 0.0)
   for j in 0..<nptm {

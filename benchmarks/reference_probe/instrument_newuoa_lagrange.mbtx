@@ -1,0 +1,54 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_newuoa_lagrange INPUT_newuoa.c OUTPUT_newuoa-instrumented.c")
+  }
+  let source = @fs.read_text(args[1])
+  let marker =
+    #|/* If KNEW is positive and if the cancellation in DENOM is unacceptable, */
+  guard source.find(marker) is Some(position) &&
+    source[position + marker.length():].to_owned().find(marker) is None else {
+    fail("expected exactly one NEWUOA Lagrange instrumentation point")
+  }
+  let inserted =
+    #|    newuoa_probe_lagrange(*n, *npt, *ndim, idz, kopt - 1,
+    #|                           &xpt[xpt_offset], &xopt[1], &bmat[bmat_offset],
+    #|                           &zmat[zmat_offset], &d__[1], &w[1], &vlag[1], beta);
+    #|    return NLOPT_SUCCESS;
+    #|/* If KNEW is positive and if the cancellation in DENOM is unacceptable, */
+  let start_marker =
+    #|/* Calculate VLAG and BETA for the current choice of D. The first NPT */
+  guard source.find(start_marker) is Some(start_position) &&
+    source[start_position + start_marker.length():].to_owned().find(start_marker) is None else {
+    fail("expected exactly one NEWUOA Lagrange setup point")
+  }
+  let start_inserted =
+    #|    if (newuoa_probe_mode) {
+    #|        idz = 2;
+    #|        kopt = 2;
+    #|        xopt[1] = 0.1; xopt[2] = -0.15;
+    #|        d__[1] = 0.1; d__[2] = 0.2;
+    #|        bmat[*npt + 1 + bmat_dim1] = 0.4;
+    #|        bmat[*npt + 2 + bmat_dim1] = -0.2;
+    #|        bmat[*npt + 1 + 2 * bmat_dim1] = -0.2;
+    #|        bmat[*npt + 2 + 2 * bmat_dim1] = 0.6;
+    #|        dsq = d__[1] * d__[1] + d__[2] * d__[2];
+    #|        xoptsq = xopt[1] * xopt[1] + xopt[2] * xopt[2];
+    #|    }
+    #|/* Calculate VLAG and BETA for the current choice of D. The first NPT */
+  @fs.write_text(
+    args[2],
+    source.replace(old=marker, new=inserted).replace(
+      old=start_marker, new=start_inserted,
+    ),
+    create_mode=CreateNew,
+  )
+}
