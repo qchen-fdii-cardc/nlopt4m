@@ -236,8 +236,8 @@ absolute tolerance.
 | `LN_SBPLX` | Related: `search.nlopt_ln_sbplx` (alias of `search.nlopt_subplex`) | NLopt-derived subspace and simplex core; 2D trial sequence, six tolerance stops, fixed-coordinate weights and 6D subspace transitions are checked against the pinned reference. Time limits remain unsupported and equal-progress tie sorting may differ. The independent `search.subplex` remains available. |
 | `LN_PRAXIS` | Related: `search.nlopt_ln_praxis` | Separate NLopt-derived PRAXIS, checked against pinned C trajectories and selected stops. Its scalar initial step, common absolute tolerance, per-call seeded random stream and extra iteration limit are documented restrictions; time limits, cancellation and per-coordinate tolerances or weights are unsupported. The original independent methods remain unchanged. |
 | `LN_COBYLA` | Related: `search.nlopt_ln_cobyla` | Separate NLopt-derived solver with selected constrained and unconstrained traces, unequal or negative steps, fixed and unbounded coordinates, and stopping conditions checked against the pinned C reference. It uses combined callbacks, an additional iteration limit and explicit finite-value checks; time limits, cancellation and weighted tolerances are unsupported. Full equivalence is not established. The existing independent method is unchanged. |
-| `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | The independent full-model search is not NEWUOA. Model callbacks, interpolation-matrix updates, and unbounded trust-region and geometry steps are checked against selected C cases; its full solver remains missing. |
-| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND. Model callbacks, interpolation-matrix updates and MMA-based bounded trust-region and geometry steps are checked against selected C cases; the full solver remains missing. |
+| `LN_NEWUOA` | Related: `search.unbounded_quadratic_search` | The independent full-model search is not NEWUOA. Initialization, model callbacks, interpolation-matrix updates, and unbounded trust-region and geometry steps are checked against selected C cases; its full solver remains missing. |
+| `LN_NEWUOA_BOUND` | Related: `search.quadratic_search` | The independent full-model search is not NEWUOA_BOUND. Initialization, model callbacks, interpolation-matrix updates and MMA-based bounded trust-region and geometry steps are checked against selected C cases; the full solver remains missing. |
 | `LN_BOBYQA` | Related: `search.nlopt_ln_bobyqa` | Separate NLopt-derived solver with model rescue, tested against selected C traces, stops, fixed dimensions, bounds and scaling. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. The original `search.quadratic_search` remains unchanged. |
 | `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
 | `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
@@ -503,6 +503,24 @@ maybe-uninitialized warnings in the upstream complete solver.
 The MoonBit components report singular denominators or nonfinite arithmetic
 as errors instead of propagating nonfinite values. These components are not
 a NEWUOA solver; the remaining denominator repair and main loop are missing.
+The initialization fixture additionally instruments a separate source copy
+to capture the state immediately before the main loop:
+
+```sh
+moon run --target native benchmarks/reference_probe/instrument_newuoa_initial.mbtx \
+  PATH_TO_NLOPT/src/algs/newuoa/newuoa.c PATH_TO_SCRATCH/newuoa-instrumented.c
+cc -std=c11 -O2 -fno-inline -Wall -Wextra -Werror \
+  -IPATH_TO_SCRATCH -IPATH_TO_NLOPT/src/algs/newuoa \
+  -IPATH_TO_NLOPT/src/util -IPATH_TO_NLOPT/src/api -IPATH_TO_NLOPT_BUILD \
+  benchmarks/reference_probe/newuoa_initial_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o newuoa-initial-test
+./newuoa-initial-test
+```
+
+The instrumentation refuses to overwrite an existing output. The bounded
+initialization clips evaluated points to the box, while retaining the
+unclipped interpolation displacements, as in the pinned implementation.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

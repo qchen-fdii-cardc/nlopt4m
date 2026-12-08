@@ -1,0 +1,32 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 3 else {
+    fail("usage: instrument_newuoa_initial INPUT_newuoa.c OUTPUT_newuoa-instrumented.c")
+  }
+  let source = @fs.read_text(args[1])
+  let marker =
+    #|/* Begin the iterative procedure, because the initial model is complete. */
+  guard source.find(marker) is Some(position) &&
+    source[position + marker.length():].to_owned().find(marker) is None else {
+    fail("expected exactly one NEWUOA initialization instrumentation point")
+  }
+  let inserted =
+    #|    newuoa_probe_initial(*n, *npt, *ndim, kopt - 1, &xbase[1],
+    #|                          &xpt[xpt_offset], &fval[1], &gq[1], &hq[1],
+    #|                          &pq[1], &bmat[bmat_offset], &zmat[zmat_offset]);
+    #|    return NLOPT_SUCCESS;
+    #|/* Begin the iterative procedure, because the initial model is complete. */
+  @fs.write_text(
+    args[2],
+    source.replace(old=marker, new=inserted),
+    create_mode=CreateNew,
+  )
+}
