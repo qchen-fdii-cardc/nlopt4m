@@ -56,6 +56,27 @@ pub fn quadratic_model(
   model : QuadraticModel,
   step : ArrayView[Double],
 ) -> ModelEvaluation raise @common.OptimizeError {
+  validate_quadratic(model, step)
+  let n = model.center.length()
+  let position = [ for i in 0..<n => model.center[i] + step[i] ]
+  check_finite(position)
+  let product = hessian_product(model, position)
+  let gradient = Array::make(n, 0.0)
+  let mut value = 0.0
+  for i in 0..<n {
+    value += (model.gradient[i] + 0.5 * product[i]) * position[i]
+    gradient[i] = model.gradient[i] + product[i]
+  }
+  check_finite(gradient)
+  check_finite([value])
+  { value, gradient, }
+}
+
+///|
+fn validate_quadratic(
+  model : QuadraticModel,
+  step : ArrayView[Double],
+) -> Unit raise @common.OptimizeError {
   let n = model.center.length()
   validate_points(model.points, model.center, step, model.implicit_hessian)
   let wide_n = n.to_int64()
@@ -65,8 +86,14 @@ pub fn quadratic_model(
     model.hessian.any(value => !value.is_finite()) {
     raise @common.OptimizeError::InvalidInput("invalid NEWUOA quadratic model")
   }
-  let position = [ for i in 0..<n => model.center[i] + step[i] ]
-  check_finite(position)
+}
+
+///|
+fn hessian_product(
+  model : QuadraticModel,
+  position : ArrayView[Double],
+) -> Array[Double] raise @common.OptimizeError {
+  let n = model.center.length()
   let product = Array::make(n, 0.0)
   for k in 0..<model.implicit_hessian.length() {
     let mut dot = 0.0
@@ -88,16 +115,8 @@ pub fn quadratic_model(
     product[j] += model.hessian[h] * position[j]
     h += 1
   }
-  let gradient = Array::make(n, 0.0)
-  let mut value = 0.0
-  for i in 0..<n {
-    value += (model.gradient[i] + 0.5 * product[i]) * position[i]
-    gradient[i] = model.gradient[i] + product[i]
-  }
   check_finite(product)
-  check_finite(gradient)
-  check_finite([value])
-  { value, gradient, }
+  product
 }
 
 ///|
