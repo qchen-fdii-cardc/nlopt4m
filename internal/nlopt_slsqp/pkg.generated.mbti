@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_slsqp"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn householder(Bool, Int32, Int32, Int32, Array[Double], Int32, Int32, Double, Array[Double], Int32, Int32, Int32, Int32) -> Double raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

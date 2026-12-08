@@ -557,6 +557,10 @@ differences; these limited cases do not establish full equivalence.
 `newuoa_public_test.c` uses the ordinary public-API fixture command and checks
 unequal steps, a fixed axis, selected stops, and the pinned bounded solver's
 out-of-bounds returned point after clipped initialization.
+The in-progress `slsqp_householder_test.c` uses the ordinary fixture command
+with `PATH_TO_NLOPT/src/algs/slsqp` as the algorithm include path and `-O0`.
+It checks selected Householder construction, application, strided and aliased
+cases; the SLSQP least-squares subproblems and main solver remain missing.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
