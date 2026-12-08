@@ -9,11 +9,19 @@ import {
 // Values
 pub fn householder(Bool, Int32, Int32, Int32, Array[Double], Int32, Int32, Double, Array[Double], Int32, Int32, Int32, Int32) -> Double raise @common.OptimizeError
 
+pub fn least_distance(ArrayView[Array[Double]], ArrayView[Double]) -> LdpResult raise @common.OptimizeError
+
 pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> NnlsResult raise @common.OptimizeError
 
 // Errors
 
 // Types and methods
+pub(all) enum LdpResult {
+  Solution(Array[Double], Double, Array[Double])
+  Incompatible
+  IterationLimit
+}
+
 pub(all) struct NnlsResult {
   matrix : Array[Array[Double]]
   rhs : Array[Double]
