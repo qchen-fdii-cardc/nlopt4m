@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn interpolation_update(ArrayView[Array[Double]], ArrayView[Array[Double]], ArrayView[Double], Double, Int32, Int32) -> InterpolationUpdate raise @common.OptimizeError
+
 pub fn lagrange_model(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Bool) -> ModelEvaluation raise @common.OptimizeError
 
 pub fn quadratic_model(QuadraticModel, ArrayView[Double]) -> ModelEvaluation raise @common.OptimizeError
@@ -15,6 +17,13 @@ pub fn sphere_constraint(ArrayView[Double], Double) -> ModelEvaluation raise @co
 // Errors
 
 // Types and methods
+pub(all) struct InterpolationUpdate {
+  bmat : Array[Array[Double]]
+  zmat : Array[Array[Double]]
+  vlag : Array[Double]
+  idz : Int32
+}
+
 pub(all) struct ModelEvaluation {
   value : Double
   gradient : Array[Double]
