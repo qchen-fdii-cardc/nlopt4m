@@ -11,6 +11,7 @@ import {
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_cobyla",
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_praxis",
   "qchen-fdii-cardc/nlopt4m/internal/nlopt_orig_direct",
+  "qchen-fdii-cardc/nlopt4m/internal/nlopt_stogo",
   "qchen-fdii-cardc/nlopt4m/internal/rng",
   "qchen-fdii-cardc/nlopt4m/internal/support",
   "moonbitlang/core/random",

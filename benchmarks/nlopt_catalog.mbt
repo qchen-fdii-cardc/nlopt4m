@@ -213,7 +213,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Cxx,
-    Some("search.stogo"),
+    Some("search.nlopt_gd_stogo"),
   )
   add_nlopt_family(
     algorithms,
@@ -223,7 +223,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     NoNonlinearConstraints,
     false,
     Cxx,
-    Some("search.stogo_rand"),
+    Some("search.nlopt_gd_stogo_rand"),
   )
   add_nlopt_family(
     algorithms,

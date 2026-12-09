@@ -58,6 +58,10 @@ pub fn nlopt_auglag_eq((ArrayView[Double]) -> ValueConstraints raise, ArrayView[
 
 pub fn nlopt_auglag_slsqp((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, pass_inequalities_to_local? : Bool, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> NloptAuglagSlsqpSolution raise
 
+pub fn nlopt_gd_stogo((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> NloptStogoSolution raise
+
+pub fn nlopt_gd_stogo_rand((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, random_points? : Int32, max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> NloptStogoSolution raise
+
 pub fn nlopt_gn_ags((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, target_value? : Double) -> NloptAgsSolution raise
 
 pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> NloptCrsSolution raise
@@ -541,6 +545,24 @@ pub(all) enum NloptSimplexTermination {
   FixedDomain
   IterationLimit
   EvaluationLimit
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptStogoSolution {
+  x : Array[Double]
+  value : Double
+  evaluations : Int32
+  objective_calls : Int32
+  boxes : Int32
+  termination : NloptStogoTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptStogoTermination {
+  EvaluationLimit
+  StopValue
+  BoxLimit
+  FixedDomain
 }
 
 #derive(Eq, @debug.Debug)

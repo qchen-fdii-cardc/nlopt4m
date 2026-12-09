@@ -8,7 +8,11 @@ import {
 }
 
 // Values
+pub fn local_search((ArrayView[Double]) -> (Double, Array[Double]) raise, Box, Box, Trial, Double, remaining_evaluations~ : Int32) -> LocalResult raise
+
 pub fn lower_bound(Box, Double) -> Double raise @common.OptimizeError
+
+pub fn minimize((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], random_count~ : Int32, seed~ : UInt64, max_evaluations~ : Int32, max_boxes~ : Int32, target_value? : Double) -> Solution raise
 
 pub fn random_samples(Box, Int32, @rng.NloptMt19937) -> Array[Array[Double]] raise @common.OptimizeError
 
@@ -24,6 +28,38 @@ pub(all) struct Box {
   lower : Array[Double]
   upper : Array[Double]
   trials : Array[Trial]
+}
+
+#derive(@debug.Debug)
+pub(all) struct LocalResult {
+  trial : Trial
+  status : LocalStatus
+  evaluations : Int32
+  max_gradient : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LocalStatus {
+  New
+  Old
+  Outside
+  EvaluationLimit
+  IterationLimit
+}
+
+#derive(@debug.Debug)
+pub(all) struct Solution {
+  best : Trial
+  evaluations : Int32
+  boxes : Int32
+  stop : Stop
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Stop {
+  EvaluationLimit
+  TargetReached
+  BoxLimit
 }
 
 #derive(@debug.Debug)

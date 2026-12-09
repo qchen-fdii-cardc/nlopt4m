@@ -85,6 +85,10 @@ pub fn nlopt_gd_mlsl((ArrayView[Double]) -> Double raise, ArrayView[Double], Arr
 
 pub fn nlopt_gd_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
 
+pub fn nlopt_gd_stogo((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> @search.NloptStogoSolution raise
+
+pub fn nlopt_gd_stogo_rand((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, random_points? : Int32, max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> @search.NloptStogoSolution raise
+
 pub fn nlopt_gn_ags((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, target_value? : Double) -> @search.NloptAgsSolution raise
 
 pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptCrsSolution raise
@@ -297,6 +301,10 @@ pub using @search {type NloptSimplexTermination}
 pub using @constrained {type NloptSlsqpSolution}
 
 pub using @constrained {type NloptSlsqpTermination}
+
+pub using @search {type NloptStogoSolution}
+
+pub using @search {type NloptStogoTermination}
 
 pub using @common {type OptimizeError}
 
