@@ -7,6 +7,8 @@
 pub(all) enum Stop {
   EvaluationLimit
   IterationLimit
+  StopValue
+  ParameterTolerance
 }
 
 ///|
@@ -156,8 +158,17 @@ pub fn minimize(
   locally_biased~ : Bool,
   max_evaluations~ : Int32,
   max_iterations~ : Int32,
+  target_value? : Double,
+  relative_step_tolerance~ : Double = 0.0,
+  sigma_relative_tolerance~ : Double = 0.0,
 ) -> Solution raise {
-  if max_evaluations <= 0 || max_iterations < 0 {
+  if max_evaluations <= 0 ||
+    max_iterations < 0 ||
+    (target_value is Some(target) && !target.is_finite()) ||
+    !relative_step_tolerance.is_finite() ||
+    relative_step_tolerance < 0.0 ||
+    !sigma_relative_tolerance.is_finite() ||
+    sigma_relative_tolerance < 0.0 {
     raise @common.OptimizeError::InvalidInput("invalid original DIRECT limit")
   }
   let state = initialize(lower, upper, point => (objective(point), true))
@@ -251,6 +262,39 @@ pub fn minimize(
       )
     }
     iterations += 1
+    let best_rectangle = points[best].rectangle
+    if relative_step_tolerance > 0.0 {
+      let (level, _) = rectangle_level(
+        best_rectangle.depth,
+        locally_biased=false,
+      )
+      let mut divisor = 1.0
+      for _ in 0..<level {
+        divisor *= 3.0
+      }
+      let volume_percent = 1.0 / divisor * 100.0
+      let limit_percent = @math.pow(relative_step_tolerance, n.to_double()) *
+        100.0
+      if limit_percent > 0.0 && volume_percent <= limit_percent {
+        stop = ParameterTolerance
+        break
+      }
+    }
+    if sigma_relative_tolerance > 0.0 {
+      let (level, _) = rectangle_level(best_rectangle.depth, locally_biased~)
+      if level_size(level, n, locally_biased) <=
+        sigma_relative_tolerance * 100.0 {
+        stop = ParameterTolerance
+        break
+      }
+    }
+    if target_value is Some(target) {
+      let divisor = if target == 0.0 { 1.0 } else { target.abs() }
+      if (best_value - target) * 100.0 / divisor <= 0.0 {
+        stop = StopValue
+        break
+      }
+    }
     if points.length() > max_evaluations {
       stop = EvaluationLimit
       break

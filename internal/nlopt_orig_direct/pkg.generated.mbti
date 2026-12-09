@@ -15,7 +15,7 @@ pub fn divide_rectangles(Rectangle, Array[Rectangle], ArrayView[Double]) -> Unit
 
 pub fn initialize(ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Bool) raise) -> InitialState raise
 
-pub fn minimize((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], locally_biased~ : Bool, max_evaluations~ : Int32, max_iterations~ : Int32) -> Solution raise
+pub fn minimize((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], locally_biased~ : Bool, max_evaluations~ : Int32, max_iterations~ : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> Solution raise
 
 pub fn rectangle_level(ArrayView[Int32], locally_biased~ : Bool) -> (Int32, Array[Int32]) raise @common.OptimizeError
 
@@ -69,6 +69,8 @@ pub(all) struct Solution {
 pub(all) enum Stop {
   EvaluationLimit
   IterationLimit
+  StopValue
+  ParameterTolerance
 }
 
 // Type aliases
