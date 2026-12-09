@@ -11,6 +11,12 @@ The solver packages have no native optimizer dependency and support MoonBit's
 Wasm, Wasm GC, JavaScript, and native targets. The file-summary command is
 native-only.
 
+The `qchen-fdii-cardc/nlopt4m/nlopt` package collects the NLopt-derived
+solver entry points and their types in one namespace. It re-exports the
+existing implementations from `search` and `constrained`, retaining those
+paths and behavior; source files have not been moved. The package does not
+include Luksan-dependent methods or certify full NLopt equivalence.
+
 ## Current functionality
 
 | Family | Implemented methods |
@@ -266,6 +272,57 @@ legacy identifiers and variants. For each, record whether it is missing,
 related, implemented, or verified against a particular reference build.
 If an identifier is unavailable in that build, report why; do not silently
 drop it or count a related solver as implemented.
+
+### Deferred Luksan methods: sources and literature
+
+The seven Luksan identifiers below are **not implemented** in nlopt4m. The
+new `nlopt` package does not substitute the existing related solvers. Their
+mapping follows the pinned [NLopt dispatch](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/api/optimize.c).
+The author software and documentation are available at
+[Lukšan's subroutines page](https://www.cs.cas.cz/~luksan/subroutines.html);
+the [NLopt Luksan README](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/luksan/README)
+describes the C conversion and NLopt-specific changes.
+
+| NLopt identifier | Pinned upstream routine and variant | Literature |
+| --- | --- | --- |
+| `LD_LBFGS` | PLIS, limited-memory BFGS | [Nocedal 1980](https://doi.org/10.1090/S0025-5718-1980-0572855-7); [Liu and Nocedal 1989](https://doi.org/10.1007/BF01589116) |
+| `LD_VAR1` | PLIP, rank-one shifted limited-memory variable metric | [Vlček and Lukšan 2006](https://doi.org/10.1016/j.cam.2005.02.010) |
+| `LD_VAR2` | PLIP, rank-two shifted limited-memory variable metric | [Vlček and Lukšan 2006](https://doi.org/10.1016/j.cam.2005.02.010) |
+| `LD_TNEWTON` | PNET, without preconditioning or restarting | [Dembo and Steihaug 1983](https://doi.org/10.1007/BF02592055) |
+| `LD_TNEWTON_RESTART` | PNET, with restarting | [Dembo and Steihaug 1983](https://doi.org/10.1007/BF02592055) |
+| `LD_TNEWTON_PRECOND` | PNET, with limited-memory BFGS preconditioning | [Dembo and Steihaug 1983](https://doi.org/10.1007/BF02592055) |
+| `LD_TNEWTON_PRECOND_RESTART` | PNET, with preconditioning and restarting | [Dembo and Steihaug 1983](https://doi.org/10.1007/BF02592055) |
+
+Lukšan, Matonoha and Vlček's 2007 technical report,
+[*New Subroutines for Large-Scale Optimization*, V-999](https://hdl.handle.net/11104/0148166),
+documents the associated software family. These papers describe the methods
+and their background; they do not prove that the NLopt modifications or any
+future MoonBit implementation match every detail of a paper.
+
+- Jorge Nocedal, “Updating quasi-Newton matrices with limited storage,”
+  *Mathematics of Computation* 35, 773–782 (1980).
+  [DOI: 10.1090/S0025-5718-1980-0572855-7](https://doi.org/10.1090/S0025-5718-1980-0572855-7).
+- Dong C. Liu and Jorge Nocedal, “On the limited memory BFGS method for large
+  scale optimization,” *Mathematical Programming* 45, 503–528 (1989).
+  [DOI: 10.1007/BF01589116](https://doi.org/10.1007/BF01589116).
+- Jan Vlček and Ladislav Lukšan, “Shifted limited-memory variable metric
+  methods for large-scale unconstrained optimization,” *Journal of
+  Computational and Applied Mathematics* 186, 365–390 (2006).
+  [DOI: 10.1016/j.cam.2005.02.010](https://doi.org/10.1016/j.cam.2005.02.010).
+- Ron S. Dembo and Trond Steihaug, “Truncated-Newton algorithms for
+  large-scale unconstrained optimization,” *Mathematical Programming* 26,
+  190–212 (1983). [DOI: 10.1007/BF02592055](https://doi.org/10.1007/BF02592055).
+
+The separate legacy identifier `LD_LBFGS_NOCEDAL` is not a Luksan routine or
+an alias for PLIS: the pinned NLopt build reports it unavailable and returns
+`NLOPT_INVALID_ARGS`. The other 36 header identifiers have NLopt-derived
+entry points in the `nlopt` facade, subject to the restrictions in the table
+above; that count is not a claim of full behavioral equivalence, all solver
+combinations, or full NLopt API coverage.
+
+The relevant NLopt sources carry [LGPL and attribution requirements](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/luksan/COPYRIGHT);
+that notice excludes certain subroutines from redistribution. No Luksan
+source is included in this Apache-2.0 module.
 
 The benchmark package exposes `nlopt_catalog()` as an initial, structured
 inventory of those 44 identifiers, including nominal derivative, bounds,

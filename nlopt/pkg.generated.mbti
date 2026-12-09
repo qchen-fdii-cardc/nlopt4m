@@ -1,0 +1,188 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/nlopt"
+
+import {
+  "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/constrained",
+  "qchen-fdii-cardc/nlopt4m/search",
+}
+
+// Values
+pub fn nlopt_auglag((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_auglag_eq((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_auglag_slsqp((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, pass_inequalities_to_local? : Bool, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSlsqpSolution raise
+
+pub fn nlopt_g_mlsl((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_g_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_gd_mlsl((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_gd_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_gd_stogo((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> @search.NloptStogoSolution raise
+
+pub fn nlopt_gd_stogo_rand((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed? : UInt64, random_points? : Int32, max_evaluations? : Int32, max_boxes? : Int32, target_value? : Double) -> @search.NloptStogoSolution raise
+
+pub fn nlopt_gn_ags((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_evaluations? : Int32, target_value? : Double) -> @search.NloptAgsSolution raise
+
+pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptCrsSolution raise
+
+pub fn nlopt_gn_direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_direct_l_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_direct_l_rand((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], seed~ : UInt64, magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_direct_l_rand_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_direct_noscal((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], magic_epsilon? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double]) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_esch((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double) -> @search.NloptEschSolution raise
+
+pub fn nlopt_gn_isres((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, constraint_tolerance? : Double, max_generations? : Int32, max_evaluations? : Int32, target_value? : Double, equality_tolerances? : Array[Double], inequality_tolerances? : Array[Double], step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptIsresSolution raise
+
+pub fn nlopt_gn_mlsl((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_gn_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, local_solver? : @search.NloptMlslLocal, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSolution raise
+
+pub fn nlopt_gn_orig_direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_orig_direct_constrained((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> @search.NloptOrigDirectConstrainedSolution raise
+
+pub fn nlopt_gn_orig_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> @search.NloptDirectSolution raise
+
+pub fn nlopt_gn_orig_direct_l_constrained((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> @search.NloptOrigDirectConstrainedSolution raise
+
+pub fn nlopt_ld_auglag((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_ld_auglag_eq((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_ld_ccsaq((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], inequality_count~ : Int32, constraint_tolerance? : Double, inequality_tolerances? : Array[Double], max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @constrained.NloptCcsaqSolution raise
+
+pub fn nlopt_ld_mma((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], inequality_count~ : Int32, constraint_tolerance? : Double, inequality_tolerances? : Array[Double], max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @constrained.NloptMmaSolution raise
+
+pub fn nlopt_ld_slsqp((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, constraint_tolerance? : Double, equality_tolerances? : Array[Double], inequality_tolerances? : Array[Double], max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @constrained.NloptSlsqpSolution raise
+
+pub fn nlopt_ln_auglag((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_ln_auglag_eq((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : @search.NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> @search.NloptAuglagSolution raise
+
+pub fn nlopt_ln_bobyqa((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @search.NloptBobyqaSolution raise
+
+pub fn nlopt_ln_cobyla((ArrayView[Double]) -> @search.ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, equality_tolerances? : Array[Double], inequality_tolerances? : Array[Double], step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @search.NloptCobylaSolution raise
+
+pub fn nlopt_ln_neldermead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
+
+pub fn nlopt_ln_newuoa((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @search.NloptNewuoaSolution raise
+
+pub fn nlopt_ln_newuoa_bound((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> @search.NloptNewuoaSolution raise
+
+pub fn nlopt_ln_praxis((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step~ : Double, seed~ : UInt64, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> @search.NloptPraxisSolution raise
+
+pub fn nlopt_ln_sbplx((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
+
+pub fn nlopt_mlsl_slsqp((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, sobol? : Bool, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> @search.NloptMlslSlsqpSolution raise
+
+pub fn nlopt_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
+
+pub fn nlopt_subplex((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> @search.NloptSimplexSolution raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @constrained {type ConstrainedEvaluation}
+
+pub using @constrained {type Constraints}
+
+pub using @search {type NloptAgsSolution}
+
+pub using @search {type NloptAgsTermination}
+
+pub using @search {type NloptAuglagLocal}
+
+pub using @search {type NloptAuglagSlsqpSolution}
+
+pub using @search {type NloptAuglagSlsqpTermination}
+
+pub using @search {type NloptAuglagSolution}
+
+pub using @search {type NloptAuglagTermination}
+
+pub using @search {type NloptBobyqaSolution}
+
+pub using @search {type NloptBobyqaTermination}
+
+pub using @constrained {type NloptCcsaqSolution}
+
+pub using @constrained {type NloptCcsaqTermination}
+
+pub using @search {type NloptCobylaSolution}
+
+pub using @search {type NloptCobylaTermination}
+
+pub using @search {type NloptCrsSolution}
+
+pub using @search {type NloptCrsTermination}
+
+pub using @search {type NloptDirectSolution}
+
+pub using @search {type NloptDirectTermination}
+
+pub using @search {type NloptEschSolution}
+
+pub using @search {type NloptEschTermination}
+
+pub using @search {type NloptIsresSolution}
+
+pub using @search {type NloptIsresTermination}
+
+pub using @search {type NloptMlslLocal}
+
+pub using @search {type NloptMlslSlsqpSolution}
+
+pub using @search {type NloptMlslSlsqpTermination}
+
+pub using @search {type NloptMlslSolution}
+
+pub using @search {type NloptMlslTermination}
+
+pub using @constrained {type NloptMmaSolution}
+
+pub using @constrained {type NloptMmaTermination}
+
+pub using @search {type NloptNewuoaSolution}
+
+pub using @search {type NloptNewuoaTermination}
+
+pub using @search {type NloptOrigDirectConstrainedSolution}
+
+pub using @search {type NloptPraxisSolution}
+
+pub using @search {type NloptPraxisTermination}
+
+pub using @search {type NloptSimplexSolution}
+
+pub using @search {type NloptSimplexTermination}
+
+pub using @constrained {type NloptSlsqpSolution}
+
+pub using @constrained {type NloptSlsqpTermination}
+
+pub using @search {type NloptStogoSolution}
+
+pub using @search {type NloptStogoTermination}
+
+pub using @common {type OptimizeError}
+
+pub using @common {type Tolerance}
+
+pub using @search {type ValueConstraints}
+
+// Traits
