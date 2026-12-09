@@ -743,6 +743,26 @@ with GCC 13.3, C++ and Luksan enabled. Its 44 identifiers matched the MoonBit
 inventory; 43 returned positive codes on this smoke case and the legacy
 `LD_LBFGS_NOCEDAL` returned `NLOPT_INVALID_ARGS`. These are smoke results, not
 algorithm parity or benchmark results.
+`benchmarks/reference_probe/luksan_nlopt_test.c` records a further bounded,
+anisotropic quadratic for the seven Luksan identifiers at four evaluation
+budgets. In this fixed build, some truncated-Newton runs exceed the requested
+budget and can even return success after doing so; the legacy Nocedal
+identifier returns `NLOPT_INVALID_ARGS` without evaluating the objective.
+These observations are reference fixtures, not implementations or evidence
+of general equivalence. The Luksan sources have LGPL-2.1-or-later terms and
+additional notices, while some listed subroutines are not redistributable;
+they have not been incorporated into this Apache-2.0 module.
+
+Run the Luksan fixture against that pinned build with:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
+  benchmarks/reference_probe/luksan_nlopt_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o luksan-nlopt-test
+./luksan-nlopt-test
+```
+
 The seven-case matrix on that build produced 44 rows per case: bounded,
 unbounded, partially bounded, inequality, equality and both constraints had
 respectively 43, 23, 23, 14, 9 and 9 positive optimization statuses; the
