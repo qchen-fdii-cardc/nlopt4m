@@ -13,11 +13,12 @@ pub(all) enum NloptMlslTermination {
 }
 
 ///|
-/// Available NLopt-derived subsidiary solvers for random MLSL.
+/// Available NLopt-derived subsidiary solvers for MLSL.
 #derive(Debug, Eq)
 pub(all) enum NloptMlslLocal {
   NelderMead
   Subplex
+  Cobyla
 }
 
 ///|
@@ -115,8 +116,8 @@ fn nlopt_mlsl_radius(
 ///|
 /// NLopt 2.11.0-derived random `NLOPT_GN_MLSL`, `NLOPT_G_MLSL` and
 /// `NLOPT_GD_MLSL` with a derivative-free subsidiary.
-/// The subsidiary solver is NLopt-derived Nelder-Mead or Subplex and must have
-/// a nonzero `local_step_tolerance`. Its initial step follows NLopt's default
+/// The subsidiary solver is NLopt-derived Nelder-Mead, Subplex or COBYLA and
+/// must have a nonzero `local_step_tolerance`. Its initial step follows NLopt's default
 /// box heuristic. The low 32 bits of `seed`
 /// initialize a private MT19937 stream. `max_iterations` limits sampling
 /// rounds and is an nlopt4m extension. A target is reached only when the
@@ -124,7 +125,7 @@ fn nlopt_mlsl_radius(
 /// time limits and cancellation are not yet supported.
 /// The `GD` name in NLopt normally selects a gradient-based default local
 /// solver; this API defaults to Nelder-Mead and provides no gradient local
-/// solvers.
+/// solvers. A COBYLA roundoff or iteration-limit failure raises a numerical error.
 ///
 /// ```mbt check
 /// test {
@@ -134,6 +135,7 @@ fn nlopt_mlsl_radius(
 ///     [-1.0],
 ///     [1.0],
 ///     seed=42UL,
+///     local_solver=Cobyla,
 ///     local_step_tolerance={ absolute: 0.0, relative: 0.05, },
 ///     max_evaluations=100,
 ///   )
@@ -452,10 +454,10 @@ fn nlopt_mlsl(
           }
           (result.x, result.value, failure)
         }
-        None => {
-          let result = match local_solver {
-            NelderMead =>
-              nlopt_nelder_mead(
+        None =>
+          match local_solver {
+            NelderMead => {
+              let result = nlopt_nelder_mead(
                 local_objective,
                 point.x[:],
                 lo[:],
@@ -467,8 +469,10 @@ fn nlopt_mlsl(
                 step_tolerance=local_step_tolerance,
                 value_tolerance?=local_value_tolerance,
               )
-            Subplex =>
-              nlopt_subplex(
+              (result.x, result.value, None)
+            }
+            Subplex => {
+              let result = nlopt_subplex(
                 local_objective,
                 point.x[:],
                 lo[:],
@@ -480,9 +484,37 @@ fn nlopt_mlsl(
                 step_tolerance=local_step_tolerance,
                 value_tolerance?=local_value_tolerance,
               )
+              (result.x, result.value, None)
+            }
+            Cobyla => {
+              let result = nlopt_ln_cobyla(
+                x => {
+                  value: local_objective(x),
+                  equalities: [],
+                  inequalities: [],
+                },
+                point.x[:],
+                lo[:],
+                hi[:],
+                steps[:],
+                equality_count=0,
+                inequality_count=0,
+                max_iterations=2147483647,
+                max_evaluations=max_evaluations - evaluations,
+                target_value?,
+                step_tolerance=local_step_tolerance,
+                value_tolerance?=local_value_tolerance,
+              )
+              match result.termination {
+                Roundoff | IterationLimit =>
+                  raise OptimizeError::NumericalFailure(
+                    "MLSL COBYLA local search failed",
+                  )
+                _ => ()
+              }
+              (result.x, result.value, None)
+            }
           }
-          (result.x, result.value, None)
-        }
       }
       local_searches += 1
       if failure is Some(reason) {

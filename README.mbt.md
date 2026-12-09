@@ -130,7 +130,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `crs2_lm` | [Kaelo and Ali](#ref-crs) | Related controlled random search with local mutation; its random stream, bound repair and stopping differ from NLopt. |
 | `nlopt_gn_crs2_lm` | [Kaelo and Ali](#ref-crs), [NLopt CRS source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/crs/crs.c) | Separate NLopt-derived population, sampling, reflection and local mutation; seeded trial checkpoints, budget overshoot and function/coordinate tolerances match the pinned reference in tested cases. The private per-call random stream differs from NLopt's thread-local global stream; time limits remain unsupported. |
 | `mlsl_nelder_mead`, `mlsl_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl) | Clustering-based multistart with fixed choices of local solver, not NLopt's configurable subsidiary solver. |
-| `nlopt_gn_mlsl`, `nlopt_g_mlsl`, `nlopt_gd_mlsl` | [Rinnooy Kan and Timmer](#ref-mlsl), [Nelder and Mead](#ref-nelder-mead), [Rowan](#ref-subplex), [NLopt MLSL source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mlsl/mlsl.c) | Separate NLopt-derived random sampling, clustering and boundary screening; selected Nelder–Mead and Subplex trajectories match the pinned reference at tested checkpoints. Only these two derivative-free subsidiary solvers are supported, including for the `GD` name; its gradient-based NLopt default is not implemented. |
+| `nlopt_gn_mlsl`, `nlopt_g_mlsl`, `nlopt_gd_mlsl` | [Rinnooy Kan and Timmer](#ref-mlsl), [Nelder and Mead](#ref-nelder-mead), [Rowan](#ref-subplex), [Powell 1994](#ref-cobyla), [NLopt MLSL source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mlsl/mlsl.c) | Separate NLopt-derived random sampling, clustering and boundary screening; selected Nelder–Mead, Subplex and COBYLA trajectories match the pinned reference at tested checkpoints. Only these three derivative-free subsidiary solvers are supported by this entry point, including for the `GD` name; its gradient-based NLopt default is not implemented. |
 | `nlopt_gn_mlsl_lds`, `nlopt_g_mlsl_lds`, `nlopt_gd_mlsl_lds` | [Rinnooy Kan and Timmer](#ref-mlsl), [Joe and Kuo](#ref-sobol), [NLopt Sobol source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/util/sobolseq.c) | NLopt-derived Sobol sampling with its 1111-dimensional direction table and power-of-two skip, shared with the separate MLSL implementation. The `GD` entry is restricted to the same derivative-free local solvers. |
 | `nlopt_mlsl_slsqp` | [Rinnooy Kan and Timmer](#ref-mlsl), [Joe and Kuo](#ref-sobol), [NLopt MLSL source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mlsl/mlsl.c) | Random or Sobol NLopt-derived MLSL with SLSQP gradient local searches. Selected trajectories, budgets and local failure behavior match pinned C; a combined callback also supplies and validates gradients for sampling. This is not NLopt's default gradient local solver and does not establish full equivalence or a complete literature comparison. |
 | `mlsl_halton_nelder_mead`, `mlsl_halton_projected_gradient` | [Rinnooy Kan and Timmer](#ref-mlsl), [Halton](#ref-halton) | Uses a Halton sequence, not NLopt's Sobol sequence. |
@@ -235,8 +235,8 @@ absolute tolerance.
 | `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.nlopt_gn_orig_direct`, `search.nlopt_gn_orig_direct_l`, `search.nlopt_gn_orig_direct_constrained`, `search.nlopt_gn_orig_direct_l_constrained` | Separate NLopt-derived unconstrained and constrained entry points. Selected trajectories, constraints, budgets and stopping criteria match pinned C; complete equivalence is not established. The constrained entry points have the limitations described above. Absolute step and function tolerances, time limits and cancellation remain unsupported. The existing independent inequality-capable variants are unchanged. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Related: `search.nlopt_gd_stogo`, `search.nlopt_gd_stogo_rand` | Separate NLopt-derived local and global search with selected pinned-C++ trajectory and stop comparisons; full equivalence remains unverified. Limitations are described above. Existing independent StoGO variants are unchanged; the reference requires C++ support. |
 | `GN_CRS2_LM` | Related: `search.nlopt_gn_crs2_lm` | Independent NLopt-derived core with seeded trial checkpoints, fixed coordinates, plateau, budget and tolerance behavior checked against the pinned reference. Cancellation and time limits remain unsupported; its random stream is per call. The original `search.crs2_lm` remains unchanged. |
-| `GN_MLSL`, `G_MLSL` | Related: `search.nlopt_gn_mlsl`, `search.nlopt_g_mlsl` | Independent NLopt-derived random MLSL with shared budget and Nelder–Mead or Subplex subsidiary search, checked against seeded reference traces. Other local solvers, time limits and cancellation remain unsupported; random state is per call. The original `search.mlsl_nelder_mead` remains unchanged. |
-| `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.nlopt_gn_mlsl_lds`, `search.nlopt_g_mlsl_lds` | Independent NLopt-derived Sobol MLSL with Nelder–Mead or Subplex local search; direction numbers, skip and trajectory checkpoints checked against the pinned reference. Other local solvers, time limits and cancellation remain unsupported. The original Halton MLSL methods remain unchanged. |
+| `GN_MLSL`, `G_MLSL` | Related: `search.nlopt_gn_mlsl`, `search.nlopt_g_mlsl` | Independent NLopt-derived random MLSL with shared budget and Nelder–Mead, Subplex or COBYLA subsidiary search, checked against seeded reference traces. Other local solvers, time limits and cancellation remain unsupported; random state is per call. The original `search.mlsl_nelder_mead` remains unchanged. |
+| `GN_MLSL_LDS`, `G_MLSL_LDS` | Related: `search.nlopt_gn_mlsl_lds`, `search.nlopt_g_mlsl_lds` | Independent NLopt-derived Sobol MLSL with Nelder–Mead, Subplex or COBYLA local search; direction numbers, skip and trajectory checkpoints checked against the pinned reference. Other local solvers, time limits and cancellation remain unsupported. The original Halton MLSL methods remain unchanged. |
 | `GD_MLSL`, `GD_MLSL_LDS` | Related: `search.nlopt_gd_mlsl`, `search.nlopt_gd_mlsl_lds`; gradient path: `search.nlopt_mlsl_slsqp` | Explicit derivative-free local search and a separate random or Sobol SLSQP gradient path are available. NLopt's gradient-based default and other subsidiary solvers remain missing. The existing independent projected-gradient variants remain unchanged. |
 | `GN_ISRES` | Related: `search.nlopt_gn_isres` | Independent NLopt-derived core checked on seeded constrained and unconstrained trajectories, fixed coordinates and tolerance stops. Cancellation and time limits remain unsupported; random state is per call and callbacks are combined. The original `search.isres` remains unchanged. |
 | `GN_ESCH` | Related: `search.nlopt_gn_esch` | Separate NLopt-derived core with seeded multi-generation trial checkpoints and fixed-coordinate behavior checked against the pinned reference. Equal-fitness sorting and per-call random state can differ; time limits and cancellation remain unsupported. The original `search.esch` remains unchanged. |
@@ -248,9 +248,9 @@ absolute tolerance.
 | `LN_NEWUOA` | `search.nlopt_ln_newuoa` | Separate NLopt-derived solver with selected C trajectory and stopping tests; the original `search.unbounded_quadratic_search` is unchanged. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. |
 | `LN_NEWUOA_BOUND` | `search.nlopt_ln_newuoa_bound` | Separate NLopt-derived MMA-based bounded solver; the original `search.quadratic_search` is unchanged. Selected C trajectories and stops were compared, but full equivalence is not established. Like pinned C, clipped initialization can produce an out-of-bounds returned point whose value was evaluated at a clipped point. |
 | `LN_BOBYQA` | Related: `search.nlopt_ln_bobyqa` | Separate NLopt-derived solver with model rescue, tested against selected C traces, stops, fixed dimensions, bounds and scaling. Time limits, cancellation and weighted tolerances are unsupported; full equivalence is not established. The original `search.quadratic_search` remains unchanged. |
-| `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Compare the L-BFGS variants, line search, memory, and bound support; investigate reference availability of the legacy Nocedal identifier rather than assuming it runs. |
-| `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Implement and validate NLopt's specific variable-metric variants; existing updates are not equivalent by name. |
-| `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
+| `LD_LBFGS`, `LD_LBFGS_NOCEDAL` | Related: `local.minimize` with `Lbfgs` | Luksan implementation deferred; the existing solver is not equivalent. The legacy Nocedal identifier is unavailable in the pinned reference build. |
+| `LD_VAR1`, `LD_VAR2` | Related: local SR1/DFP/BFGS family | Luksan implementations deferred; existing updates are not equivalent by name. |
+| `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Luksan implementations deferred; the current method requires a Hessian-vector callback and is not equivalent. |
 | `LD_MMA` | Related: `constrained.nlopt_ld_mma` | Separate default-parameter implementation; selected constrained and unconstrained paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
 | `LD_CCSAQ` | Related: `constrained.nlopt_ld_ccsaq` | Separate non-preconditioned default-parameter implementation; selected paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
 | `LD_SLSQP` | Related: `constrained.nlopt_ld_slsqp` | Separate NLopt-derived solver with selected constrained and unconstrained C comparisons. The original `constrained.sqp_with_restoration` remains unchanged. Full equivalence is not established; see its callback and stopping limitations above. |
@@ -322,20 +322,32 @@ during sampling. Arbitrary subsidiary solvers and Sobol sampling are not yet
 available in those original methods. The separate `search.nlopt_gn_mlsl`
 and its `search.nlopt_g_mlsl` alias use NLopt's private seeded random stream,
 Stirling-based clustering radius, boundary screening and default local-step
-heuristic with a choice of NLopt-derived Nelder–Mead or Subplex. Their shared
+heuristic with a choice of NLopt-derived Nelder–Mead, Subplex or COBYLA. Their shared
 evaluation budget and seeded traces are checked against NLopt-C. An explicit
 nonzero local step tolerance is required; additional subsidiary solvers,
 time limits and cancellation remain future work. The separate
 `search.nlopt_gn_mlsl_lds` and `search.nlopt_g_mlsl_lds` use NLopt's Sobol
 direction table, support 1–1111 dimensions, and skip the largest power of two
 below `10 * dimension + population` before sampling. The pinned Sobol table,
-skip and two local-solver trajectories are checked against NLopt-C. A private
+skip and selected local-solver trajectories are checked against NLopt-C. A private
 seeded random stream is only used if the 32-bit Sobol sequence is exhausted.
 `search.nlopt_mlsl_slsqp` adds a gradient-based SLSQP subsidiary for both
 sampling variants. The pinned `mlsl_slsqp_test.c` checks selected points,
 budget limits and propagation of a local roundoff failure. On a local failure,
 NLopt returns the best point from the start of that sampling round, not a later
 sample. The combined MoonBit callback always supplies gradients.
+COBYLA local roundoff or iteration-limit failures raise a numerical error.
+The `benchmarks/reference_probe/mlsl_cobyla_test.c` fixture checks selected
+random and Sobol trajectories against the pinned NLopt build:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -IPATH_TO_NLOPT/src/api \
+  benchmarks/reference_probe/mlsl_cobyla_test.c \
+  -LPATH_TO_NLOPT_BUILD -Wl,-rpath,PATH_TO_NLOPT_BUILD \
+  -lnlopt -lm -o mlsl-cobyla-test
+./mlsl-cobyla-test
+```
+
 To regenerate the direction table from the pinned NLopt checkout:
 
 ```sh

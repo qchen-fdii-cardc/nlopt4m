@@ -285,6 +285,10 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Standard,
     Some("search.nlopt_gd_mlsl_lds"),
   )
+  // Deferred: the Luksan-backed identifiers below have no NLopt-equivalent
+  // implementation here. Related solvers are comparison baselines only.
+  // Luksan's LGPL terms and source notices must be addressed before a port;
+  // NLOPT_LD_LBFGS_NOCEDAL is unavailable in the pinned reference build.
   add_nlopt_family(
     algorithms,
     ["NLOPT_LD_LBFGS"],

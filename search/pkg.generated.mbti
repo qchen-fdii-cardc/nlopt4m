@@ -438,6 +438,7 @@ pub(all) enum NloptIsresTermination {
 pub(all) enum NloptMlslLocal {
   NelderMead
   Subplex
+  Cobyla
 }
 
 #derive(@debug.Debug)
