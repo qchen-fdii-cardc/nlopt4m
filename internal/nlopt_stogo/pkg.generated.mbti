@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_stogo"
+
+import {
+  "moonbitlang/core/debug",
+  "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/internal/rng",
+}
+
+// Values
+pub fn lower_bound(Box, Double) -> Double raise @common.OptimizeError
+
+pub fn random_samples(Box, Int32, @rng.NloptMt19937) -> Array[Array[Double]] raise @common.OptimizeError
+
+pub fn regular_samples(Box, Int32) -> Array[Array[Double]] raise @common.OptimizeError
+
+pub fn split(Box) -> (Box, Box) raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Box {
+  lower : Array[Double]
+  upper : Array[Double]
+  trials : Array[Trial]
+}
+
+#derive(@debug.Debug)
+pub(all) struct Trial {
+  x : Array[Double]
+  value : Double
+}
+
+// Type aliases
+
+// Traits
