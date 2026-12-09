@@ -93,6 +93,8 @@ pub fn nlopt_ln_newuoa_bound((ArrayView[Double]) -> Double raise, ArrayView[Doub
 
 pub fn nlopt_ln_praxis((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], initial_step~ : Double, seed~ : UInt64, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance) -> NloptPraxisSolution raise
 
+pub fn nlopt_mlsl_slsqp((ArrayView[Double]) -> (Double, Array[Double]) raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], local_step_tolerance~ : @common.Tolerance, seed? : UInt64, sobol? : Bool, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, local_value_tolerance? : @common.Tolerance) -> NloptMlslSlsqpSolution raise
+
 #alias(nlopt_ln_neldermead)
 pub fn nlopt_nelder_mead((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> NloptSimplexSolution raise
 
@@ -401,6 +403,25 @@ pub(all) enum NloptIsresTermination {
 pub(all) enum NloptMlslLocal {
   NelderMead
   Subplex
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptMlslSlsqpSolution {
+  x : Array[Double]
+  value : Double
+  iterations : Int32
+  evaluations : Int32
+  local_searches : Int32
+  termination : NloptMlslSlsqpTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptMlslSlsqpTermination {
+  StopValue
+  FixedDomain
+  IterationLimit
+  EvaluationLimit
+  LocalFailure(@constrained.NloptSlsqpTermination)
 }
 
 #derive(@debug.Debug)

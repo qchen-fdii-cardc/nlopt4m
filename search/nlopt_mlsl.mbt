@@ -156,7 +156,7 @@ pub fn nlopt_gn_mlsl(
   target_value? : Double,
   local_value_tolerance? : @common.Tolerance,
 ) -> NloptMlslSolution raise {
-  nlopt_mlsl(
+  let (result, _) = nlopt_mlsl(
     objective,
     initial,
     lower,
@@ -170,7 +170,9 @@ pub fn nlopt_gn_mlsl(
     target_value?,
     local_value_tolerance?,
     sobol=false,
+    gradient_objective=None,
   )
+  result
 }
 
 ///|
@@ -214,7 +216,7 @@ pub fn nlopt_gn_mlsl_lds(
   target_value? : Double,
   local_value_tolerance? : @common.Tolerance,
 ) -> NloptMlslSolution raise {
-  nlopt_mlsl(
+  let (result, _) = nlopt_mlsl(
     objective,
     initial,
     lower,
@@ -228,7 +230,9 @@ pub fn nlopt_gn_mlsl_lds(
     target_value?,
     local_value_tolerance?,
     sobol=true,
+    gradient_objective=None,
   )
+  result
 }
 
 ///|
@@ -246,7 +250,8 @@ fn nlopt_mlsl(
   target_value? : Double,
   local_value_tolerance? : @common.Tolerance,
   sobol~ : Bool,
-) -> NloptMlslSolution raise {
+  gradient_objective~ : ((ArrayView[Double]) -> (Double, Array[Double]) raise)?,
+) -> (NloptMlslSolution, @constrained.NloptSlsqpTermination?) raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
   @support.validate_tolerance(Some(local_step_tolerance))
   @support.validate_tolerance(local_value_tolerance)
@@ -288,6 +293,7 @@ fn nlopt_mlsl(
   let mut iterations = 0
   let mut local_searches = 0
   let mut termination : NloptMlslTermination = IterationLimit
+  let mut local_failure : @constrained.NloptSlsqpTermination? = None
   let mut stopped = false
   if evaluations >= max_evaluations {
     termination = EvaluationLimit
@@ -297,6 +303,8 @@ fn nlopt_mlsl(
     stopped = true
   }
   while !stopped && iterations < max_iterations {
+    let round_best = best
+    let round_best_value = best_value
     for _ in 0..<samples_per_round {
       let point = initial.to_owned()
       match sequence {
@@ -406,50 +414,99 @@ fn nlopt_mlsl(
         evaluations += 1
         value_only(objective, x)
       }
-      let result = match local_solver {
-        NelderMead =>
-          nlopt_nelder_mead(
-            local_objective,
+      let (local_x, local_value, failure) = match gradient_objective {
+        Some(gradient_objective) => {
+          let result = @constrained.nlopt_ld_slsqp(
+            x => {
+              evaluations += 1
+              let (value, gradient, _) = @support.evaluate(
+                gradient_objective, x,
+              )
+              {
+                value,
+                gradient,
+                constraints: {
+                  equalities: [],
+                  inequalities: [],
+                  equality_jacobian: [],
+                  inequality_jacobian: [],
+                },
+              }
+            },
             point.x[:],
             lo[:],
             hi[:],
-            steps[:],
-            max_iterations=2147483647,
+            equality_count=0,
+            inequality_count=0,
             max_evaluations=max_evaluations - evaluations,
             target_value?,
             step_tolerance=local_step_tolerance,
             value_tolerance?=local_value_tolerance,
           )
-        Subplex =>
-          nlopt_subplex(
-            local_objective,
-            point.x[:],
-            lo[:],
-            hi[:],
-            steps[:],
-            max_iterations=2147483647,
-            max_evaluations=max_evaluations - evaluations,
-            target_value?,
-            step_tolerance=local_step_tolerance,
-            value_tolerance?=local_value_tolerance,
-          )
+          let failure = match result.termination {
+            RoundoffLimited
+            | Incompatible
+            | SubproblemIterationLimit
+            | IterationLimit => Some(result.termination)
+            _ => None
+          }
+          (result.x, result.value, failure)
+        }
+        None => {
+          let result = match local_solver {
+            NelderMead =>
+              nlopt_nelder_mead(
+                local_objective,
+                point.x[:],
+                lo[:],
+                hi[:],
+                steps[:],
+                max_iterations=2147483647,
+                max_evaluations=max_evaluations - evaluations,
+                target_value?,
+                step_tolerance=local_step_tolerance,
+                value_tolerance?=local_value_tolerance,
+              )
+            Subplex =>
+              nlopt_subplex(
+                local_objective,
+                point.x[:],
+                lo[:],
+                hi[:],
+                steps[:],
+                max_iterations=2147483647,
+                max_evaluations=max_evaluations - evaluations,
+                target_value?,
+                step_tolerance=local_step_tolerance,
+                value_tolerance?=local_value_tolerance,
+              )
+          }
+          (result.x, result.value, None)
+        }
       }
       local_searches += 1
+      if failure is Some(reason) {
+        local_failure = Some(reason)
+        best = round_best
+        best_value = round_best_value
+        stopped = true
+        break
+      }
       point.minimized = true
       minima.push({
-        x: result.x,
-        value: result.value,
+        x: local_x,
+        value: local_value,
         minimized: true,
         closest_point: None,
         closest_minimum: None,
       })
-      if result.value < best_value ||
-        (result.value == best_value && !best_is_sample) {
-        best = result.x.copy()
-        best_value = result.value
+      if local_value < best_value ||
+        (local_value == best_value && !best_is_sample) {
+        best = local_x.copy()
+        best_value = local_value
         best_is_sample = false
       }
-      if target_value is Some(target) && result.value < target {
+      if target_value is Some(target) && local_value < target {
         termination = StopValue
         stopped = true
         break
@@ -460,8 +517,8 @@ fn nlopt_mlsl(
         break
       }
       for other in samples {
-        if !other.minimized && other.value > result.value {
-          let distance = nlopt_mlsl_distance(result.x[:], other.x[:], axes[:])
+        if !other.minimized && other.value > local_value {
+          let distance = nlopt_mlsl_distance(local_x[:], other.x[:], axes[:])
           if other.closest_minimum is None ||
             (other.closest_minimum is Some(old) && distance < old) {
             other.closest_minimum = Some(distance)
@@ -470,12 +527,15 @@ fn nlopt_mlsl(
       }
     }
   }
-  {
-    x: best,
-    value: best_value,
-    iterations,
-    evaluations,
-    local_searches,
-    termination,
-  }
+  (
+    {
+      x: best,
+      value: best_value,
+      iterations,
+      evaluations,
+      local_searches,
+      termination,
+    },
+    local_failure,
+  )
 }
