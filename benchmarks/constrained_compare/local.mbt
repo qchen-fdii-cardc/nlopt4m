@@ -127,6 +127,76 @@ fn local_run() -> (Json, Bool) {
 }
 
 ///|
+fn nlopt_slsqp_run() -> (Json, Bool) {
+  let state : LocalMeasurements = {
+    evaluations: 0,
+    hit: None,
+    best: None,
+    best_x: None,
+  }
+  let outcome : (String, String?, Double?, Array[Double]?, Double?, Bool?, Bool) = try {
+    let result = @nlopt4m.nlopt_ld_slsqp(
+      x => {
+        value: state.record(x),
+        gradient: [2.0 * x[0], 2.0 * x[1]],
+        constraints: {
+          equalities: [x[1] - 0.25],
+          inequalities: [x[0] - 1.0],
+          equality_jacobian: [[0.0, 1.0]],
+          inequality_jacobian: [[1.0, 0.0]],
+        },
+      },
+      [1.0, 1.0],
+      [-2.0, -2.0],
+      [2.0, 2.0],
+      equality_count=1,
+      inequality_count=1,
+      constraint_tolerance=feasibility_tolerance,
+      max_evaluations=budget,
+      target_value=1.0e-6,
+    )
+    if result.evaluations != state.evaluations {
+      fail("NLopt-derived SLSQP callback count disagrees with its solution")
+    }
+    let failed = match result.termination {
+      RoundoffLimited
+      | Incompatible
+      | SubproblemIterationLimit
+      | IterationLimit => true
+      _ => false
+    }
+    (
+      "\{Repr(result.termination)}",
+      None,
+      Some(result.constraint_violation),
+      Some(result.x),
+      Some(result.value),
+      Some(result.feasible),
+      failed,
+    )
+  } catch {
+    error => ("Error", Some("\{Repr(error)}"), None, None, None, None, true)
+  }
+  let json : Json = {
+    "algorithm": "nlopt_ld_slsqp",
+    "bound_handling": "native",
+    "evaluations": @json.to_json(state.evaluations),
+    "combined_objective_constraint_calls": @json.to_json(state.evaluations),
+    "hit_evaluation": optional_json(state.hit),
+    "hit_within_budget": @json.to_json(state.hit is Some(hit) && hit <= budget),
+    "best_value": optional_json(state.best),
+    "best_x": optional_json(state.best_x),
+    "reported_violation": optional_json(outcome.2),
+    "reported_x": optional_json(outcome.3),
+    "reported_value": optional_json(outcome.4),
+    "reported_feasible": optional_json(outcome.5),
+    "termination": @json.to_json(outcome.0),
+    "error": optional_json(outcome.1),
+  }
+  (json, outcome.6)
+}
+
+///|
 fn cobyla_run() -> (Json, Bool) {
   let state : LocalMeasurements = {
     evaluations: 0,

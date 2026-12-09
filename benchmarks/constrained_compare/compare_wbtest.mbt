@@ -63,6 +63,42 @@ test "SQP and SLSQP retain feasible hits and raw status" {
 }
 
 ///|
+test "NLopt-derived SLSQP pair preserves selected result and status" {
+  let row = reference_fixture()
+  let (paired, failed) = compare(row, nlopt_slsqp=true)
+  assert_false(failed)
+  guard paired
+    is {
+      "family": String("slsqp-nlopt-derived"),
+      "reference": raw,
+      "local": {
+        "algorithm": String("nlopt_ld_slsqp"),
+        "evaluations": Number(100.0, ..),
+        "hit_evaluation": Number(2.0, ..),
+        "reported_x": Array([Number(x, ..), Number(y, ..)]),
+        "reported_value": Number(value, ..),
+        "reported_feasible": True,
+        "termination": String("EvaluationLimit"),
+        "error": Null,
+        ..
+      },
+      ..
+    } else {
+    fail("expected NLopt-derived SLSQP comparison")
+  }
+  assert_true((x - 0.999999999999404).abs() < 1.0e-12)
+  assert_true((y - 0.25).abs() < 1.0e-12)
+  assert_true((value - 1.062499999998808).abs() < 1.0e-12)
+  assert_eq(raw, row)
+  try compare(row, cobyla=true, nlopt_slsqp=true) catch {
+    @benchmarks.BenchmarkError::InvalidInput(_) => ()
+    error => fail("unexpected error: \{Repr(error)}")
+  } noraise {
+    _ => fail("expected incompatible comparison families")
+  }
+}
+
+///|
 test "COBYLA pair preserves reference and scores the bounded search" {
   let row = reference_fixture()
   guard row is Object(fields) else { fail("expected reference object") }

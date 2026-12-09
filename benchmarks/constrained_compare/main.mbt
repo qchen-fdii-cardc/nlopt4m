@@ -6,11 +6,16 @@ fn compare(
   isres~ : Bool = false,
   nlopt_isres~ : Bool = false,
   nlopt_auglag~ : Bool = false,
+  nlopt_slsqp~ : Bool = false,
 ) -> (Json, Bool) raise {
-  if (nlopt_cobyla && (cobyla || isres || nlopt_isres || nlopt_auglag)) ||
-    (cobyla && (isres || nlopt_isres || nlopt_auglag)) ||
-    (isres && (nlopt_isres || nlopt_auglag)) ||
-    (nlopt_isres && nlopt_auglag) {
+  if (
+      nlopt_cobyla &&
+      (cobyla || isres || nlopt_isres || nlopt_auglag || nlopt_slsqp)
+    ) ||
+    (cobyla && (isres || nlopt_isres || nlopt_auglag || nlopt_slsqp)) ||
+    (isres && (nlopt_isres || nlopt_auglag || nlopt_slsqp)) ||
+    (nlopt_isres && (nlopt_auglag || nlopt_slsqp)) ||
+    (nlopt_auglag && nlopt_slsqp) {
     invalid("only one comparison family can be selected")
   }
   let reference = decode_reference(
@@ -25,7 +30,9 @@ fn compare(
       "NLOPT_LD_SLSQP"
     },
   )
-  let (local_record, local_failed) = if nlopt_auglag {
+  let (local_record, local_failed) = if nlopt_slsqp {
+    nlopt_slsqp_run()
+  } else if nlopt_auglag {
     nlopt_auglag_run()
   } else if nlopt_isres {
     nlopt_isres_run()
@@ -48,7 +55,9 @@ fn compare(
     {
       "schema_version": 1,
       "problem": "active_constraints",
-      "family": if nlopt_auglag {
+      "family": if nlopt_slsqp {
+        "slsqp-nlopt-derived"
+      } else if nlopt_auglag {
         "auglag-nlopt-derived"
       } else if nlopt_cobyla {
         "cobyla-nlopt-derived"
@@ -87,10 +96,11 @@ async fn main {
       args[2] != "--nlopt-cobyla" &&
       args[2] != "--isres" &&
       args[2] != "--nlopt-isres" &&
-      args[2] != "--nlopt-auglag"
+      args[2] != "--nlopt-auglag" &&
+      args[2] != "--nlopt-slsqp"
     ) {
     invalid(
-      "usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla|--nlopt-cobyla|--isres|--nlopt-isres|--nlopt-auglag]",
+      "usage: constrained_compare REFERENCE_MATRIX.jsonl [--cobyla|--nlopt-cobyla|--isres|--nlopt-isres|--nlopt-auglag|--nlopt-slsqp]",
     )
   }
   let cobyla = args.length() == 3 && args[2] == "--cobyla"
@@ -98,6 +108,7 @@ async fn main {
   let isres = args.length() == 3 && args[2] == "--isres"
   let nlopt_isres = args.length() == 3 && args[2] == "--nlopt-isres"
   let nlopt_auglag = args.length() == 3 && args[2] == "--nlopt-auglag"
+  let nlopt_slsqp = args.length() == 3 && args[2] == "--nlopt-slsqp"
   let algorithm = if nlopt_auglag {
     "NLOPT_AUGLAG"
   } else if cobyla || nlopt_cobyla {
@@ -130,6 +141,7 @@ async fn main {
     isres~,
     nlopt_isres~,
     nlopt_auglag~,
+    nlopt_slsqp~,
   )
   println(record.stringify())
   if failed {

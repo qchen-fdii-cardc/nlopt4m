@@ -748,6 +748,19 @@ For the fixed-build smoke case both first reached the feasible target at
 objective evaluation 2; SLSQP then hit its evaluation limit while MoonBit
 stopped at its KKT tolerance. One deterministic case is not algorithm parity.
 
+To compare the separate NLopt-derived SLSQP implementation on the same case:
+
+```sh
+moon run benchmarks/constrained_compare --target native --release -- nlopt-scored-matrix.jsonl --nlopt-slsqp
+```
+
+In the pinned smoke run, both reached the feasible target at evaluation 2
+and stopped at the 100-evaluation limit with the same reported point and
+value. The MoonBit combined callback supplies gradients every time, whereas
+the C reference requested them on 19 calls. The reference has a two-second
+time limit and MoonBit does not. This is one correctness comparison, not a
+performance benchmark or proof of general equivalence.
+
 The same scored matrix can compare the independently implemented
 `search.cobyla` family with pinned `LN_COBYLA`:
 
