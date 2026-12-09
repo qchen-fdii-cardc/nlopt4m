@@ -114,6 +114,45 @@ pub fn nlopt_auglag(
   value_tolerance? : @common.Tolerance,
   local_value_tolerance? : @common.Tolerance,
 ) -> NloptAuglagSolution raise {
+  nlopt_auglag_impl(
+    objective,
+    initial,
+    lower,
+    upper,
+    equality_count~,
+    inequality_count~,
+    local_step_tolerance~,
+    local_solver~,
+    constraint_tolerance~,
+    max_iterations~,
+    max_evaluations~,
+    target_value?,
+    step_tolerance?,
+    value_tolerance?,
+    local_value_tolerance?,
+    pass_inequalities=false,
+  )
+}
+
+///|
+fn nlopt_auglag_impl(
+  objective : (ArrayView[Double]) -> ValueConstraints raise,
+  initial : ArrayView[Double],
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  equality_count~ : Int32,
+  inequality_count~ : Int32,
+  local_step_tolerance~ : @common.Tolerance,
+  local_solver~ : NloptAuglagLocal,
+  constraint_tolerance~ : Double,
+  max_iterations~ : Int32,
+  max_evaluations~ : Int32,
+  target_value? : Double,
+  step_tolerance? : @common.Tolerance,
+  value_tolerance? : @common.Tolerance,
+  local_value_tolerance? : @common.Tolerance,
+  pass_inequalities~ : Bool,
+) -> NloptAuglagSolution raise {
   validate_search_limits(max_iterations, max_evaluations, target_value)
   if max_iterations == 0 || equality_count < 0 || inequality_count < 0 {
     raise OptimizeError::InvalidInput(
@@ -143,7 +182,8 @@ pub fn nlopt_auglag(
   let axes = [ for i in 0..<initial.length() => i ]
   let counts = Some((equality_count, inequality_count))
   let multipliers = Array::make(equality_count, 0.0)
-  let inequality_multipliers = Array::make(inequality_count, 0.0)
+  let penalized_count = if pass_inequalities { 0 } else { inequality_count }
+  let inequality_multipliers = Array::make(penalized_count, 0.0)
   let mut evaluations = 0
   let mut best = initial.to_owned()
   let mut best_value = 0.0
@@ -151,13 +191,22 @@ pub fn nlopt_auglag(
   let mut best_feasible = false
   let mut found = false
   let mut rho = 1.0
-  if equality_count > 0 || inequality_count > 0 {
+  if equality_count > 0 || penalized_count > 0 {
     let (state, _) = checked_value_constraints(
       objective, initial, constraint_tolerance, counts,
     )
     evaluations += 1
+    let outer : ValueConstraints = {
+      value: state.value,
+      equalities: state.equalities,
+      inequalities: if pass_inequalities {
+        []
+      } else {
+        state.inequalities
+      },
+    }
     let (penalty, squared, feasible) = nlopt_auglag_measure(
-      state, constraint_tolerance,
+      outer, constraint_tolerance,
     )
     best_value = state.value
     best_penalty = penalty
@@ -177,12 +226,12 @@ pub fn nlopt_auglag(
     let steps = nlopt_mlsl_steps(current[:], lo[:], hi[:])
     let remaining = max_evaluations - evaluations
     let local_budget = if remaining > 0 { remaining } else { 2147483647 }
-    let local_target = if equality_count == 0 && inequality_count == 0 {
+    let local_target = if equality_count == 0 && penalized_count == 0 {
       target_value
     } else {
       None
     }
-    let local_objective : (ArrayView[Double]) -> Double raise = x => {
+    let local_evaluate : (ArrayView[Double]) -> ValueConstraints raise = x => {
       if evaluations == 2147483647 {
         raise OptimizeError::NumericalFailure(
           "AUGLAG evaluation count overflow",
@@ -197,16 +246,29 @@ pub fn nlopt_auglag(
         let residual = h + multipliers[i] / rho
         value += 0.5 * rho * residual * residual
       }
-      for i, g in state.inequalities {
-        let residual = -g + inequality_multipliers[i] / rho
-        if residual > 0.0 {
-          value += 0.5 * rho * residual * residual
+      if !pass_inequalities {
+        for i, g in state.inequalities {
+          let residual = -g + inequality_multipliers[i] / rho
+          if residual > 0.0 {
+            value += 0.5 * rho * residual * residual
+          }
         }
       }
       if !value.is_finite() {
         raise OptimizeError::NumericalFailure("AUGLAG objective overflow")
       }
-      value
+      {
+        value,
+        equalities: [],
+        inequalities: if pass_inequalities {
+          state.inequalities
+        } else {
+          []
+        },
+      }
+    }
+    let local_objective : (ArrayView[Double]) -> Double raise = x => {
+      local_evaluate(x).value
     }
     current = match local_solver {
       NelderMead => {
@@ -241,13 +303,14 @@ pub fn nlopt_auglag(
       }
       Cobyla => {
         let result = nlopt_ln_cobyla(
-          x => { value: local_objective(x), equalities: [], inequalities: [], },
+          local_evaluate,
           current[:],
           lo[:],
           hi[:],
           steps[:],
           equality_count=0,
-          inequality_count=0,
+          inequality_count=if pass_inequalities { inequality_count } else { 0 },
+          constraint_tolerance~,
           max_iterations=2147483647,
           max_evaluations=local_budget,
           target_value?=local_target,
@@ -274,20 +337,31 @@ pub fn nlopt_auglag(
       counts,
     )
     evaluations += 1
+    let outer : ValueConstraints = {
+      value: state.value,
+      equalities: state.equalities,
+      inequalities: if pass_inequalities {
+        []
+      } else {
+        state.inequalities
+      },
+    }
     let (penalty, _, feasible) = nlopt_auglag_measure(
-      state, constraint_tolerance,
+      outer, constraint_tolerance,
     )
     let mut icm = 0.0
     for i, h in state.equalities {
       icm = icm.max(h.abs())
       multipliers[i] = (multipliers[i] + rho * h).max(-1.0e20).min(1.0e20)
     }
-    for i, g in state.inequalities {
-      let violation = -g
-      icm = icm.max(violation.max(-inequality_multipliers[i] / rho).abs())
-      inequality_multipliers[i] = (inequality_multipliers[i] + rho * violation)
-        .max(0.0)
-        .min(1.0e20)
+    if !pass_inequalities {
+      for i, g in state.inequalities {
+        let violation = -g
+        icm = icm.max(violation.max(-inequality_multipliers[i] / rho).abs())
+        inequality_multipliers[i] = (inequality_multipliers[i] + rho * violation)
+          .max(0.0)
+          .min(1.0e20)
+      }
     }
     if previous_icm is Some(previous) && icm > 0.5 * previous {
       rho *= 10.0

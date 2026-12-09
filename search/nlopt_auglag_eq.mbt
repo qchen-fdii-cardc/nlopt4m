@@ -2,9 +2,10 @@
 /// NLopt-derived `NLOPT_AUGLAG_EQ`, `NLOPT_LN_AUGLAG_EQ` and
 /// `NLOPT_LD_AUGLAG_EQ` with Nelder-Mead, Subplex or COBYLA local search.
 /// This API defaults to Nelder-Mead, not NLopt's gradient-based `LD` default.
-/// A nonzero `inequality_count` is rejected before the callback is evaluated.
-/// NLopt's COBYLA accepts such inequalities, but this combination does not yet
-/// pass them to the local solver. Equalities are handled by the same
+/// Inequalities are passed to COBYLA; Nelder-Mead and Subplex reject them
+/// before evaluating the callback. Outer feasibility and penalty consider only
+/// equalities, so callers should independently check passed inequalities.
+/// Equalities are handled by the same
 /// augmented-Lagrangian outer method as `nlopt_auglag`.
 ///
 /// The restrictions and stopping behavior of `nlopt_auglag` also apply.
@@ -43,12 +44,12 @@ pub fn nlopt_auglag_eq(
   value_tolerance? : @common.Tolerance,
   local_value_tolerance? : @common.Tolerance,
 ) -> NloptAuglagSolution raise {
-  if inequality_count != 0 {
+  if inequality_count != 0 && local_solver != Cobyla {
     raise OptimizeError::InvalidInput(
       "AUGLAG_EQ local solver does not support inequality constraints",
     )
   }
-  nlopt_auglag(
+  nlopt_auglag_impl(
     objective,
     initial,
     lower,
@@ -64,5 +65,6 @@ pub fn nlopt_auglag_eq(
     step_tolerance?,
     value_tolerance?,
     local_value_tolerance?,
+    pass_inequalities=true,
   )
 }

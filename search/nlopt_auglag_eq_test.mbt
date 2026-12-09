@@ -46,7 +46,6 @@ test "NLopt AUGLAG_EQ rejects unsupported subsidiary inequalities" {
     solver in [
       @search.NloptAuglagLocal::NelderMead,
       @search.NloptAuglagLocal::Subplex,
-      @search.NloptAuglagLocal::Cobyla,
     ] {
     try
       @search.nlopt_ln_auglag_eq(
