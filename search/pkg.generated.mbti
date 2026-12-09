@@ -273,6 +273,7 @@ pub(all) enum NloptAgsTermination {
 pub(all) enum NloptAuglagLocal {
   NelderMead
   Subplex
+  Cobyla
 }
 
 #derive(@debug.Debug)

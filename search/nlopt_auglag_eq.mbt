@@ -1,9 +1,10 @@
 ///|
 /// NLopt-derived `NLOPT_AUGLAG_EQ`, `NLOPT_LN_AUGLAG_EQ` and
-/// `NLOPT_LD_AUGLAG_EQ` with Nelder-Mead or Subplex local search. This API
-/// defaults to Nelder-Mead, not NLopt's gradient-based `LD` default. These solvers do not accept
-/// inequalities, so a nonzero `inequality_count` is rejected before the
-/// callback is evaluated, as by NLopt. Equalities are handled by the same
+/// `NLOPT_LD_AUGLAG_EQ` with Nelder-Mead, Subplex or COBYLA local search.
+/// This API defaults to Nelder-Mead, not NLopt's gradient-based `LD` default.
+/// A nonzero `inequality_count` is rejected before the callback is evaluated.
+/// NLopt's COBYLA accepts such inequalities, but this combination does not yet
+/// pass them to the local solver. Equalities are handled by the same
 /// augmented-Lagrangian outer method as `nlopt_auglag`.
 ///
 /// The restrictions and stopping behavior of `nlopt_auglag` also apply.

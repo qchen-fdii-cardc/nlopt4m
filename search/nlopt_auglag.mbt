@@ -7,6 +7,7 @@
 pub(all) enum NloptAuglagLocal {
   NelderMead
   Subplex
+  Cobyla
 }
 
 ///|
@@ -62,12 +63,12 @@ fn nlopt_auglag_measure(
 
 ///|
 /// NLopt 2.11.0-derived `NLOPT_AUGLAG`, `NLOPT_LN_AUGLAG` and
-/// `NLOPT_LD_AUGLAG` using a Nelder-Mead or Subplex subsidiary solver.
+/// `NLOPT_LD_AUGLAG` using a Nelder-Mead, Subplex or COBYLA subsidiary solver.
 /// The `LD` default is gradient-based in NLopt, but this API defaults to
 /// Nelder-Mead and does not support gradient local solvers. The combined callback follows
 /// nlopt4m's `g(x) >= 0` convention; declared constraint counts are checked
 /// on every call. Only finite boxes, a common constraint tolerance and these
-/// two local solvers are currently supported. The local coordinate tolerance
+/// three local solvers are currently supported. The local coordinate tolerance
 /// must have a positive absolute or relative component.
 ///
 /// The outer objective is evaluated after every local search even if the
@@ -75,7 +76,8 @@ fn nlopt_auglag_measure(
 /// by the initial constrained evaluation, NLopt runs the first local search
 /// without that limit; evaluation counts can substantially exceed the budget.
 /// `max_iterations` is an additional nlopt4m limit. Time limits, cancellation,
-/// gradients and arbitrary subsidiary solvers are not supported.
+/// gradients and arbitrary subsidiary solvers are not supported. COBYLA
+/// roundoff or iteration-limit failures raise a numerical error.
 ///
 /// ```mbt check
 /// test {
@@ -86,6 +88,7 @@ fn nlopt_auglag_measure(
 ///     [1.0],
 ///     equality_count=1,
 ///     inequality_count=0,
+///     local_solver=Cobyla,
 ///     local_step_tolerance={ absolute: 0.0, relative: 0.05, },
 ///     max_evaluations=100,
 ///   )
@@ -205,9 +208,9 @@ pub fn nlopt_auglag(
       }
       value
     }
-    let local_result = match local_solver {
-      NelderMead =>
-        nlopt_nelder_mead(
+    current = match local_solver {
+      NelderMead => {
+        let result = nlopt_nelder_mead(
           local_objective,
           current[:],
           lo[:],
@@ -219,8 +222,10 @@ pub fn nlopt_auglag(
           step_tolerance=local_step_tolerance,
           value_tolerance?=local_value_tolerance,
         )
-      Subplex =>
-        nlopt_subplex(
+        result.x
+      }
+      Subplex => {
+        let result = nlopt_subplex(
           local_objective,
           current[:],
           lo[:],
@@ -232,8 +237,33 @@ pub fn nlopt_auglag(
           step_tolerance=local_step_tolerance,
           value_tolerance?=local_value_tolerance,
         )
+        result.x
+      }
+      Cobyla => {
+        let result = nlopt_ln_cobyla(
+          x => { value: local_objective(x), equalities: [], inequalities: [], },
+          current[:],
+          lo[:],
+          hi[:],
+          steps[:],
+          equality_count=0,
+          inequality_count=0,
+          max_iterations=2147483647,
+          max_evaluations=local_budget,
+          target_value?=local_target,
+          step_tolerance=local_step_tolerance,
+          value_tolerance?=local_value_tolerance,
+        )
+        match result.termination {
+          Roundoff | IterationLimit =>
+            raise OptimizeError::NumericalFailure(
+              "AUGLAG COBYLA local search failed",
+            )
+          _ => ()
+        }
+        result.x
+      }
     }
-    current = local_result.x
     if evaluations == 2147483647 {
       raise OptimizeError::NumericalFailure("AUGLAG evaluation count overflow")
     }
