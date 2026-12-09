@@ -193,7 +193,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Inequalities,
     false,
     Standard,
-    Some("search.direct_constrained"),
+    Some("search.nlopt_gn_orig_direct"),
   )
   add_nlopt_family(
     algorithms,
@@ -203,7 +203,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Inequalities,
     false,
     Standard,
-    Some("search.direct_l_constrained"),
+    Some("search.nlopt_gn_orig_direct_l"),
   )
   add_nlopt_family(
     algorithms,

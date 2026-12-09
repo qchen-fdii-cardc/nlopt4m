@@ -31,6 +31,8 @@ pub using @search {
   nlopt_gn_direct_noscal,
   nlopt_gn_direct_l_noscal,
   nlopt_gn_direct_l_rand_noscal,
+  nlopt_gn_orig_direct,
+  nlopt_gn_orig_direct_l,
   nlopt_gn_crs2_lm,
   nlopt_gn_esch,
   nlopt_gn_ags,

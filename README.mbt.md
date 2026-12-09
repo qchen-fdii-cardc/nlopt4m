@@ -105,6 +105,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `nlopt_gn_direct_l` | [Gablonsky and Kelley](#ref-direct-l), [NLopt C DIRECT source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/cdirect/cdirect.c) | Separate NLopt-derived locally biased diameter, subdivision and selection, with the same stopping and tie limitations as `nlopt_gn_direct`. |
 | `nlopt_gn_direct_l_rand` | [Gablonsky and Kelley](#ref-direct-l), [NLopt C DIRECT source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/cdirect/cdirect.c), [MT19937 paper](https://doi.org/10.1145/272991.272995) | Separate seeded NLopt-derived randomized longest-side selection with a private MT19937 stream; NLopt instead uses thread-local global state. The same stopping and tie limitations apply. |
 | `nlopt_gn_direct_noscal`, `nlopt_gn_direct_l_noscal`, `nlopt_gn_direct_l_rand_noscal` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l), [NLopt 2.11.0 dispatch](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/api/optimize.c) | These independently implemented unscaled names reproduce the pinned dispatch, which uses deterministic DIRECT-L rules for all three variants. They inherit the stopping and tie limitations of the scaled ports. |
+| `nlopt_gn_orig_direct`, `nlopt_gn_orig_direct_l` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l), [NLopt original DIRECT source](https://github.com/stevengj/nlopt/tree/88c424d4f458412787df96fcc95218acbca224fd/src/algs/direct) | Separate original-DIRECT rectangle, level and selection implementation; selected unconstrained C cases match. Nonlinear and hidden constraints, stop tolerances, time limits and cancellation remain unsupported. The budget can be exceeded by a complete subdivision round. Full paper and behavior comparisons remain outstanding. |
 | `direct_l`, `direct_l_noscal`, `direct_l_rand`, `direct_l_rand_noscal` | [Gablonsky and Kelley](#ref-direct-l) | Local bias and seeded random splitting are independent variants; random splitting and unscaled variants are not claimed to reproduce the paper or NLopt. |
 | `direct_constrained`, `direct_l_constrained` | [Jones et al.](#ref-direct), [Gablonsky and Kelley](#ref-direct-l); see [NLopt's description of original DIRECT](https://nlopt.readthedocs.io/en/latest/NLopt_Algorithms/#direct-and-direct-l) for the infeasibility extension | Before feasibility, assigns equal scores; afterwards scores infeasible centers from nearby feasible centers or a fallback. The independent selection, initialization, tie handling and stopping rules differ from the original implementation. |
 | `ags` | [Sergeyev and Markin](#ref-ags); [NLopt AGS source](https://github.com/stevengj/nlopt/tree/88c424d4f458412787df96fcc95218acbca224fd/src/algs/ags) | Uses the indexed constraint scheme, space-filling curve and interval characteristics. Sequential endpoint initialization, Hölder estimation, tolerance, budget and stopping differ from NLopt; there is no local refinement. The finite curve limits resolution and the method is not guaranteed to find a global optimum. |
@@ -229,7 +230,7 @@ absolute tolerance.
 | `GN_DIRECT_L_NOSCAL` | Related: `search.nlopt_gn_direct_l_noscal` | Independent NLopt-derived unscaled local-bias core, sharing the checked unscaled dispatch. Time limits and cancellation remain unsupported. |
 | `GN_DIRECT_L_RAND` | Related: `search.nlopt_gn_direct_l_rand` | Independent NLopt-derived randomized core, with two seeded trial sequences and function/coordinate stopping checked against the pinned reference. Its per-call RNG differs from NLopt's thread-local global stream; time limits and cancellation remain unsupported. The original `search.direct_l_rand` remains unchanged. |
 | `GN_DIRECT_L_RAND_NOSCAL` | Related: `search.nlopt_gn_direct_l_rand_noscal` | The pinned NLopt 2.11.0 dispatch uses deterministic DIRECT-L rules despite this identifier. Anisotropic trials match the reference; time limits and cancellation remain unsupported. |
-| `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.direct_constrained`, `search.direct_l_constrained` | Compare the original implementation's infeasible-rectangle handling, selection and stopping. These independent inequality-capable methods are not the original implementations. |
+| `GN_ORIG_DIRECT`, `GN_ORIG_DIRECT_L` | Related: `search.nlopt_gn_orig_direct`, `search.nlopt_gn_orig_direct_l` | Separate NLopt-derived **unconstrained-only** implementations. Selected two- and three-dimensional trajectories, plateaus, fixed coordinates and budgets match pinned C; complete equivalence is not established. Hidden/nonlinear constraints, stop tolerances, time limits and cancellation remain unsupported. The existing independent inequality-capable variants are unchanged. |
 | `GD_STOGO`, `GD_STOGO_RAND` | Related: `search.stogo`, `search.stogo_rand` | Compare box reduction, BFGS dogleg steps, bound handling, random sampling and stopping. These independent variants are not NLopt equivalents; its reference requires C++ support. |
 | `GN_CRS2_LM` | Related: `search.nlopt_gn_crs2_lm` | Independent NLopt-derived core with seeded trial checkpoints, fixed coordinates, plateau, budget and tolerance behavior checked against the pinned reference. Cancellation and time limits remain unsupported; its random stream is per call. The original `search.crs2_lm` remains unchanged. |
 | `GN_MLSL`, `G_MLSL` | Related: `search.nlopt_gn_mlsl`, `search.nlopt_g_mlsl` | Independent NLopt-derived random MLSL with shared budget and Nelder–Mead or Subplex subsidiary search, checked against seeded reference traces. Other local solvers, time limits and cancellation remain unsupported; random state is per call. The original `search.mlsl_nelder_mead` remains unchanged. |
@@ -602,14 +603,16 @@ budgets, sequential constraints, target stopping and fixed-coordinate cases
 against the MoonBit tests. These fixtures do not establish full equivalence.
 `orig_direct_nlopt_test.c` records pinned C outcomes and initial trials for
 both original DIRECT variants on one constrained and one unconstrained case.
-This is a reference baseline only: those variants have not yet been ported.
-At a budget of 20, the selected runs use 23 or 29 objective evaluations.
-The upstream original DIRECT implementation is MIT-licensed; any translation
-must preserve its copyright and license notice. The internal
-`nlopt_orig_direct` package now includes initial rectangle generation,
-division and candidate selection, with selected component-level C checks in
+The two unconstrained ports have also been checked against selected budgets,
+plateaus and fixed-coordinate cases; `orig_direct_3d_test.c` covers one 3D
+quadratic. At a budget of 20, the selected 2D runs use 23 or 29 objective
+evaluations. The constrained cases remain reference baselines only.
+The upstream original DIRECT implementation is MIT-licensed; its notice is
+retained in `THIRD_PARTY_NOTICES`. The internal `nlopt_orig_direct` package
+includes initial rectangle generation, division and candidate selection,
+with selected component-level C checks in
 `orig_direct_init_test.c`, `orig_direct_rectangles_test.c` and
-`orig_direct_choose_test.c`. These components are not a complete solver.
+`orig_direct_choose_test.c`. Nonlinear constraints remain unimplemented.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

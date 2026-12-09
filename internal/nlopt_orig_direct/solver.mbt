@@ -1,0 +1,269 @@
+// Adapted from NLopt 2.11.0 src/algs/direct/DIRect.c and DIRsubrout.c.
+// Copyright (c) 1999, 2000, 2001 North Carolina State University.
+// The MIT license notice is reproduced in THIRD_PARTY_NOTICES.
+
+///|
+#derive(Debug, Eq)
+pub(all) enum Stop {
+  EvaluationLimit
+  IterationLimit
+}
+
+///|
+#derive(Debug)
+pub(all) struct Solution {
+  x : Array[Double]
+  value : Double
+  evaluations : Int32
+  iterations : Int32
+  stop : Stop
+}
+
+///|
+fn insert_after(
+  group : Array[Int32],
+  id : Int32,
+  points : Array[InitialPoint],
+  start : Int32,
+) -> Unit {
+  let value = points[id].value
+  let mut position = start + 1
+  while position < group.length() && !(value < points[group[position]].value) {
+    position += 1
+  }
+  group.insert(position, id)
+}
+
+///|
+fn insert_pair(
+  group : Array[Int32],
+  first : Int32,
+  second : Int32,
+  points : Array[InitialPoint],
+) -> Unit {
+  if group.is_empty() {
+    if points[second].value < points[first].value {
+      group.push(second)
+      group.push(first)
+    } else {
+      group.push(first)
+      group.push(second)
+    }
+    return
+  }
+  let head = group[0]
+  let f1 = points[first].value
+  let f2 = points[second].value
+  let old = points[head].value
+  if f2 < f1 {
+    if f2 < old {
+      group.insert(0, second)
+      if f1 < old {
+        group.insert(1, first)
+      } else {
+        insert_after(group, first, points, 1)
+      }
+    } else {
+      insert_after(group, second, points, 0)
+      insert_after(group, first, points, 0)
+    }
+  } else if f1 < old {
+    group.insert(0, first)
+    if old < f2 {
+      insert_after(group, second, points, 1)
+    } else {
+      group.insert(1, second)
+    }
+  } else {
+    insert_after(group, first, points, 0)
+    insert_after(group, second, points, 0)
+  }
+}
+
+///|
+fn level_group(groups : Array[Array[Int32]], level : Int32) -> Array[Int32] {
+  while groups.length() <= level {
+    groups.push([])
+  }
+  groups[level]
+}
+
+///|
+fn insert_rectangles(
+  groups : Array[Array[Int32]],
+  points : Array[InitialPoint],
+  parent : Int32,
+  first_sample : Int32,
+  count : Int32,
+  locally_biased : Bool,
+) -> Unit raise @common.OptimizeError {
+  for i in 0..<(count / 2) {
+    let first = first_sample + 2 * i
+    let second = first + 1
+    let (level, _) = rectangle_level(
+      points[first].rectangle.depth,
+      locally_biased~,
+    )
+    let group = level_group(groups, level)
+    insert_pair(group, first, second, points)
+  }
+  let (level, _) = rectangle_level(
+    points[parent].rectangle.depth,
+    locally_biased~,
+  )
+  let group = level_group(groups, level)
+  if group.is_empty() {
+    group.push(parent)
+  } else if points[parent].value < points[group[0]].value {
+    group.insert(0, parent)
+  } else {
+    insert_after(group, parent, points, 0)
+  }
+}
+
+///|
+fn level_size(
+  level : Int32,
+  dimension : Int32,
+  locally_biased : Bool,
+) -> Double raise @common.OptimizeError {
+  let exponent = if locally_biased { level } else { level / dimension }
+  let mut divisor = 1.0
+  for _ in 0..<exponent {
+    divisor *= 3.0
+  }
+  let numerator = if locally_biased {
+    1.0
+  } else {
+    let remaining = (level % dimension).to_double()
+    (dimension.to_double() - remaining + remaining / 9.0).sqrt() * 0.5
+  }
+  let size = numerator / divisor
+  if !size.is_finite() || size <= 0.0 {
+    raise @common.OptimizeError::NumericalFailure(
+      "original DIRECT level underflow",
+    )
+  }
+  size
+}
+
+///|
+/// Run the original DIRECT core for a finite nondegenerate unconstrained box.
+pub fn minimize(
+  objective : (ArrayView[Double]) -> Double raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  locally_biased~ : Bool,
+  max_evaluations~ : Int32,
+  max_iterations~ : Int32,
+) -> Solution raise {
+  if max_evaluations <= 0 || max_iterations < 0 {
+    raise @common.OptimizeError::InvalidInput("invalid original DIRECT limit")
+  }
+  let state = initialize(lower, upper, point => (objective(point), true))
+  let points = state.points
+  let groups : Array[Array[Int32]] = []
+  insert_rectangles(groups, points, 0, 1, points.length() - 1, locally_biased)
+  let n = lower.length()
+  let widths = [ for i in 0..<n => upper[i] - lower[i] ]
+  let offsets = [ for i in 0..<n => lower[i] / widths[i] ]
+  let mut best = state.best
+  let mut best_value = state.best_value
+  let mut iterations = 0
+  let mut stop : Stop = IterationLimit
+  for _ in 0..<max_iterations {
+    let candidates : Array[Candidate] = []
+    let candidate_groups : Array[Array[Candidate]] = []
+    for level, group in groups {
+      if !group.is_empty() {
+        let size = level_size(level, n, locally_biased)
+        let entries = [
+          for id in group => {
+            { id, level, size, value: points[id].value, flag: 0, }
+          }
+        ]
+        candidates.push(entries[0])
+        candidate_groups.push(entries)
+      }
+    }
+    let selected = choose(candidates, best_value, 0.0, 0.0, no_feasible=false)
+    let selected = if locally_biased {
+      selected
+    } else {
+      append_ties(selected, candidate_groups, 5000)
+    }
+    if selected.is_empty() {
+      raise @common.OptimizeError::NumericalFailure(
+        "original DIRECT selected no rectangles",
+      )
+    }
+    for candidate in selected {
+      let group = groups[candidate.level]
+      let mut index = 0
+      while index < group.length() && group[index] != candidate.id {
+        index += 1
+      }
+      if index == group.length() {
+        raise @common.OptimizeError::NumericalFailure(
+          "missing original DIRECT rectangle",
+        )
+      }
+      ignore(group.remove(index))
+      let parent = points[candidate.id].rectangle
+      let (_, axes) = rectangle_level(parent.depth, locally_biased=true)
+      let mut divisor = 1.0
+      for _ in 0..<(parent.depth[axes[0]] + 1) {
+        divisor *= 3.0
+      }
+      let delta = 1.0 / divisor
+      let samples = sample_rectangles(parent, delta)
+      let sample_values : Array[Double] = []
+      for sample in samples {
+        let x = [
+          for i in 0..<n => (sample.center[i] + offsets[i]) * widths[i]
+        ]
+        if x.any(v => !v.is_finite()) {
+          raise @common.OptimizeError::NumericalFailure(
+            "original DIRECT coordinate overflow",
+          )
+        }
+        let value = objective(x)
+        if !value.is_finite() {
+          raise @common.OptimizeError::InvalidEvaluation(
+            "non-finite original DIRECT value",
+          )
+        }
+        sample_values.push(value)
+        points.push({ rectangle: sample, value, flag: 0, })
+        if value < best_value {
+          best = points.length() - 1
+          best_value = value
+        }
+      }
+      divide_rectangles(parent, samples, sample_values)
+      insert_rectangles(
+        groups,
+        points,
+        candidate.id,
+        points.length() - samples.length(),
+        samples.length(),
+        locally_biased,
+      )
+    }
+    iterations += 1
+    if points.length() > max_evaluations {
+      stop = EvaluationLimit
+      break
+    }
+  }
+  let center = points[best].rectangle.center
+  {
+    x: [
+      for i in 0..<n => (center[i] + offsets[i]) * widths[i]
+    ],
+    value: best_value,
+    evaluations: points.length(),
+    iterations,
+    stop,
+  }
+}
