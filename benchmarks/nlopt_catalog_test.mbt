@@ -191,7 +191,7 @@ test "NLopt catalog distinguishes constraints and build requirements" {
         assert_true(algorithm.build is Cxx)
         assert_true(algorithm.constraints is Inequalities)
         assert_true(algorithm.alignment is Related)
-        assert_true(algorithm.related_solver is Some("search.ags"))
+        assert_true(algorithm.related_solver is Some("search.nlopt_gn_ags"))
       }
       "NLOPT_GD_STOGO" => {
         assert_true(algorithm.build is Cxx)

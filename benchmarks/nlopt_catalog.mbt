@@ -233,7 +233,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     Inequalities,
     false,
     Cxx,
-    Some("search.ags"),
+    Some("search.nlopt_gn_ags"),
   )
   add_nlopt_family(
     algorithms,
