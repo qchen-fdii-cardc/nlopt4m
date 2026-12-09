@@ -605,7 +605,11 @@ both original DIRECT variants on one constrained and one unconstrained case.
 This is a reference baseline only: those variants have not yet been ported.
 At a budget of 20, the selected runs use 23 or 29 objective evaluations.
 The upstream original DIRECT implementation is MIT-licensed; any translation
-must preserve its copyright and license notice.
+must preserve its copyright and license notice. The internal
+`nlopt_orig_direct` package now includes initial rectangle generation,
+division and candidate selection, with selected component-level C checks in
+`orig_direct_init_test.c`, `orig_direct_rectangles_test.c` and
+`orig_direct_choose_test.c`. These components are not a complete solver.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective

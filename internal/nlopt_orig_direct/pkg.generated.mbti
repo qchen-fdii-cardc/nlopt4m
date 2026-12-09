@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qchen-fdii-cardc/nlopt4m/internal/nlopt_orig_direct"
+
+import {
+  "moonbitlang/core/debug",
+  "qchen-fdii-cardc/nlopt4m/common",
+}
+
+// Values
+pub fn append_ties(ArrayView[Candidate], ArrayView[Array[Candidate]], Int32) -> Array[Candidate] raise @common.OptimizeError
+
+pub fn choose(ArrayView[Candidate], Double, Double, Double, no_feasible~ : Bool, unscored? : Candidate) -> Array[Candidate] raise @common.OptimizeError
+
+pub fn divide_rectangles(Rectangle, Array[Rectangle], ArrayView[Double]) -> Unit raise @common.OptimizeError
+
+pub fn initialize(ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (Double, Bool) raise) -> InitialState raise
+
+pub fn rectangle_level(ArrayView[Int32], locally_biased~ : Bool) -> (Int32, Array[Int32]) raise @common.OptimizeError
+
+pub fn sample_rectangles(Rectangle, Double) -> Array[Rectangle] raise @common.OptimizeError
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Candidate {
+  id : Int32
+  level : Int32
+  size : Double
+  value : Double
+  flag : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct InitialPoint {
+  rectangle : Rectangle
+  value : Double
+  flag : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct InitialState {
+  points : Array[InitialPoint]
+  best : Int32
+  best_value : Double
+  maximum_value : Double
+  has_feasible : Bool
+  has_infeasible : Bool
+}
+
+#derive(@debug.Debug)
+pub(all) struct Rectangle {
+  center : Array[Double]
+  depth : Array[Int32]
+}
+
+// Type aliases
+
+// Traits
