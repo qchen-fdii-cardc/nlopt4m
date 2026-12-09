@@ -600,6 +600,12 @@ inequality. These are limited correctness comparisons, not proof of parity.
 `ags_nlopt_test.c` uses the pinned public C library to check selected AGS
 budgets, sequential constraints, target stopping and fixed-coordinate cases
 against the MoonBit tests. These fixtures do not establish full equivalence.
+`orig_direct_nlopt_test.c` records pinned C outcomes and initial trials for
+both original DIRECT variants on one constrained and one unconstrained case.
+This is a reference baseline only: those variants have not yet been ported.
+At a budget of 20, the selected runs use 23 or 29 objective evaluations.
+The upstream original DIRECT implementation is MIT-licensed; any translation
+must preserve its copyright and license notice.
 
 `search.subplex` orders free coordinates by normalized progress and performs
 bounded Nelder-Mead searches in adaptive subspaces, sharing the objective
