@@ -93,6 +93,7 @@ is retained and differs from that definition on equal-valued rectangles.
 | `levenberg_marquardt` | [Marquardt](#ref-marquardt) | Uses scaled, damped QR steps and an adaptive acceptance test; it is not a transcription of the 1963 algorithm. |
 | `minimize_scalar` (`GoldenSection`, `Parabolic`) | [Brent](#ref-brent) | The parabolic variant safeguards interpolation with golden steps; endpoints and evaluation budgets are handled explicitly. |
 | `quadratic_minimize`, `equality_constrained_quadratic`, `equality_newton`, `sqp_with_restoration`, `augmented_lagrangian` | [Nocedal and Wright](#ref-nw) | These use the respective active-set, KKT, SQP or augmented-Lagrangian ideas with project-specific safeguards and stopping; the SQP method is not NLopt SLSQP. |
+| `nlopt_ld_slsqp` | [Kraft](#ref-slsqp), [NLopt SLSQP source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/slsqp/slsqp.c) | Separate NLopt-derived constrained least-squares SQP with inexact line search and damped BFGS updates. Selected trajectories and stopping cases match pinned C; a full literature comparison and comprehensive equivalence tests remain outstanding. The combined callback always supplies derivatives and rejects nonfinite values; time limits, cancellation and weighted coordinate tolerances are unsupported. |
 | `nlopt_auglag`, `nlopt_ln_auglag`, `nlopt_ld_auglag`, `nlopt_auglag_eq`, `nlopt_ln_auglag_eq`, `nlopt_ld_auglag_eq` | [Birgin and Martínez](#ref-auglag), [NLopt AUGLAG source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/auglag/auglag.c) | Separate NLopt-derived outer method with finite boxes, combined callbacks, a common constraint tolerance, and explicitly selected Nelder–Mead or Subplex local search. Selected constrained and unconstrained trajectories and budget overshoot match the pinned reference. `AUGLAG_EQ` passes inequalities to the local solver, and therefore rejects them with the currently supported local solvers. Despite the `LD` names, no gradient-based local solver or NLopt's gradient-based default is implemented. Other local solvers, time limits and cancellation are not implemented. Full paper comparison remains outstanding. |
 | `ccsaq` | [Svanberg 2002](#ref-ccsa) | Convex separable quadratic models and conservative retries; uses its own bounded dual and penalty, requires finite boxes, and lacks NLopt's preconditioner. |
 | `nlopt_ld_ccsaq` | [Svanberg 2002](#ref-ccsa), [NLopt CCSAQ source](https://github.com/stevengj/nlopt/blob/88c424d4f458412787df96fcc95218acbca224fd/src/algs/mma/ccsa_quadratic.c) | Separate non-preconditioned NLopt-derived quadratic model with default recursive MMA dual optimization. Selected constrained and unconstrained trajectories and stops match the pinned C reference; preconditioners, time limits, cancellation, weighted tolerances and optional CCSAQ parameters are not implemented. Full paper comparison remains outstanding. |
@@ -158,6 +159,7 @@ full chapter comparison against this independent method remains outstanding.
 ### References
 
 - <a id="ref-nw"></a>J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006. ISBN 978-0-387-30303-1. [DOI](https://doi.org/10.1007/978-0-387-40065-5).
+- <a id="ref-slsqp"></a>D. Kraft, “Algorithm 733: TOMP–Fortran modules for optimal control calculations,” *ACM Transactions on Mathematical Software* 20(3), 262–281, 1994. [DOI](https://doi.org/10.1145/192115.192124). The pinned NLopt source cites this and Kraft's 1988 SLSQP report; the paper has not yet been compared formula by formula.
 - <a id="ref-auglag"></a>E. G. Birgin and J. M. Martínez, “Improving ultimate convergence of an augmented Lagrangian method,” 2008. [DOI](https://doi.org/10.1080/10556780701577730).
 - <a id="ref-steihaug"></a>T. Steihaug, “The Conjugate Gradient Method and Trust Regions in Large Scale Optimization,” 1983. [DOI](https://doi.org/10.1137/0720042).
 - <a id="ref-marquardt"></a>D. W. Marquardt, “An Algorithm for Least-Squares Estimation of Nonlinear Parameters,” 1963. [DOI](https://doi.org/10.1137/0111030).
@@ -245,7 +247,7 @@ absolute tolerance.
 | `LD_TNEWTON`, `LD_TNEWTON_RESTART`, `LD_TNEWTON_PRECOND`, `LD_TNEWTON_PRECOND_RESTART` | Related: `local.newton_cg` | Address bounds, derivative requirements, preconditioning, and restart variants; the current method requires a Hessian-vector callback. |
 | `LD_MMA` | Related: `constrained.nlopt_ld_mma` | Separate default-parameter implementation; selected constrained and unconstrained paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
 | `LD_CCSAQ` | Related: `constrained.nlopt_ld_ccsaq` | Separate non-preconditioned default-parameter implementation; selected paths match pinned C. Further edge cases and comprehensive benchmarks remain outstanding. |
-| `LD_SLSQP` | Related: `constrained.sqp_with_restoration` | Compare constrained SQP behavior and implement or explicitly document differences from SLSQP, including bounds. |
+| `LD_SLSQP` | Related: `constrained.nlopt_ld_slsqp` | Separate NLopt-derived solver with selected constrained and unconstrained C comparisons. The original `constrained.sqp_with_restoration` remains unchanged. Full equivalence is not established; see its callback and stopping limitations above. |
 | `LN_AUGLAG`, `AUGLAG` | Related: `search.nlopt_auglag` | Separate NLopt-derived derivative-free outer method with Nelder–Mead or Subplex; selected reference trajectories and budget overshoot checked. It supports finite boxes and a common constraint tolerance only. Other subsidiary solvers, gradients, time limits and cancellation remain unsupported; the original method is unchanged. |
 | `LN_AUGLAG_EQ`, `AUGLAG_EQ` | Related: `search.nlopt_auglag_eq` | Equality-only path matches selected pinned C cases. The currently supported Nelder–Mead and Subplex local solvers reject inequalities, matching NLopt; inequality-capable subsidiary solvers remain to be added. |
 | `LD_AUGLAG`, `LD_AUGLAG_EQ` | Related: `search.nlopt_ld_auglag`, `search.nlopt_ld_auglag_eq` | The shared NLopt outer method supports explicit derivative-free local search, as checked against the pinned C dispatch. Gradient-based local solvers and the NLopt gradient-based default remain missing; the original method is unchanged. |
@@ -579,8 +581,10 @@ incompatible inequalities and the artificial restoration coordinate.
 Powell-damped BFGS updates, including a non-diagonal three-dimensional factor.
 `slsqp_core_test.c` checks selected reverse-communication traces, an iteration
 limit and the pinned routine's relaxed convergence after an infeasible
-restoration. The internal core uses inexact line search only; a public SLSQP
-entry and NLopt stopping wrapper remain missing. These fixtures do not
+restoration. `slsqp_public_test.c` uses the public pinned C library to check
+selected evaluation budgets, best infeasible and feasible points, mixed
+constraints and stopping conditions against the MoonBit driver and public
+API tests. The core uses inexact line search only. These fixtures do not
 establish full equivalence or guarantee feasibility.
 
 `search.subplex` orders free coordinates by normalized progress and performs

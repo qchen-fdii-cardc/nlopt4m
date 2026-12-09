@@ -356,7 +356,7 @@ pub fn nlopt_catalog() -> Array[NloptAlgorithm] {
     EqualitiesAndInequalities,
     false,
     Standard,
-    Some("constrained.sqp_with_restoration"),
+    Some("constrained.nlopt_ld_slsqp"),
   )
   add_nlopt_family(
     algorithms,

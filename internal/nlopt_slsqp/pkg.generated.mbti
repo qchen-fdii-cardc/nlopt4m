@@ -17,6 +17,8 @@ pub fn least_squares_hfti(ArrayView[Array[Double]], ArrayView[Double], Double) -
 
 pub fn least_squares_inequalities(ArrayView[Array[Double]], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double]) -> LsiResult raise @common.OptimizeError
 
+pub fn minimize((ArrayView[Double]) -> SlsqpEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], Int32, ArrayView[Double], Int32, Double?, Double, Double, Double, ArrayView[Double]) -> SlsqpResult raise
+
 pub fn nonnegative_least_squares(ArrayView[Array[Double]], ArrayView[Double]) -> NnlsResult raise @common.OptimizeError
 
 pub fn quadratic_subproblem(ArrayView[Double], ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], Int32, ArrayView[Double], ArrayView[Double], Double?) -> LsqResult raise @common.OptimizeError
@@ -113,6 +115,16 @@ pub(all) enum SlsqpRequest {
   PositiveDirectionalDerivative
 }
 
+pub(all) struct SlsqpResult {
+  point : Array[Double]
+  value : Double
+  constraint_violation : Double
+  feasible : Bool
+  evaluations : Int32
+  iterations : Int32
+  stop : SlsqpStop
+}
+
 pub struct SlsqpState {
   n : Int32
   m : Int32
@@ -145,6 +157,19 @@ pub fn SlsqpState::advance(Self, SlsqpEvaluation) -> SlsqpRequest raise @common.
 pub fn SlsqpState::iterations(Self) -> Int32
 pub fn SlsqpState::new(ArrayView[Double], ArrayView[Double], ArrayView[Double], Int32, Int32, Double, Int32) -> Self raise @common.OptimizeError
 pub fn SlsqpState::point(Self) -> Array[Double]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SlsqpStop {
+  Success
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  EvaluationLimit
+  RoundoffLimited
+  Incompatible
+  SubproblemIterationLimit
+  IterationLimit
+}
 
 // Type aliases
 
