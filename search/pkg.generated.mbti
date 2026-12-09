@@ -87,7 +87,11 @@ pub fn nlopt_gn_mlsl_lds((ArrayView[Double]) -> Double raise, ArrayView[Double],
 
 pub fn nlopt_gn_orig_direct((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> NloptDirectSolution raise
 
+pub fn nlopt_gn_orig_direct_constrained((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> NloptOrigDirectConstrainedSolution raise
+
 pub fn nlopt_gn_orig_direct_l((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> NloptDirectSolution raise
+
+pub fn nlopt_gn_orig_direct_l_constrained((ArrayView[Double]) -> Double raise, ArrayView[(ArrayView[Double]) -> Double raise], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> NloptOrigDirectConstrainedSolution raise
 
 pub fn nlopt_ln_bobyqa((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], value_tolerance? : @common.Tolerance) -> NloptBobyqaSolution raise
 
@@ -487,6 +491,17 @@ pub(all) enum NloptNewuoaTermination {
   IterationLimit
   EvaluationLimit
   Success
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptOrigDirectConstrainedSolution {
+  x : Array[Double]
+  value : Double?
+  feasible : Bool
+  feasibility_known : Bool
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptDirectTermination
 }
 
 #derive(@debug.Debug)

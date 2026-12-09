@@ -17,7 +17,11 @@ pub fn initialize(ArrayView[Double], ArrayView[Double], (ArrayView[Double]) -> (
 
 pub fn minimize((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], locally_biased~ : Bool, max_evaluations~ : Int32, max_iterations~ : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> Solution raise
 
+pub fn minimize_with_feasibility((ArrayView[Double]) -> (Double, Bool) raise, ArrayView[Double], ArrayView[Double], locally_biased~ : Bool, max_evaluations~ : Int32, max_iterations~ : Int32, target_value? : Double, relative_step_tolerance? : Double, sigma_relative_tolerance? : Double) -> Solution raise
+
 pub fn rectangle_level(ArrayView[Int32], locally_biased~ : Bool) -> (Int32, Array[Int32]) raise @common.OptimizeError
+
+pub fn replace_infeasible(Array[InitialPoint], Array[Array[Int32]], locally_biased~ : Bool) -> Unit raise @common.OptimizeError
 
 pub fn sample_rectangles(Rectangle, Double) -> Array[Rectangle] raise @common.OptimizeError
 
@@ -60,6 +64,7 @@ pub(all) struct Rectangle {
 pub(all) struct Solution {
   x : Array[Double]
   value : Double
+  feasible : Bool
   evaluations : Int32
   iterations : Int32
   stop : Stop

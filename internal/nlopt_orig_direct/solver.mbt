@@ -16,6 +16,7 @@ pub(all) enum Stop {
 pub(all) struct Solution {
   x : Array[Double]
   value : Double
+  feasible : Bool
   evaluations : Int32
   iterations : Int32
   stop : Stop
@@ -162,6 +163,32 @@ pub fn minimize(
   relative_step_tolerance~ : Double = 0.0,
   sigma_relative_tolerance~ : Double = 0.0,
 ) -> Solution raise {
+  minimize_with_feasibility(
+    x => (objective(x), true),
+    lower,
+    upper,
+    locally_biased~,
+    max_evaluations~,
+    max_iterations~,
+    target_value?,
+    relative_step_tolerance~,
+    sigma_relative_tolerance~,
+  )
+}
+
+///|
+/// Run original DIRECT with feasible and undefined objective evaluations.
+pub fn minimize_with_feasibility(
+  objective : (ArrayView[Double]) -> (Double, Bool) raise,
+  lower : ArrayView[Double],
+  upper : ArrayView[Double],
+  locally_biased~ : Bool,
+  max_evaluations~ : Int32,
+  max_iterations~ : Int32,
+  target_value? : Double,
+  relative_step_tolerance~ : Double = 0.0,
+  sigma_relative_tolerance~ : Double = 0.0,
+) -> Solution raise {
   if max_evaluations <= 0 ||
     max_iterations < 0 ||
     (target_value is Some(target) && !target.is_finite()) ||
@@ -171,7 +198,7 @@ pub fn minimize(
     sigma_relative_tolerance < 0.0 {
     raise @common.OptimizeError::InvalidInput("invalid original DIRECT limit")
   }
-  let state = initialize(lower, upper, point => (objective(point), true))
+  let state = initialize(lower, upper, objective)
   let points = state.points
   let groups : Array[Array[Int32]] = []
   insert_rectangles(groups, points, 0, 1, points.length() - 1, locally_biased)
@@ -180,6 +207,11 @@ pub fn minimize(
   let offsets = [ for i in 0..<n => lower[i] / widths[i] ]
   let mut best = state.best
   let mut best_value = state.best_value
+  let mut maximum_value = state.maximum_value
+  let mut has_feasible = state.has_feasible
+  let mut has_infeasible = state.has_infeasible
+  let mut increased_budget = false
+  let mut budget = max_evaluations.to_int64()
   let mut iterations = 0
   let mut stop : Stop = IterationLimit
   for _ in 0..<max_iterations {
@@ -190,14 +222,20 @@ pub fn minimize(
         let size = level_size(level, n, locally_biased)
         let entries = [
           for id in group => {
-            { id, level, size, value: points[id].value, flag: 0, }
+            { id, level, size, value: points[id].value, flag: points[id].flag, }
           }
         ]
         candidates.push(entries[0])
         candidate_groups.push(entries)
       }
     }
-    let selected = choose(candidates, best_value, 0.0, 0.0, no_feasible=false)
+    let selected = choose(
+      candidates,
+      best_value,
+      0.0,
+      0.0,
+      no_feasible=!has_feasible,
+    )
     let selected = if locally_biased {
       selected
     } else {
@@ -238,17 +276,32 @@ pub fn minimize(
             "original DIRECT coordinate overflow",
           )
         }
-        let value = objective(x)
-        if !value.is_finite() {
+        let (value, feasible) = objective(x)
+        if feasible && !value.is_finite() {
           raise @common.OptimizeError::InvalidEvaluation(
             "non-finite original DIRECT value",
           )
         }
-        sample_values.push(value)
-        points.push({ rectangle: sample, value, flag: 0, })
-        if value < best_value {
-          best = points.length() - 1
-          best_value = value
+        let stored = if feasible { value } else { maximum_value }
+        sample_values.push(stored)
+        points.push({
+          rectangle: sample,
+          value: stored,
+          flag: if feasible {
+            0
+          } else {
+            2
+          },
+        })
+        if feasible {
+          has_feasible = true
+          maximum_value = maximum_value.max(value)
+          if value < best_value {
+            best = points.length() - 1
+            best_value = value
+          }
+        } else {
+          has_infeasible = true
         }
       }
       divide_rectangles(parent, samples, sample_values)
@@ -295,17 +348,31 @@ pub fn minimize(
         break
       }
     }
-    if points.length() > max_evaluations {
-      stop = EvaluationLimit
-      break
+    if has_infeasible {
+      replace_infeasible(points, groups, locally_biased~)
+    }
+    if increased_budget {
+      budget = points.length().to_int64() + max_evaluations.to_int64()
+      if has_feasible {
+        increased_budget = false
+      }
+    }
+    if points.length().to_int64() > budget {
+      if has_feasible {
+        stop = EvaluationLimit
+        break
+      }
+      increased_budget = true
+      budget = points.length().to_int64() + max_evaluations.to_int64()
     }
   }
   let center = points[best].rectangle.center
   {
     x: [
-      for i in 0..<n => (center[i] + offsets[i]) * widths[i]
+      for i in 0..<n => center[i] * widths[i] + widths[i] * offsets[i]
     ],
     value: best_value,
+    feasible: has_feasible,
     evaluations: points.length(),
     iterations,
     stop,

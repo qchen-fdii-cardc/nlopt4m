@@ -37,7 +37,7 @@ pub fn choose(
       candidate.level < 0 ||
       !candidate.size.is_finite() ||
       candidate.size <= 0.0 ||
-      (if no_feasible {
+      (if no_feasible || candidate.flag > 0 {
         candidate.value.is_nan() || candidate.value == -(1.0 / 0.0)
       } else {
         !candidate.value.is_finite()
@@ -84,7 +84,9 @@ pub fn choose(
           retained[j] = false
           break
         }
-        lower = lower.min(slope)
+        if slope < lower {
+          lower = slope
+        }
       }
     }
     if retained[j] {
@@ -97,7 +99,9 @@ pub fn choose(
             retained[j] = false
             break
           }
-          greater = greater.max(slope)
+          if slope > greater {
+            greater = slope
+          }
         }
       }
     }
@@ -146,8 +150,7 @@ pub fn append_ties(
       let next = entries[i]
       if next.level != head.level ||
         next.value.is_nan() ||
-        next.value == -(1.0 / 0.0) ||
-        next.value < entries[i - 1].value {
+        next.value == -(1.0 / 0.0) {
         raise @common.OptimizeError::InvalidInput(
           "invalid original DIRECT level list",
         )
