@@ -4,6 +4,7 @@ package "qchen-fdii-cardc/nlopt4m/search"
 import {
   "moonbitlang/core/debug",
   "qchen-fdii-cardc/nlopt4m/common",
+  "qchen-fdii-cardc/nlopt4m/constrained",
 }
 
 // Values
@@ -54,6 +55,8 @@ pub fn nlopt_auglag((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Dou
 #alias(nlopt_ld_auglag_eq)
 #alias(nlopt_ln_auglag_eq)
 pub fn nlopt_auglag_eq((ArrayView[Double]) -> ValueConstraints raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, local_solver? : NloptAuglagLocal, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> NloptAuglagSolution raise
+
+pub fn nlopt_auglag_slsqp((ArrayView[Double]) -> @constrained.ConstrainedEvaluation raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], equality_count~ : Int32, inequality_count~ : Int32, local_step_tolerance~ : @common.Tolerance, pass_inequalities_to_local? : Bool, constraint_tolerance? : Double, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, local_value_tolerance? : @common.Tolerance) -> NloptAuglagSlsqpSolution raise
 
 pub fn nlopt_gn_crs2_lm((ArrayView[Double]) -> Double raise, ArrayView[Double], ArrayView[Double], ArrayView[Double], seed~ : UInt64, population_size? : Int32, max_iterations? : Int32, max_evaluations? : Int32, target_value? : Double, step_tolerance? : @common.Tolerance, value_tolerance? : @common.Tolerance, absolute_step_tolerances? : Array[Double], step_weights? : Array[Double]) -> NloptCrsSolution raise
 
@@ -233,6 +236,27 @@ pub(all) struct IsresSolution {
 pub(all) enum NloptAuglagLocal {
   NelderMead
   Subplex
+}
+
+#derive(@debug.Debug)
+pub(all) struct NloptAuglagSlsqpSolution {
+  x : Array[Double]
+  value : Double
+  penalty : Double
+  feasible : Bool
+  iterations : Int32
+  evaluations : Int32
+  termination : NloptAuglagSlsqpTermination
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NloptAuglagSlsqpTermination {
+  StopValue
+  FunctionTolerance
+  ParameterTolerance
+  EvaluationLimit
+  IterationLimit
+  LocalFailure(@constrained.NloptSlsqpTermination)
 }
 
 #derive(@debug.Debug)
